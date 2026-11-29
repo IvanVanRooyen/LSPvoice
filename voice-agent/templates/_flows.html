@@ -1,0 +1,47 @@
+{#- The flow pieces: the diagram with its fields table (dashboard.flow_diagram_data) and the edit form
+    (dashboard.flow_form_data). -#}
+
+{%- macro flow_diagram(d) -%}
+<div class="grid2"><div class="flow"><div class="fstep end"><b>{{ d['title'] }}</b><div class="muted">starts when: {{ d['use_when'] }}</div></div>
+{%- for s in d['steps'] %}<div class="arrow">↓</div><div class="fstep {{ s['kind'] }}"><div class="kind">{{ s['number'] }} · {{ s['kind_text'] }}</div><b>{{ s['title'] }}</b><div class="muted">{{ s['detail'] }}</div><div style="margin-top:4px">{{ s['instruction'] }}</div></div>{% endfor -%}
+<div class="arrow">↓</div><div class="fstep end"><div class="muted">Success: {{ d['on_success'] }}<br>Failure: {{ d['on_failure'] }}</div></div></div><div><table><tr><th>Field</th><th>Name</th><th>Type</th><th></th><th>Asked as</th></tr>
+{%- for f in d['fields'] %}<tr><td>{{ f['label'] }}</td><td><code>{{ f['name'] }}</code></td><td>{{ f['type'] }}</td><td>{{ 'optional' if f['optional'] else 'required' }}</td><td class='muted'>{{ f['ask'] }}</td></tr>{% endfor -%}
+</table><details><summary>Mermaid diagram (for documents)</summary><pre>{{ d['mermaid'] }}</pre></details></div></div>
+{%- endmacro -%}
+
+{%- macro area(name, value, rows) -%}
+<textarea name="{{ name }}" rows="{{ rows }}" class="editor" style="font-family:inherit">{{ value }}</textarea>
+{%- endmacro -%}
+
+{%- macro flow_form(f) -%}
+<div class="toolbar"><a href="/flows">← Flows</a></div><h1>Edit flow: {{ f['title'] }}</h1>
+    <p class="muted"><code>{{ f['id'] }}</code> · version {{ f['version'] }} → {{ f['next_version'] }}.
+    The order of steps and what each needs is enforced in code; this changes the wording and field options. {{ restart_note }}</p>
+    {% if f['error'] %}<div class="notice" style="background:var(--red-soft);border-color:#e8b4b4">{{ f['error'] }}</div>{% endif %}
+    <form method="post" action="/flows/{{ f['id'] }}/preview" style="display:grid;gap:10px">{{ token_field() }}
+      <input type="hidden" name="version" value="{{ f['version'] }}">
+      <div class="card" style="display:grid;gap:8px"><b>The flow</b>
+{%- for key, label, value, rows in f['top'] %}<label>{{ label }}{{ area('flow.' ~ key, value, rows) }}</label>{% endfor -%}
+</div>
+      <div class="card"><b>Details collected</b> <span class="muted">(label = shown and read back; "asked as" = how the agent asks)</span>
+        <table style="margin-top:6px"><tr><th>Field</th><th>Label</th><th>Asked as</th><th>Optional</th><th>Max length</th></tr>
+{%- for name, spec in f['fields'] %}<tr><td><b>{{ spec['label'] }}</b><div class="muted"><code>{{ name }}</code> · {{ spec['type'] }}</div>
+          <input type="hidden" name="field.{{ name }}.present" value="1"></td>
+          <td><input name="field.{{ name }}.label" value="{{ spec['label'] }}" size="16"></td>
+          <td><input name="field.{{ name }}.ask" value="{{ spec.get('ask', '') }}" style="width:100%"></td>
+          <td style="text-align:center"><input type="checkbox" name="field.{{ name }}.optional" value="1" {{ 'checked' if spec.get('optional') else '' }}></td>
+          <td>{% if spec['type'] == 'text' %}<input name="field.{{ name }}.max" value="{{ spec.get('max', '') }}" size="5">{% else %}–{% endif %}</td></tr>{% endfor -%}
+</table></div>
+      <div class="card"><b>Steps</b> <span class="muted">(in order)</span><div style="margin-top:8px">
+{%- for step in f['steps'] %}<div class="fstep {{ step['kind'] }}" style="margin-bottom:8px"><div class="kind">{{ loop.index }} · {{ step['kind'] }}{% if step.get('action') %} · {{ step.get('action') }}{% endif %}</div>
+          <label>Title<input name="step.{{ step['id'] }}.title" value="{{ step['title'] }}"></label>
+          <label>Instruction to the agent{{ area('step.' ~ step['id'] ~ '.instruction', step['instruction'], 3) }}</label></div>{% endfor -%}
+</div></div>
+      <details {{ 'open' if f['raw'] else '' }}><summary>Advanced: edit the whole flow as JSON (add fields or steps, change order)</summary>
+        <p class="muted">Tick the box to use this JSON instead of the form above. The same checks apply.</p>
+        <label style="flex-direction:row;gap:6px"><input type="checkbox" name="use_json" value="1" {{ 'checked' if f['raw'] else '' }}> Use the JSON below</label>
+        <textarea name="json" rows="22" class="editor">{{ f['json'] }}</textarea></details>
+      <div class="grid2"><label>Approved by (role, not a name) <input name="role" value="{{ f['role'] }}" placeholder="e.g. Product owner" required></label>
+        <label>What changed and why <input name="note" value="{{ f['note'] }}" placeholder="e.g. Ask for the bed before the hospital" required></label></div>
+      <div class="toolbar"><button>Preview and check</button><a class="btn ghost" href="/flows">Cancel</a></div></form>
+{%- endmacro -%}

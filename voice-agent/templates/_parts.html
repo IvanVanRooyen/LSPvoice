@@ -48,6 +48,14 @@
 </div></div>{% endif -%}
 {%- endmacro -%}
 
+{#- A unified diff (from difflib) for a flow or knowledge change; the first two lines are the file names. -#}
+{%- macro diff(lines) -%}
+{%- if lines[2:] %}<div class="diff">
+{%- for line in lines[2:] %}<div class="{{ 'add' if line.startswith('+') else 'del' if line.startswith('-') else 'hunk' if line.startswith('@@') else '' }}">{% if line %}{{ line }}{% else %}&nbsp;{% endif %}</div>{% endfor -%}
+</div>
+{%- else %}<p class="muted">The document text is unchanged.</p>{% endif -%}
+{%- endmacro -%}
+
 {#- The calls table (dashboard.calls_rows; headers from the Calls page's sort links). -#}
 {%- macro calls_table(rows, headers) -%}
 {%- if not rows %}<div class="empty">No calls match. Calls are saved while <code>transcripts</code> is on.</div>

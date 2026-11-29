@@ -1,0 +1,17 @@
+{#- Every flow drawn from its file, with Edit (when editing is on) and its change history. -#}
+{% extends "base.html" %}
+{%- from "_flows.html" import flow_diagram -%}
+{%- block main -%}
+{%- if error -%}
+<h1>Flows</h1><p><span class="pill bad">Flow files are invalid: {{ error }}</span></p>
+{%- else -%}
+<h1>Flows</h1><p>Flows are {% if flows_on %}<span class="pill ok">on</span>{% else %}<span class="pill warn">off: tickets use the direct tool</span>{% endif %}. Each flow is a file in <code>voice-agent/flows/</code>; this page is drawn from those files. The order is enforced in code: a step's tools are refused until the earlier steps are done.</p>
+{%- if saved %}<div class="notice">Saved <b>{{ saved }}</b>. {{ restart_note }} Then run the flow tests and commit <code>voice-agent/flows/</code>.</div>{% endif -%}
+{%- for flow in flows %}<div class="toolbar" style="margin-top:22px"><h2 style="margin:0">{{ flow['title'] }}
+          <span class="muted">({{ flow['id'] }} · v{{ flow['version'] }})</span></h2><span style="flex:1"></span>
+          {% if editing %}<a class="btn" href="/flows/{{ flow['id'] }}/edit">Edit</a>{% endif %}</div>
+          {{ flow_diagram(flow['diagram']) }}
+{%- if flow['history'] %}<details><summary>Change history</summary><ul>{% for h in flow['history'] %}<li><b>v{{ h['version'] }}</b> {{ h['date'] }} · {{ h['approved_by'] }}: {{ h['note'] }}</li>{% endfor %}</ul></details>{% endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endblock %}

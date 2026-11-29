@@ -1,0 +1,4 @@
+{#- Editing a flow: the form, possibly with an error from the checks. -#}
+{% extends "base.html" %}
+{%- from "_flows.html" import flow_form -%}
+{%- block main %}{{ flow_form(form) }}{% endblock %}

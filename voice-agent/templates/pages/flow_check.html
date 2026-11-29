@@ -1,0 +1,20 @@
+{#- A checked flow change before it is saved: what changes, the new diagram and the file diff. -#}
+{% extends "base.html" %}
+{%- from "_flows.html" import flow_diagram -%}
+{%- from "_parts.html" import diff -%}
+{%- block main -%}
+<div class="toolbar"><a href="/flows">← Flows</a></div><h1>Check the change to {{ flow_title }}</h1>
+    <div class="notice" style="background:var(--green-soft);border-color:#b9dcc6">✓ Checked exactly as the voice agent checks flows when it
+      starts, together with the other flows: every step, field and the ticket action's required details pass.</div>
+    <p class="muted">Version {{ change['old_version'] }} → <b>{{ change['version'] }}</b> · approved by {{ role }} · “{{ note }}”.
+    The current file is kept as <code>flows/archive/{{ change['archive'].name }}</code>. {{ restart_note }}</p>
+    <h2>What changes</h2><table><tr><th>What</th><th>Before</th><th>After</th></tr>
+{%- for what, old, new in change['changes'] %}<tr><td>{{ what }}</td><td class="muted">{{ old }}</td><td>{{ new }}</td></tr>{% endfor -%}
+</table>
+    <h2>The flow after the change</h2>{{ flow_diagram(diagram) }}
+    <details><summary>File differences (JSON)</summary>{{ diff(change['diff']) }}</details>
+    <form method="post" action="/flows/{{ value }}/save" class="toolbar" style="margin-top:14px">{{ token_field() }}
+      <input type="hidden" name="version" value="{{ version }}"><textarea name="json" hidden>{{ proposed_json }}</textarea>
+      <input type="hidden" name="use_json" value="1"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="note" value="{{ note }}">
+      <button>Save version {{ change['version'] }}</button><button formaction="/flows/{{ value }}/back" class="ghost">Back to editing</button></form>
+{%- endblock %}

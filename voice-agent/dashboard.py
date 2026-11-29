@@ -1170,10 +1170,10 @@ async def settings_save(request: Request, token: str = Form(''), key: str = Form
 FLOWS_DIR = flow_engine.FLOWS_DIR
 
 
-def flow_diagram(flow):
-    """The flow drawn as boxes and arrows, plus its fields table."""
+def flow_diagram_data(flow):
+    """The flow as boxes and arrows plus its fields table (the `flow_diagram` macro in templates/_flows.html)."""
     fields = flow['fields']
-    steps = [f'<div class="fstep end"><b>{e(flow["title"])}</b><div class="muted">starts when: {e(flow["use_when"])}</div></div>']
+    steps = []
     for number, step in enumerate(flow['steps'], 1):
         if step['kind'] == 'collect':
             need = [fields[f]['label'] for f in step.get('fields', [])]
@@ -1188,20 +1188,16 @@ def flow_diagram(flow):
         else:
             detail = f'System runs {step["action"]} only after the yes. The AI cannot run it directly.'
             kind = 'action'
-        steps.append('<div class="arrow">↓</div>')
-        steps.append(f'<div class="fstep {step["kind"]}"><div class="kind">{number} · {e(kind)}</div><b>{e(step["title"])}</b>'
-                     f'<div class="muted">{e(detail)}</div><div style="margin-top:4px">{e(step["instruction"])}</div></div>')
-    steps.append('<div class="arrow">↓</div>')
-    steps.append(f'<div class="fstep end"><div class="muted">Success: {e(flow["on_success"])}<br>Failure: {e(flow["on_failure"])}</div></div>')
-    field_rows = ''.join(f"<tr><td>{e(spec['label'])}</td><td><code>{e(name)}</code></td><td>{e(spec['type'])}</td>"
-                         f"<td>{'optional' if spec.get('optional') else 'required'}</td><td class='muted'>{e(spec.get('ask', ''))}</td></tr>"
-                         for name, spec in fields.items())
-    return (f'<div class="grid2"><div class="flow">{"".join(steps)}</div>'
-            f'<div><table><tr><th>Field</th><th>Name</th><th>Type</th><th></th><th>Asked as</th></tr>{field_rows}</table>'
-            f'<details><summary>Mermaid diagram (for documents)</summary><pre>{e(flow_engine.mermaid(flow))}</pre></details></div></div>')
+        steps.append({'kind': step['kind'], 'number': number, 'kind_text': kind, 'title': step['title'], 'detail': detail,
+                      'instruction': step['instruction']})
+    return {'title': flow['title'], 'use_when': flow['use_when'], 'on_success': flow['on_success'], 'on_failure': flow['on_failure'],
+            'steps': steps, 'mermaid': flow_engine.mermaid(flow),
+            'fields': [{'name': name, 'label': spec['label'], 'type': spec['type'], 'optional': spec.get('optional'),
+                        'ask': spec.get('ask', '')} for name, spec in fields.items()]}
 
 
 RESTART_NOTE = 'The voice agent reads flows when it starts: restart run.ps1 for calls to use this version.'
+TEMPLATES.globals['restart_note'] = RESTART_NOTE
 
 
 @app.get('/flows')
@@ -1209,23 +1205,11 @@ async def flows_page(saved: str = ''):
     try:
         defs = flow_engine.load_flows(FLOWS_DIR)
     except flow_engine.FlowError as error:
-        return page('Flows', f'<h1>Flows</h1><p><span class="pill bad">Flow files are invalid: {e(error)}</span></p>', '/flows')
-    cfg = read_config()
-    state = ('<span class="pill ok">on</span>' if cfg.get('flows', 'on') != 'off'
-             else '<span class="pill warn">off: tickets use the direct tool</span>')
-    blocks = []
-    for flow in defs.values():
-        history = ''.join(f'<li><b>v{e(h["version"])}</b> {e(h["date"])} · {e(h["approved_by"])}: {e(h["note"])}</li>'
-                          for h in reversed(flow.get('change_history', [])))
-        blocks.append(f"""<div class="toolbar" style="margin-top:22px"><h2 style="margin:0">{e(flow['title'])}
-          <span class="muted">({e(flow['id'])} · v{e(flow.get('version', '1.0'))})</span></h2><span style="flex:1"></span>
-          {f'<a class="btn" href="/flows/{e(flow["id"])}/edit">Edit</a>' if EDITING else ''}</div>
-          {flow_diagram(flow)}{f'<details><summary>Change history</summary><ul>{history}</ul></details>' if history else ''}""")
-    notice = (f'<div class="notice">Saved <b>{e(saved)}</b>. {RESTART_NOTE} Then run the flow tests and commit '
-              '<code>voice-agent/flows/</code>.</div>' if saved else '')
-    body = (f'<h1>Flows</h1><p>Flows are {state}. Each flow is a file in <code>voice-agent/flows/</code>; this page is drawn from those files. '
-            'The order is enforced in code: a step\'s tools are refused until the earlier steps are done.</p>' + notice + ''.join(blocks))
-    return page('Flows', body, '/flows')
+        return view('pages/flows.html', 'Flows', '/flows', error=str(error))
+    flows = [{'title': flow['title'], 'id': flow['id'], 'version': flow.get('version', '1.0'), 'diagram': flow_diagram_data(flow),
+              'history': list(reversed(flow.get('change_history', [])))} for flow in defs.values()]
+    return view('pages/flows.html', 'Flows', '/flows', error=None, flows=flows, saved=saved, editing=EDITING,
+                flows_on=read_config().get('flows', 'on') != 'off')
 
 
 def flow_id_checked(value):
@@ -1238,45 +1222,21 @@ def flow_id_checked(value):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def flow_form(current, proposed, role='', note='', error='', raw_json=None):
-    """Edit form: wording and field options as inputs; the whole flow as JSON under Advanced."""
-    fid = current['id']
-    area = lambda name, value, rows=2: f'<textarea name="{name}" rows="{rows}" class="editor" style="font-family:inherit">{e(value)}</textarea>'
-    top = ''.join(f'<label>{label}{area("flow." + key, proposed.get(key, ""), 1 if key == "title" else 2)}</label>'
-                  for key, label in [('title', 'Title'), ('use_when', 'Start this flow when (the agent sees this)'),
-                                     ('on_success', 'After success, the agent should'), ('on_failure', 'If the action fails, the agent should')])
-    fields = ''.join(
-        f"""<tr><td><b>{e(spec['label'])}</b><div class="muted"><code>{e(name)}</code> · {e(spec['type'])}</div>
-          <input type="hidden" name="field.{e(name)}.present" value="1"></td>
-          <td><input name="field.{e(name)}.label" value="{e(spec['label'])}" size="16"></td>
-          <td><input name="field.{e(name)}.ask" value="{e(spec.get('ask', ''))}" style="width:100%"></td>
-          <td style="text-align:center"><input type="checkbox" name="field.{e(name)}.optional" value="1" {'checked' if spec.get('optional') else ''}></td>
-          <td>{f'<input name="field.{e(name)}.max" value="{e(spec.get("max", ""))}" size="5">' if spec['type'] == 'text' else '–'}</td></tr>"""
-        for name, spec in proposed['fields'].items())
-    steps = ''.join(
-        f"""<div class="fstep {e(step['kind'])}" style="margin-bottom:8px"><div class="kind">{n} · {e(step['kind'])}{' · ' + e(step.get('action')) if step.get('action') else ''}</div>
-          <label>Title<input name="step.{e(step['id'])}.title" value="{e(step['title'])}"></label>
-          <label>Instruction to the agent{area(f"step.{step['id']}.instruction", step['instruction'], 3)}</label></div>"""
-        for n, step in enumerate(proposed['steps'], 1))
+def flow_form_data(current, proposed, role='', note='', error='', raw_json=None):
+    """The flow edit form (the `flow_form` macro in templates/_flows.html): wording and field options
+    as inputs; the whole flow as JSON under Advanced."""
+    top = [(key, label, proposed.get(key, ''), 1 if key == 'title' else 2)
+           for key, label in [('title', 'Title'), ('use_when', 'Start this flow when (the agent sees this)'),
+                              ('on_success', 'After success, the agent should'), ('on_failure', 'If the action fails, the agent should')]]
     json_text = raw_json if raw_json is not None else flow_edit.dumps({k: v for k, v in proposed.items() if k not in ('version', 'change_history')})
-    return f"""<div class="toolbar"><a href="/flows">← Flows</a></div><h1>Edit flow: {e(current['title'])}</h1>
-    <p class="muted"><code>{e(fid)}</code> · version {e(current.get('version', '1.0'))} → {e(flow_edit.bump(current.get('version', '1.0')))}.
-    The order of steps and what each needs is enforced in code; this changes the wording and field options. {e(RESTART_NOTE)}</p>
-    {f'<div class="notice" style="background:var(--red-soft);border-color:#e8b4b4">{e(error)}</div>' if error else ''}
-    <form method="post" action="/flows/{e(fid)}/preview" style="display:grid;gap:10px">{token_field()}
-      <input type="hidden" name="version" value="{e(current.get('version', '1.0'))}">
-      <div class="card" style="display:grid;gap:8px"><b>The flow</b>{top}</div>
-      <div class="card"><b>Details collected</b> <span class="muted">(label = shown and read back; "asked as" = how the agent asks)</span>
-        <table style="margin-top:6px"><tr><th>Field</th><th>Label</th><th>Asked as</th><th>Optional</th><th>Max length</th></tr>{fields}</table></div>
-      <div class="card"><b>Steps</b> <span class="muted">(in order)</span><div style="margin-top:8px">{steps}</div></div>
-      <details {'open' if raw_json is not None else ''}><summary>Advanced: edit the whole flow as JSON (add fields or steps, change order)</summary>
-        <p class="muted">Tick the box to use this JSON instead of the form above. The same checks apply.</p>
-        <label style="flex-direction:row;gap:6px"><input type="checkbox" name="use_json" value="1" {'checked' if raw_json is not None else ''}> Use the JSON below</label>
-        <textarea name="json" rows="22" class="editor">{e(json_text)}</textarea></details>
-      <div class="grid2"><label>Approved by (role, not a name) <input name="role" value="{e(role)}" placeholder="e.g. Product owner" required></label>
-        <label>What changed and why <input name="note" value="{e(note)}" placeholder="e.g. Ask for the bed before the hospital" required></label></div>
-      <div class="toolbar"><button>Preview and check</button><a class="btn ghost" href="/flows">Cancel</a></div></form>"""
+    return {'id': current['id'], 'title': current['title'], 'version': current.get('version', '1.0'),
+            'next_version': flow_edit.bump(current.get('version', '1.0')), 'error': error, 'top': top,
+            'fields': list(proposed['fields'].items()), 'steps': proposed['steps'], 'raw': raw_json is not None,
+            'json': json_text, 'role': role, 'note': note}
 
+
+def flow_edit_view(value, *form_args, **form_kwargs):
+    return view('pages/flow_edit.html', f'Edit {value}', '/flows', form=flow_form_data(*form_args, **form_kwargs))
 
 def proposed_flow(current, form):
     """The edited flow from the submitted form, or (None, raw JSON text, error) when the JSON does not parse."""
@@ -1293,7 +1253,7 @@ def proposed_flow(current, form):
 async def flow_edit_page(value: str):
     require_editing()
     current = flow_id_checked(value)
-    return page(f'Edit {value}', flow_form(current, current), '/flows')
+    return flow_edit_view(value, current, current)
 
 
 @app.post('/flows/{value}/preview', dependencies=[auth.requires('admin')])
@@ -1306,33 +1266,20 @@ async def flow_preview(value: str, request: Request):
     try:
         new, bad = proposed_flow(current, form)
     except flow_edit.EditError as error:
-        return page(f'Edit {value}', flow_form(current, current, role, note, str(error)), '/flows')
+        return flow_edit_view(value, current, current, role, note, str(error))
     if bad:
-        return page(f'Edit {value}', flow_form(current, current, role, note, bad[1], raw_json=bad[0]), '/flows')
+        return flow_edit_view(value, current, current, role, note, bad[1], raw_json=bad[0])
     try:
         if form.get('version') != current.get('version', '1.0'):
             raise flow_edit.EditError('This flow was changed since you opened it; reload and edit again.')
         change = flow_edit.plan(value, new, role, note, FLOWS_DIR)
     except flow_edit.EditError as error:
         if form.get('use_json'):  # draw the form from the saved flow; keep the JSON as typed
-            return page(f'Edit {value}', flow_form(current, current, role, note, str(error), raw_json=str(form.get('json', ''))), '/flows')
-        return page(f'Edit {value}', flow_form(current, new, role, note, str(error)), '/flows')
-    changes = ''.join(f'<tr><td>{e(what)}</td><td class="muted">{e(old)}</td><td>{e(new_value)}</td></tr>'
-                      for what, old, new_value in change['changes'])
-    proposed_json = flow_edit.dumps({k: v for k, v in new.items() if k not in ('version', 'change_history')})
-    body = f"""<div class="toolbar"><a href="/flows">← Flows</a></div><h1>Check the change to {e(current['title'])}</h1>
-    <div class="notice" style="background:var(--green-soft);border-color:#b9dcc6">✓ Checked exactly as the voice agent checks flows when it
-      starts, together with the other flows: every step, field and the ticket action's required details pass.</div>
-    <p class="muted">Version {e(change['old_version'])} → <b>{e(change['version'])}</b> · approved by {e(role)} · “{e(note)}”.
-    The current file is kept as <code>flows/archive/{e(change['archive'].name)}</code>. {e(RESTART_NOTE)}</p>
-    <h2>What changes</h2><table><tr><th>What</th><th>Before</th><th>After</th></tr>{changes}</table>
-    <h2>The flow after the change</h2>{flow_diagram(change['new'])}
-    <details><summary>File differences (JSON)</summary>{diff_html(change['diff'])}</details>
-    <form method="post" action="/flows/{e(value)}/save" class="toolbar" style="margin-top:14px">{token_field()}
-      <input type="hidden" name="version" value="{e(current.get('version', '1.0'))}"><textarea name="json" hidden>{e(proposed_json)}</textarea>
-      <input type="hidden" name="use_json" value="1"><input type="hidden" name="role" value="{e(role)}"><input type="hidden" name="note" value="{e(note)}">
-      <button>Save version {e(change['version'])}</button><button formaction="/flows/{e(value)}/back" class="ghost">Back to editing</button></form>"""
-    return page(f'Check {value}', body, '/flows')
+            return flow_edit_view(value, current, current, role, note, str(error), raw_json=str(form.get('json', '')))
+        return flow_edit_view(value, current, new, role, note, str(error))
+    return view('pages/flow_check.html', f'Check {value}', '/flows', flow_title=current['title'], change=change, role=role,
+                note=note, value=value, version=current.get('version', '1.0'), diagram=flow_diagram_data(change['new']),
+                proposed_json=flow_edit.dumps({k: v for k, v in new.items() if k not in ('version', 'change_history')}))
 
 
 @app.post('/flows/{value}/back', dependencies=[auth.requires('admin')])
@@ -1345,7 +1292,7 @@ async def flow_back(value: str, request: Request):
         proposed = json.loads(form.get('json', ''))
     except ValueError:
         proposed = current
-    return page(f'Edit {value}', flow_form(current, proposed, form.get('role', ''), form.get('note', '')), '/flows')
+    return flow_edit_view(value, current, proposed, form.get('role', ''), form.get('note', ''))
 
 
 @app.post('/flows/{value}/save', dependencies=[auth.requires('admin')])
@@ -1358,7 +1305,7 @@ async def flow_save(value: str, request: Request):
         new = json.loads(form.get('json', ''))
         flow_edit.save(value, new, form.get('role', ''), form.get('note', ''), FLOWS_DIR, expected_version=form.get('version'))
     except (ValueError, flow_edit.EditError) as error:
-        return page(f'Edit {value}', flow_form(current, current, form.get('role', ''), form.get('note', ''), str(error)), '/flows')
+        return flow_edit_view(value, current, current, form.get('role', ''), form.get('note', ''), str(error))
     return RedirectResponse(f'/flows?saved={value}', status_code=303)
 
 
@@ -1412,11 +1359,7 @@ def related_checks(sid):
 
 
 def diff_html(lines):
-    out = []
-    for line in lines[2:]:
-        kind = 'add' if line.startswith('+') else 'del' if line.startswith('-') else 'hunk' if line.startswith('@@') else ''
-        out.append(f'<div class="{kind}">{e(line) or "&nbsp;"}</div>')
-    return f'<div class="diff">{"".join(out)}</div>' if out else '<p class="muted">The document text is unchanged.</p>'
+    return parts().diff(lines)
 
 
 @app.get('/knowledge/{value}')
