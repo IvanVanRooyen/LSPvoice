@@ -1,0 +1,31 @@
+{#- One issue: its detail and call, the steps to close it, its history and the update form. -#}
+{% extends "base.html" %}
+{%- from "_parts.html" import check_pill, status_pill, transcript -%}
+{%- block main -%}
+<div class="toolbar"><a href="/issues">← Issues</a></div>
+    <h1>{{ issue['id'] }} {{ status_pill(issue['status']) }} {{ check_pill(check) }}</h1><h2 style="margin-top:4px">{{ issue['title'] }}</h2>
+    {% if saved %}<div class="notice">Saved.</div>{% endif %}
+{%- if others %}<div class="notice">{{ others|length }} other open issue{{ 's' if others|length != 1 else '' }} with the same finding: {% for o in others[:12] %}{% if not loop.first %}, {% endif %}<a href="/issues/{{ o['id'] }}">{{ o['id'] }}</a>{% endfor %} · <a href="/issues?status=active&q={{ title_q }}">update them together</a></div>{% endif %}
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start"><div>
+      <div class="card"><p style="white-space:pre-wrap;margin-top:0">{{ issue['detail'] }}</p>
+      <p class="muted" style="margin-bottom:0">{{ source_label }} · {{ issue['created']|when }} · category {{ issue['category'] }}
+      {% if issue['fixed_in'] %} · fixed in {{ issue['fixed_in'] }}{% endif %}</p></div>
+{%- if call %}<div class="card" style="margin-top:12px"><b>Call {{ call['reference'] or '' }}</b> <span class="muted">{{ call['at']|when }} · {{ call['turns'] }} caller turns</span> · <a href="{{ call['url'] }}">open the call</a><details><summary>Show the conversation</summary><div class="chat" style="margin-top:8px">{{ transcript(call['conversation']) }}</div></details></div>{% endif %}
+      <h2>History</h2><ul>{% for h in issue['history']|reverse %}<li><span class="muted">{{ h['at']|when }}</span> {{ h['change'] }}</li>{% endfor %}</ul></div>
+    <div>
+{%- if issue['status'] != 'dismissed' %}<div class="card"><b>Next steps</b><ol style="margin:6px 0 0;padding-left:20px">
+{%- for text, done in steps %}<li style="{{ 'color:var(--muted);text-decoration:line-through' if done else '' }}">{{ text }}</li>{% endfor -%}
+</ol></div>{% endif -%}
+<div class="card" style="margin-top:12px"><b>Update</b>
+      <form method="post" action="/issues/{{ issue['id'] }}" style="display:grid;gap:8px;margin-top:8px">{{ token_field() }}
+        <label>Status <select name="status">{% for s, label in statuses %}<option value="{{ s }}" {{ 'selected' if s == issue['status'] else '' }}>{{ label }}</option>{% endfor %}</select></label>
+        <label>Category <select name="category">{% for c in categories %}<option {{ 'selected' if c == issue['category'] else '' }}>{{ c }}</option>{% endfor %}</select></label>
+        <label>Test scenario <select name="scenario"><option value="">none</option>{% for s in scenario_ids %}<option {{ 'selected' if s == issue['scenario'] else '' }}>{{ s }}</option>{% endfor %}</select></label>
+        <textarea name="note" rows="3" placeholder="Note: what you found or changed"
+          style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit"></textarea>
+        <button>Save</button></form>
+      <div class="toolbar" style="margin-top:8px">
+{%- if can_make %}<form class="inline" method="post" action="/issues/{{ issue['id'] }}/scenario">{{ token_field() }}<button class="ghost">Make a scenario from this call</button></form>{% endif -%}
+{%- if issue['scenario'] %}<form class="inline" method="post" action="/issues/{{ issue['id'] }}/test">{{ token_field() }}<button>Run {{ issue['scenario'] }} now (≈2¢)</button></form>{% endif -%}
+</div></div></div></div>
+{%- endblock %}

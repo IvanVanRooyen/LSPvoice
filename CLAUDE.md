@@ -89,13 +89,24 @@ back as `text` tokens → `/end` handles the fixed final words. `listening.py`: 
 re-ask, relay logging. `flows.py` + `flows/*.json`: code-enforced ticket flow. `tickets.py`:
 guarded ticket creation. The harness (`harness.py`) runs the same `conversation.py` in text.
 
-The dashboard (`dashboard.py`, sign-in in `auth.py`) renders its pages with Jinja2 templates in
-`voice-agent/templates/` (autoescaping on; `base.html` is the shell with the navigation,
-`login.html` the sign-in page). Stylesheets and scripts are files in `voice-agent/static/`, served
-at `/static/` without sign-in (the sign-in page needs them; they hold no data) and linked through
-`asset()`, which adds a hash of the file to the URL so browsers fetch a changed file after a
-rebuild. A refactor of page HTML must not change what pages show: compare every page's HTML before
-and after (a crawl of the signed-in dashboard with the `test_dashboard` fixtures does this).
+The dashboard (`dashboard.py`, sign-in in `auth.py`) keeps routes and data in Python and all page
+HTML in Jinja2 templates in `voice-agent/templates/`, with autoescaping on:
+- `base.html` is the shell (navigation, user badge); each page is `pages/<name>.html`, extending it
+  and filling the `main` block, rendered by `view(template, title, active, **data)`.
+- Pieces several pages share are macros: `_parts.html` (calls table, a call's figures and
+  conversation, status pills, the file diff), `_flows.html` (flow diagram and edit form),
+  `_knowledge.html` (knowledge edit form). Each gets its data from a small function named in its
+  comment (`calls_rows`, `call_stats`, `transcript_parts`, `flow_diagram_data`, …).
+- `live_feed.html` is the HTML the Live call page receives inside `/live/feed`'s JSON.
+- Whitespace in templates is literal (no `trim_blocks`): in page text a line break between inline
+  elements shows as a space, so use `-` inside a tag (`{%- … %}`) only where nothing should appear.
+- Stylesheets and scripts are files in `voice-agent/static/`, served at `/static/` without sign-in
+  (the sign-in page needs them; they hold no data) and linked through `asset()`, which adds a hash of
+  the file to the URL so browsers fetch a changed file after a rebuild.
+
+A refactor of page HTML must not change what pages show: compare every page's HTML before and after
+(a crawl of the signed-in dashboard with the `test_dashboard` fixtures, plus the pages that answer a
+form post, did this for the move to templates).
 
 ## Design rules (each learned from a real failure)
 

@@ -1,0 +1,8 @@
+{#- Follows the call in progress; static/live.js polls /live/feed and fills #live. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<div class="live-head"><h1>Live call</h1><span id="badge"></span></div>
+    <p class="muted">Follows the call in progress as it happens (transcripts must be on). The page updates by itself; leave it open while you test.</p>
+    <div id="live"><div class="empty">Loading…</div></div>
+    <script src="{{ asset('live.js') }}"></script>
+{%- endblock %}

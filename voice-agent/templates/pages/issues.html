@@ -1,0 +1,39 @@
+{#- All issues: status tabs, filters, recurring themes, bulk update, and adding one by hand. -#}
+{% extends "base.html" %}
+{%- from "_parts.html" import check_pill, status_pill -%}
+{%- block main -%}
+{%- macro issues_table(rows) -%}
+{%- if not rows %}<div class="empty">No issues here.</div>
+{%- else %}<table><tr><th></th><th>ID</th><th>Issue</th><th>Call</th><th>Category</th><th>Status</th><th>Test</th></tr>
+{%- for i in rows %}<tr><td><input type="checkbox" name="ids" value="{{ i['id'] }}"></td><td><a href="/issues/{{ i['id'] }}"><b>{{ i['id'] }}</b></a></td>
+          <td><a href="/issues/{{ i['id'] }}" style="color:var(--ink);text-decoration:none">{{ i['title'] }}</a>
+          <div class="muted" style="font-size:12px">{{ i['source_label'] }} · {{ i['created']|when }}</div></td>
+          <td>{% if i['call_url'] %}<a href="{{ i['call_url'] }}">{{ i['reference'] or 'call' }}</a>{% else %}{{ i['reference'] or '–' }}{% endif %}</td><td class="muted">{{ i['category'] }}</td><td>{{ status_pill(i['status']) }}</td><td>{% if i['scenario'] %}<code>{{ i['scenario'] }}</code> {{ check_pill(i['check']) }}{% else %}<span class="muted">–</span>{% endif %}</td></tr>{% endfor -%}
+</table>{% endif -%}
+{%- endmacro -%}
+<h1>Issues</h1><p class="muted">Every problem found in calls, from the automatic review, spoken reports or added by hand.
+    Confirm it (open), link a test scenario that reproduces it, fix it, and the next test run verifies it.</p>
+{%- if added %}<div class="notice">Added <a href="/issues/{{ added }}"><b>{{ added }}</b></a>.</div>{% endif %}
+    <div class="toolbar">
+{%- for s, label in tabs %}<a class="btn {{ '' if s == status else 'ghost' }}" href="/issues?status={{ s }}">{{ label }}</a>{% endfor -%}
+<span style="flex:1"></span><a class="btn ghost" href="/issues.csv">Export CSV</a></div>
+    <form method="get" class="toolbar"><input type="hidden" name="status" value="{{ status }}">
+      <input name="q" value="{{ q }}" placeholder="Search issues" size="28">
+      <select name="category"><option value="">All categories</option>{% for c in categories %}<option {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}</select>
+      <select name="source"><option value="">All sources</option>{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if k == source else '' }}>{{ v }}</option>{% endfor %}</select><button class="secondary">Filter</button></form>
+    {% if common %}<div class="card" style="margin:12px 0"><b>Recurring themes</b> <span class="muted">(same finding on several calls: fix once, then select them all below)</span><ul style="margin:6px 0 0">
+{%- for t in common %}<li><a href="/issues?status=active&q={{ t['q'] }}">{{ t['title'] }}</a> <span class="pill warn">{{ t['count'] }} calls</span></li>{% endfor -%}
+</ul></div>{% endif %}
+    <form method="post" action="/issues/bulk">{{ token_field() }}<input type="hidden" name="back" value="{{ status }}">
+      <div class="toolbar"><span class="muted">Selected:</span><select name="status">{% for s, label in statuses %}<option value="{{ s }}">{{ label }}</option>{% endfor %}</select>
+      <input name="note" placeholder="Note (optional), e.g. duplicate of ISS-004" size="34"><button class="secondary">Update selected</button>
+      <a href="#" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=true);return false">select all shown</a></div>
+      {{ issues_table(rows) }}</form>
+    <details style="margin-top:16px"><summary>+ Add an issue by hand (for example a report posted in Teams)</summary>
+      <form method="post" action="/issues/new" style="display:grid;gap:8px;max-width:640px;margin-top:8px">{{ token_field() }}
+      <input name="title" placeholder="What went wrong, in one line" required>
+      <textarea name="detail" rows="3" placeholder="Details: what the caller said, what the agent did, what it should have done (no patient names)"
+        style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit"></textarea>
+      <div class="toolbar"><input name="reference" placeholder="Call reference, e.g. 3444" size="18" pattern="\d{4}">
+      <select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select><button>Add issue</button></div></form></details>
+{%- endblock %}

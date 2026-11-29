@@ -1,5 +1,5 @@
-{#- Every signed-in page: side navigation, the user badge, and the page in <main>. A page template
-    fills the `main` block; routes not yet moved to a template pass their HTML as `body`. -#}
+{#- Every signed-in page: side navigation, the user badge, and the page in <main>. Each page template
+    (templates/pages/) extends this and fills the `main` block; dashboard.view() renders it. -#}
 {% extends "_document.html" %}
 {%- block title %}{{ title }}{% endblock %}
 {%- block body -%}
@@ -18,5 +18,5 @@
 <div class="who"><div><b>{{ user.login }}</b><span>{{ user.role }}</span></div><form method="post" action="/auth/logout">{{ token_field() }}<button class="ghost" type="submit">Sign out</button></form></div>
 {%- endif %}
 </aside>
-<main>{% block main %}{{ body }}{% endblock %}</main>
+<main>{% block main %}{% endblock %}</main>
 {%- endblock %}

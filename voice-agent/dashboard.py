@@ -184,13 +184,8 @@ NAV = [('Monitor', [('/', 'Overview'), ('/live', 'Live call'), ('/calls', 'Calls
        ('Reference', [('/docs', 'Documentation')]),
        ('Configure', [('/settings', 'Settings'), ('/admin', 'Admin', 'admin')])]
 
-# Set by the auth middleware for each request; read by `page()` to render the user badge and filter nav.
+# Set by the auth middleware for each request; read by `shell()` to render the user badge and filter nav.
 _current_user = contextvars.ContextVar('dashboard_current_user', default=('', ''))  # (login, role)
-
-
-def page(title, body, active='/'):
-    """A full dashboard page: templates/base.html around `body` (HTML built by the route)."""
-    return HTMLResponse(render('base.html', **shell(title, active), body=Markup(body)))
 
 
 def view(template, title, active='/', status_code=200, **context):
@@ -223,10 +218,6 @@ def e(value):
 
 def token_field():
     return f'<input type="hidden" name="token" value="{TOKEN}">'
-
-
-def when(iso):
-    return e(when_text(iso))
 
 
 def when_text(iso):
@@ -339,15 +330,6 @@ def calls():
         info['review'] = reviewed.get(path.name)
         rows.append(info)
     return rows
-
-
-def parts():
-    """The shared macros in templates/_parts.html, callable from Python."""
-    return TEMPLATES.get_template('_parts.html').module
-
-
-def call_status(info):
-    return parts().call_status(info)
 
 
 def harness_runs():
@@ -481,14 +463,6 @@ def transcript_parts(records):
         elif kind == 'closed':
             out.append({'kind': kind, 'text': r.get('reason') or 'caller hung up'})
     return out
-
-
-def transcript_html(records):
-    return parts().transcript(transcript_parts(records))
-
-
-def stats_html(info):
-    return parts().stats(call_stats(info))
 
 
 def call_stats(info):
@@ -712,10 +686,6 @@ def call_headers(sort_link=None):
     """Column headings for the calls table; sort_link(key, label) gives a heading's link and arrow."""
     return [{'label': label, **(sort_link(key, label) if sort_link and key else {'href': None, 'arrow': ''})}
             for key, label in CALL_COLUMNS]
-
-
-def calls_table(rows, sort_link=None):
-    return parts().calls_table(calls_rows(rows) if rows else [], call_headers(sort_link))
 
 
 CALL_FILTERS = ('q', 'range', 'start', 'end', 'show', 'ticket', 'speed', 'ended', 'version', 'sort', 'dir')
@@ -1355,10 +1325,6 @@ def related_checks(sid):
     return checks, scenarios
 
 
-def diff_html(lines):
-    return parts().diff(lines)
-
-
 @app.get('/knowledge/{value}')
 async def knowledge_source(value: str, saved: str = ''):
     item = knowledge_item(value)
@@ -1462,37 +1428,17 @@ def scenario_ids():
 TEMPLATES.globals.update(STATUS_PILL=STATUS_PILL, CHECK_PILL=CHECK_PILL, ISSUE_STATUSES=issue_store.STATUSES)
 
 
-def status_pill(status):
-    return parts().status_pill(status)
-
-
-def check_pill(check):
-    return parts().check_pill(check)
-
-
 def issue_id(value):
     if not re.fullmatch(r'ISS-\d{3,6}', value or ''):
         raise HTTPException(404)
     return value
 
 
-def issues_table(rows, results, selectable=True):
-    if not rows:
-        return '<div class="empty">No issues here.</div>'
-    lines = []
-    for i in rows:
-        call = (f'<a href="{call_url(i["call_file"])}">{e(i["reference"] or "call")}</a>' if i.get('call_file')
-                else e(i['reference'] or '–'))
-        test = (f'<code>{e(i["scenario"])}</code> {check_pill(issue_store.verification(i, results))}' if i['scenario']
-                else '<span class="muted">–</span>')
-        box = f'<td><input type="checkbox" name="ids" value="{e(i["id"])}"></td>' if selectable else ''
-        lines.append(f"""<tr>{box}<td><a href="/issues/{e(i['id'])}"><b>{e(i['id'])}</b></a></td>
-          <td><a href="/issues/{e(i['id'])}" style="color:var(--ink);text-decoration:none">{e(i['title'])}</a>
-          <div class="muted" style="font-size:12px">{e(issue_store.SOURCES[i['source']])} · {when(i['created'])}</div></td>
-          <td>{call}</td><td class="muted">{e(i['category'])}</td><td>{status_pill(i['status'])}</td><td>{test}</td></tr>""")
-    head = '<th></th>' if selectable else ''
-    return (f'<table><tr>{head}<th>ID</th><th>Issue</th><th>Call</th><th>Category</th><th>Status</th><th>Test</th></tr>'
-            f'{"".join(lines)}</table>')
+def issue_rows(rows, results):
+    """The issues table's rows (the `issues_table` macro in templates/pages/issues.html)."""
+    return [{**i, 'source_label': issue_store.SOURCES[i['source']],
+             'call_url': call_url(i['call_file']) if i.get('call_file') else None,
+             'check': issue_store.verification(i, results) if i['scenario'] else None} for i in rows]
 
 
 @app.get('/issues')
@@ -1508,41 +1454,15 @@ async def issues_page(status: str = 'active', q: str = '', category: str = '', s
     rows.sort(key=lambda i: list(issue_store.STATUSES).index(i['status']))
     tabs = [('active', f'Needs action ({counts["new"] + counts["open"]})')] + \
            [(s, f'{label} ({counts[s]})') for s, label in issue_store.STATUSES.items()] + [('all', f'All ({len(everything)})')]
-    tab_html = ''.join(f'<a class="btn {"" if s == status else "ghost"}" href="/issues?status={s}">{e(label)}</a>' for s, label in tabs)
     themes = {}
     for i in everything:
         if i['status'] in issue_store.ACTIVE:
             themes[i['title']] = themes.get(i['title'], 0) + 1
-    common = sorted(((n, t) for t, n in themes.items() if n > 1), reverse=True)[:5]
-    common_html = ('<div class="card" style="margin:12px 0"><b>Recurring themes</b> <span class="muted">(same finding on several calls: '
-                   'fix once, then select them all below)</span><ul style="margin:6px 0 0">'
-                   + ''.join(f'<li><a href="/issues?status=active&q={quote(t)}">{e(t)}</a> <span class="pill warn">{n} calls</span></li>' for n, t in common)
-                   + '</ul></div>') if common else ''
-    cat_options = ''.join(f'<option {"selected" if c == category else ""}>{e(c)}</option>' for c in issue_store.CATEGORIES)
-    src_options = ''.join(f'<option value="{k}" {"selected" if k == source else ""}>{e(v)}</option>' for k, v in issue_store.SOURCES.items())
-    bulk = ''.join(f'<option value="{s}">{e(label)}</option>' for s, label in issue_store.STATUSES.items())
-    notice = f'<div class="notice">Added <a href="/issues/{e(added)}"><b>{e(added)}</b></a>.</div>' if added else ''
-    body = f"""<h1>Issues</h1><p class="muted">Every problem found in calls, from the automatic review, spoken reports or added by hand.
-    Confirm it (open), link a test scenario that reproduces it, fix it, and the next test run verifies it.</p>{notice}
-    <div class="toolbar">{tab_html}<span style="flex:1"></span><a class="btn ghost" href="/issues.csv">Export CSV</a></div>
-    <form method="get" class="toolbar"><input type="hidden" name="status" value="{e(status)}">
-      <input name="q" value="{e(q)}" placeholder="Search issues" size="28">
-      <select name="category"><option value="">All categories</option>{cat_options}</select>
-      <select name="source"><option value="">All sources</option>{src_options}</select><button class="secondary">Filter</button></form>
-    {common_html}
-    <form method="post" action="/issues/bulk">{token_field()}<input type="hidden" name="back" value="{e(status)}">
-      <div class="toolbar"><span class="muted">Selected:</span><select name="status">{bulk}</select>
-      <input name="note" placeholder="Note (optional), e.g. duplicate of ISS-004" size="34"><button class="secondary">Update selected</button>
-      <a href="#" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=true);return false">select all shown</a></div>
-      {issues_table(rows, scenario_results())}</form>
-    <details style="margin-top:16px"><summary>+ Add an issue by hand (for example a report posted in Teams)</summary>
-      <form method="post" action="/issues/new" style="display:grid;gap:8px;max-width:640px;margin-top:8px">{token_field()}
-      <input name="title" placeholder="What went wrong, in one line" required>
-      <textarea name="detail" rows="3" placeholder="Details: what the caller said, what the agent did, what it should have done (no patient names)"
-        style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit"></textarea>
-      <div class="toolbar"><input name="reference" placeholder="Call reference, e.g. 3444" size="18" pattern="\\d{{4}}">
-      <select name="category">{''.join(f'<option>{e(c)}</option>' for c in issue_store.CATEGORIES)}</select><button>Add issue</button></div></form></details>"""
-    return page('Issues', body, '/issues')
+    common = [{'title': t, 'q': quote(t), 'count': n}
+              for n, t in sorted(((n, t) for t, n in themes.items() if n > 1), reverse=True)[:5]]
+    return view('pages/issues.html', 'Issues', '/issues', tabs=tabs, status=status, q=q, category=category, source=source,
+                added=added, categories=issue_store.CATEGORIES, sources=list(issue_store.SOURCES.items()),
+                statuses=list(issue_store.STATUSES.items()), common=common, rows=issue_rows(rows, scenario_results()))
 
 
 @app.post('/issues/bulk', dependencies=[auth.requires('reviewer')])
@@ -1596,50 +1516,19 @@ async def issue_page(value: str, saved: str = ''):
     results = scenario_results()
     check = issue_store.verification(issue, results)
     others = [i for i in data['issues'] if i['id'] != issue['id'] and i['title'] == issue['title'] and i['status'] in issue_store.ACTIVE]
-    call = ''
+    call = None
     if issue.get('call_file') and (transcripts.FOLDER / issue['call_file']).is_file():
         info = transcripts.summary(transcripts.FOLDER / issue['call_file'])
-        call = (f'<div class="card" style="margin-top:12px"><b>Call {e(info["reference"] or "")}</b> <span class="muted">{when(info["at"])} · '
-                f'{info["turns"]} caller turns</span> · <a href="{call_url(issue["call_file"])}">open the call</a>'
-                f'<details><summary>Show the conversation</summary><div class="chat" style="margin-top:8px">{transcript_html(info["records"])}</div></details></div>')
-    status_options = ''.join(f'<option value="{s}" {"selected" if s == issue["status"] else ""}>{e(label)}</option>'
-                             for s, label in issue_store.STATUSES.items())
-    cat_options = ''.join(f'<option {"selected" if c == issue["category"] else ""}>{e(c)}</option>' for c in issue_store.CATEGORIES)
-    scen_options = '<option value="">none</option>' + ''.join(
-        f'<option {"selected" if s == issue["scenario"] else ""}>{e(s)}</option>' for s in scenario_ids())
-    make = (f'<form class="inline" method="post" action="/issues/{e(issue["id"])}/scenario">{token_field()}'
-            f'<button class="ghost">Make a scenario from this call</button></form>' if issue.get('call_file') and not issue['scenario'] and EDITING else '')
-    run = (f'<form class="inline" method="post" action="/issues/{e(issue["id"])}/test">{token_field()}'
-           f'<button>Run {e(issue["scenario"])} now (≈2¢)</button></form>' if issue['scenario'] else '')
-    history = ''.join(f'<li><span class="muted">{when(h["at"])}</span> {e(h["change"])}</li>' for h in reversed(issue['history']))
+        call = {'reference': info['reference'], 'at': info['at'], 'turns': info['turns'], 'url': call_url(issue['call_file']),
+                'conversation': transcript_parts(info['records'])}
     steps = [('Confirm it is a real problem (set Open) or dismiss it', issue['status'] != 'new'),
              ('Link a test scenario that reproduces it', bool(issue['scenario'])),
              ('Fix it, restart, and set Fixed', issue['status'] == 'fixed'),
              ('Run the scenario: it must pass after the fix', bool(check and check['state'] == 'verified'))]
-    guide = ('' if issue['status'] == 'dismissed' else '<div class="card"><b>Next steps</b><ol style="margin:6px 0 0;padding-left:20px">'
-             + ''.join(f'<li style="{"color:var(--muted);text-decoration:line-through" if done else ""}">{e(text)}</li>' for text, done in steps)
-             + '</ol></div>')
-    similar = (f'<div class="notice">{len(others)} other open issue{"s" if len(others) != 1 else ""} with the same finding: '
-               + ', '.join(f'<a href="/issues/{e(o["id"])}">{e(o["id"])}</a>' for o in others[:12])
-               + f' · <a href="/issues?status=active&q={quote(issue["title"])}">update them together</a></div>') if others else ''
-    body = f"""<div class="toolbar"><a href="/issues">← Issues</a></div>
-    <h1>{e(issue['id'])} {status_pill(issue['status'])} {check_pill(check)}</h1><h2 style="margin-top:4px">{e(issue['title'])}</h2>
-    {'<div class="notice">Saved.</div>' if saved else ''}{similar}
-    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start"><div>
-      <div class="card"><p style="white-space:pre-wrap;margin-top:0">{e(issue['detail'])}</p>
-      <p class="muted" style="margin-bottom:0">{e(issue_store.SOURCES[issue['source']])} · {when(issue['created'])} · category {e(issue['category'])}
-      {f" · fixed in {e(issue['fixed_in'])}" if issue['fixed_in'] else ''}</p></div>{call}
-      <h2>History</h2><ul>{history}</ul></div>
-    <div>{guide}<div class="card" style="margin-top:12px"><b>Update</b>
-      <form method="post" action="/issues/{e(issue['id'])}" style="display:grid;gap:8px;margin-top:8px">{token_field()}
-        <label>Status <select name="status">{status_options}</select></label>
-        <label>Category <select name="category">{cat_options}</select></label>
-        <label>Test scenario <select name="scenario">{scen_options}</select></label>
-        <textarea name="note" rows="3" placeholder="Note: what you found or changed"
-          style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit"></textarea>
-        <button>Save</button></form>
-      <div class="toolbar" style="margin-top:8px">{make}{run}</div></div></div></div>"""
-    return page(issue['id'], body, '/issues')
+    return view('pages/issue.html', issue['id'], '/issues', issue=issue, check=check, others=others, saved=saved,
+                title_q=quote(issue['title']), source_label=issue_store.SOURCES[issue['source']], call=call, steps=steps,
+                statuses=list(issue_store.STATUSES.items()), categories=issue_store.CATEGORIES, scenario_ids=scenario_ids(),
+                can_make=bool(issue.get('call_file') and not issue['scenario'] and EDITING))
 
 
 @app.post('/issues/{value}', dependencies=[auth.requires('reviewer')])
@@ -1695,11 +1584,7 @@ async def issue_test(value: str, token: str = Form('')):
 
 @app.get('/live')
 async def live_page():
-    body = """<div class="live-head"><h1>Live call</h1><span id="badge"></span></div>
-    <p class="muted">Follows the call in progress as it happens (transcripts must be on). The page updates by itself; leave it open while you test.</p>
-    <div id="live"><div class="empty">Loading…</div></div>
-    """ + f'<script src="{asset("live.js")}"></script>'
-    return page('Live call', body, '/live')
+    return view('pages/live.html', 'Live call', '/live')
 
 
 @app.get('/live/feed')
@@ -1711,19 +1596,15 @@ async def live_feed(since: str = ''):
     if since == sig:
         return JSONResponse({'same': True})
     if path is None:
-        last = ''
+        last = None
         if latest:
             info = transcripts.summary(latest)
-            last = (f'<p>Last call: <a href="{call_url(latest.name)}">{when(info["at"])} · ref {e(info["reference"] or "–")}</a> '
-                    f'<span class="muted">({info["turns"]} caller turns, ended {e(info["ended"] or "by hang-up")})</span></p>')
-        cfg = read_config()
-        off = '' if cfg.get('transcripts') == 'on' else '<p><span class="pill warn">Transcripts are off</span> turn them on in Settings to see calls here.</p>'
-        html = f'<div class="empty">No call in progress. This page switches to the call as soon as one starts.</div>{off}{last}'
+            last = {**info, 'url': call_url(latest.name)}
+        html = render('live_feed.html', active=False, last=last, transcripts_on=read_config().get('transcripts') == 'on')
         return JSONResponse({'sig': sig, 'active': False, 'html': html})
     info = transcripts.summary(path)
-    html = (f'<p class="muted">Ref <b>{e(info["reference"] or "–")}</b> · caller …{e(info["caller"] or "???")} · started {when(info["at"])[11:]} · '
-            f'<a href="{call_url(path.name)}">open call page</a></p>{stats_html(info)}'
-            f'<div class="chat">{transcript_html(info["records"])}</div>')
+    html = render('live_feed.html', active=True, call={**info, 'url': call_url(path.name)}, figures=call_stats(info),
+                  conversation=transcript_parts(info['records']))
     return JSONResponse({'sig': sig, 'active': True, 'html': html})
 
 
