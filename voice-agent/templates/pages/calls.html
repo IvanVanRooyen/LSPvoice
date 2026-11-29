@@ -1,0 +1,30 @@
+{#- All calls: quick date ranges, filters, a summary line, the sortable table and pages. -#}
+{% extends "base.html" %}
+{%- from "_parts.html" import calls_table -%}
+{%- block main -%}
+{%- macro select(name, options) -%}
+<select name="{{ name }}">{% for value, text in options %}<option value="{{ value }}" {{ 'selected' if f.get(name, '') == value else '' }}>{{ text }}</option>{% endfor %}</select>
+{%- endmacro -%}
+<h1>Calls</h1>
+    <div class="toolbar">
+{%- for range in ranges %}<a class="btn {{ '' if range['on'] else 'ghost' }}" href="{{ range['href'] }}">{{ range['text'] }}</a>{% endfor -%}
+<span style="flex:1"></span><a class="btn ghost" href="{{ csv_href }}" title="The calls matching these filters">Export CSV</a></div>
+    <form method="get" class="toolbar filters">
+      <input name="q" value="{{ f['q'] }}" placeholder="Reference, caller digits or words said" size="30">
+      <label>From <input type="date" name="start" value="{{ f['start'] }}"></label><label>To <input type="date" name="end" value="{{ f['end'] }}"></label>
+      {{ select('show', show_options) }}{{ select('ticket', [('', 'Ticket: any'), ('yes', 'Ticket logged'), ('no', 'No ticket')]) }}
+      {{ select('speed', [('', 'Speed: any'), ('slow', 'Slow (over ' ~ slow_s ~ ' s)')]) }}
+      {{ select('ended', [('', 'Ended: any')] + endings) }}
+      {{ select('version', [('', 'Version: any')] + versions) }}
+      <input type="hidden" name="sort" value="{{ f['sort'] }}"><input type="hidden" name="dir" value="{{ f['dir'] }}">
+      <button class="secondary">Filter</button>{% if active_filters %} <a href="/calls">clear</a>{% endif %}</form>
+    <p class="muted" style="margin:8px 0"><b>{{ summary['shown'] }}</b> of {{ summary['total'] }} calls · {{ summary['minutes'] }} min in total · avg first word {{ summary['first'] }} · {{ summary['tickets'] }} tickets
+{%- if summary['costed'] %} · AI cost US${{ '%.2f'|format(summary['cost']) }} ({{ summary['costed'] }} costed){% endif -%}
+</p>
+    {{ calls_table(rows, headers) }}
+{%- if pages > 1 %}<div class="toolbar" style="justify-content:center;margin-top:10px">
+{%- if newer %}<a class="btn ghost" href="{{ newer }}">← Newer</a>{% endif -%}
+<span class="muted">page {{ page_number }} of {{ pages }}</span>
+{%- if older %}<a class="btn ghost" href="{{ older }}">Older →</a>{% endif -%}
+</div>{% endif -%}
+{%- endblock %}

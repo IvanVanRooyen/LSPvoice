@@ -341,18 +341,13 @@ def calls():
     return rows
 
 
+def parts():
+    """The shared macros in templates/_parts.html, callable from Python."""
+    return TEMPLATES.get_template('_parts.html').module
+
+
 def call_status(info):
-    pills = []
-    if info['flagged']:
-        pills.append('<span class="pill bad">⚑ reported</span>')
-    r = info.get('review')
-    if r is None:
-        pills.append('<span class="pill grey">not reviewed</span>')
-    elif r['issues']:
-        pills.append(f'<span class="pill warn">! {len(r["issues"])} issue{"s" if len(r["issues"]) != 1 else ""}</span>')
-    else:
-        pills.append('<span class="pill ok">✓ reviewed</span>')
-    return ' '.join(pills)
+    return parts().call_status(info)
 
 
 def harness_runs():
@@ -435,27 +430,28 @@ def thousands(n):
 SLOW_MS = 2500  # first word later than this is marked slow
 
 
-def transcript_html(records):
-    """Readable conversation: speech bubbles, tool cards with details, and per-reply timing and tokens."""
-    parts, pending = [], []
+def transcript_parts(records):
+    """A call's events as the conversation shows them (templates/_parts.html `transcript`):
+    speech bubbles, tool cards with details, and per-reply timing and tokens."""
+    out, pending = [], []
     for r in records:
         kind = r.get('kind')
+        time = when_text(r.get('at'))[11:]
         if kind in ('greeting', 'agent'):
-            parts.append(f'<div class="b agent"><small>Agent{" · greeting" if kind == "greeting" else ""} · {when(r.get("at"))[11:]}</small>{e(r["text"])}</div>')
-        elif kind == 'caller':
-            parts.append(f'<div class="b caller"><small>Caller · {when(r.get("at"))[11:]}</small>{e(r["text"])}</div>')
+            out.append({'kind': 'agent', 'greeting': kind == 'greeting', 'time': time, 'text': r['text']})
+        elif kind in ('caller', 'reprompt'):
+            out.append({'kind': kind, 'time': time, 'text': r['text']})
         elif kind == 'tool' and r.get('name') == 'report_problem':
-            parts.append(f'<div class="report">⚑ Problem reported: {e(r.get("args", {}).get("description"))}</div>')
+            out.append({'kind': 'report', 'text': r.get('args', {}).get('description')})
         elif kind == 'tool':
-            detail = json.dumps({'input': r.get('args', {}), 'result': r.get('result')}, indent=2, ensure_ascii=False, default=str)
-            parts.append(f'<div class="toolcard"><details><summary>⚙ {e(transcripts._tool_summary(r["name"], r.get("args", {}), r.get("result")))}</summary>'
-                         f'<pre>{e(detail)}</pre></details></div>')
+            out.append({'kind': 'tool', 'summary': transcripts._tool_summary(r['name'], r.get('args', {}), r.get('result')),
+                        'detail': json.dumps({'input': r.get('args', {}), 'result': r.get('result')}, indent=2,
+                                             ensure_ascii=False, default=str)})
         elif kind == 'usage':
             pending.append(r)
         elif kind == 'turn':
             first = r.get('first_word_ms')
-            bits = [f'<span class="{"slow" if first and first > SLOW_MS else ""}">first word {seconds_text(first)}</span>',
-                    f'reply {seconds_text(r.get("total_ms"))}']
+            usage = None
             if pending:
                 by_model = {}
                 for u in pending:
@@ -464,35 +460,43 @@ def transcript_html(records):
                         m[k] = m.get(k, 0) + u.get(k, 0)
                 fresh = sum(u.get('input', 0) + u.get('cache_write', 0) for u in pending)
                 cached = sum(u.get('cache_read', 0) for u in pending)
-                out = sum(u.get('output', 0) for u in pending)
-                bits.append(f'{len(pending)} request{"s" if len(pending) != 1 else ""} · {thousands(fresh + cached)} tokens in '
-                            f'({thousands(cached)} cached) · {thousands(out)} out · US${usd(by_model):.4f}')
+                tokens_out = sum(u.get('output', 0) for u in pending)
+                usage = (f'{len(pending)} request{"s" if len(pending) != 1 else ""} · {thousands(fresh + cached)} tokens in '
+                         f'({thousands(cached)} cached) · {thousands(tokens_out)} out · US${usd(by_model):.4f}')
                 pending = []
-            parts.append(f'<div class="meta">⏱ {" · ".join(bits)}</div>')
-        elif kind == 'reprompt':
-            parts.append(f'<div class="b agent"><small>Agent · asked again · {when(r.get("at"))[11:]}</small>{e(r["text"])}</div>')
+            out.append({'kind': 'turn', 'slow': bool(first and first > SLOW_MS), 'first': seconds_text(first),
+                        'reply': seconds_text(r.get('total_ms')), 'usage': usage})
         elif kind == 'silence':
-            parts.append(f'<div class="sys">No answer for {e(r.get("seconds"))} s after the question</div>')
+            out.append({'kind': kind, 'seconds': r.get('seconds')})
         elif kind == 'echo_ignored':
-            parts.append(f'<div class="sys">Ignored as echo of the agent\'s own voice: "{e(r.get("text"))}"</div>')
+            out.append({'kind': kind, 'text': r.get('text')})
         elif kind == 'interrupted':
-            parts.append(f'<div class="sys">↯ caller interrupted · they had heard: "{e(r.get("heard"))}"</div>')
+            out.append({'kind': kind, 'text': r.get('heard')})
         elif kind == 'finish':
-            parts.append(f'<div class="sys">Agent ended the call: {e(r.get("reason"))}</div>')
+            out.append({'kind': kind, 'text': r.get('reason')})
         elif kind == 'suppressed':
-            parts.append(f'<div class="sys">Not spoken ({e(r.get("reason") or "question already asked")}): "{e(r.get("text"))}"</div>')
+            out.append({'kind': kind, 'reason': r.get('reason') or 'question already asked', 'text': r.get('text')})
         elif kind == 'error':
-            parts.append(f'<div class="report">Error: {e(r.get("text"))}</div>')
+            out.append({'kind': kind, 'text': r.get('text')})
         elif kind == 'closed':
-            parts.append(f'<div class="sys">— call ended ({e(r.get("reason") or "caller hung up")}) —</div>')
-    return ''.join(parts)
+            out.append({'kind': kind, 'text': r.get('reason') or 'caller hung up'})
+    return out
+
+
+def transcript_html(records):
+    return parts().transcript(transcript_parts(records))
 
 
 def stats_html(info):
+    return parts().stats(call_stats(info))
+
+
+def call_stats(info):
+    """A call's figure tiles and per-reply bars (templates/_parts.html `stats`)."""
     s = transcripts.stats(info['records'])
     cost = usd(s['by_model']) if s['tokens'] else None
     t = s['tokens']
-    ticket = (f"#{e(s['ticket']['number'])}{' (dry run)' if s['ticket']['dry_run'] else ''}" if s['ticket'] else 'none')
+    ticket = (f"#{s['ticket']['number']}{' (dry run)' if s['ticket']['dry_run'] else ''}" if s['ticket'] else 'none')
     cards = [
         (duration_text(s['duration_s']), 'Duration' + (' so far' if s['open'] else ''), f"{s['caller_turns']} caller turns · {s['replies']} replies"),
         (seconds_text(s['first_word_avg_ms']), 'Avg time to first word', f"slowest {seconds_text(s['first_word_max_ms'])}"),
@@ -504,15 +508,12 @@ def stats_html(info):
         (thousands(t['output']) if t else '–', 'Tokens out', ''),
         (f'US${cost:.3f}' if cost is not None else '–', 'Model cost', 'list price, AI only (not Twilio/voice)' if t else 'recorded from this version on'),
     ]
-    tiles = ''.join(f'<div class="stat"><div class="v">{v}</div><div class="l">{e(l)}</div><div class="s">{e(sub)}</div></div>' for v, l, sub in cards)
-    bars = ''
+    bars = []
     if s['first_words_ms']:
         top = max(max(s['first_words_ms']), SLOW_MS)
-        bars = ('<div class="card" style="margin-bottom:14px"><b>Time to first word, per reply</b> <span class="muted">(amber = slower than '
-                f'{SLOW_MS / 1000:.1f} s)</span><div class="bars">'
-                + ''.join(f'<div class="{"slow" if ms > SLOW_MS else ""}" style="height:{max(3, round(ms / top * 100))}%" title="reply {i}: {ms} ms"></div>'
-                          for i, ms in enumerate(s['first_words_ms'], 1)) + '</div></div>')
-    return f'<div class="stats">{tiles}</div>{bars}'
+        bars = [{'n': i, 'ms': ms, 'slow': ms > SLOW_MS, 'height': max(3, round(ms / top * 100))}
+                for i, ms in enumerate(s['first_words_ms'], 1)]
+    return {'tiles': cards, 'bars': bars, 'slow_s': f'{SLOW_MS / 1000:.1f}'}
 
 
 # ------------------------------------------------------------------ background jobs (tests, reviews)
@@ -723,24 +724,32 @@ def with_stats(rows):
     return rows
 
 
-def calls_table(rows, sort_link=None):
-    if not rows:
-        return '<div class="empty">No calls match. Calls are saved while <code>transcripts</code> is on.</div>'
-    lines, live = [], active_call()
+CALL_COLUMNS = [('when', 'When'), (None, 'Ref'), (None, 'Caller'), ('length', 'Length'), ('turns', 'Turns'),
+                 ('first', 'Avg first word'), (None, 'Ticket'), ('cost', 'AI cost'), (None, 'Ended'), (None, 'Status'), (None, 'Version')]
+
+
+def calls_rows(rows):
+    """The calls table's rows (templates/_parts.html `calls_table`)."""
+    out, live = [], active_call()
     for r in with_stats(rows):
         s = r['stats']
-        slow = s['first_word_avg_ms'] and s['first_word_avg_ms'] > SLOW_MS
-        ticket = f"#{e(s['ticket']['number'])}" if s['ticket'] else '<span class="muted">–</span>'
-        lines.append(f"""<tr style="cursor:pointer" onclick="location.href='{call_url(r['file'])}'"><td><a href="{call_url(r['file'])}">{when(r['at'])}</a></td>
-        <td><b>{e(r['reference'] or '–')}</b></td><td>…{e(r['caller'] or '???')}</td><td>{duration_text(s['duration_s'])}</td><td>{r['turns']}</td>
-        <td class="{'warn' if slow else ''}">{seconds_text(s['first_word_avg_ms'])}</td><td>{ticket}</td>
-        <td>{'–' if r['cost'] is None else f"${r['cost']:.3f}"}</td>
-        <td>{'<span class="pill bad">● live</span>' if live and live.name == r['file'] else e(r['ended'] or 'hung up')}</td><td>{call_status(r)}</td>
-        <td class="muted">{e((r['version'] or {}).get('code', ''))}</td></tr>""")
-    head = lambda key, label: sort_link(key, label) if sort_link and key else label
-    columns = [('when', 'When'), (None, 'Ref'), (None, 'Caller'), ('length', 'Length'), ('turns', 'Turns'),
-               ('first', 'Avg first word'), (None, 'Ticket'), ('cost', 'AI cost'), (None, 'Ended'), (None, 'Status'), (None, 'Version')]
-    return f'<table><tr>{"".join(f"<th>{head(k, label)}</th>" for k, label in columns)}</tr>{"".join(lines)}</table>'
+        out.append({'url': call_url(r['file']), 'at': r['at'], 'reference': r['reference'], 'caller': r['caller'],
+                    'duration': duration_text(s['duration_s']), 'turns': r['turns'],
+                    'slow': bool(s['first_word_avg_ms'] and s['first_word_avg_ms'] > SLOW_MS),
+                    'first': seconds_text(s['first_word_avg_ms']), 'ticket': s['ticket']['number'] if s['ticket'] else None,
+                    'cost': r['cost'], 'live': bool(live and live.name == r['file']), 'ended': r['ended'], 'info': r,
+                    'version': (r['version'] or {}).get('code', '')})
+    return out
+
+
+def call_headers(sort_link=None):
+    """Column headings for the calls table; sort_link(key, label) gives a heading's link and arrow."""
+    return [{'label': label, **(sort_link(key, label) if sort_link and key else {'href': None, 'arrow': ''})}
+            for key, label in CALL_COLUMNS]
+
+
+def calls_table(rows, sort_link=None):
+    return parts().calls_table(calls_rows(rows) if rows else [], call_headers(sort_link))
 
 
 CALL_FILTERS = ('q', 'range', 'start', 'end', 'show', 'ticket', 'speed', 'ended', 'version', 'sort', 'dir')
@@ -809,43 +818,25 @@ async def calls_page(request: Request, page_number: int = Query(1, alias='page')
         current = (f.get('sort') or 'when') == key
         direction = 'asc' if current and f.get('dir', 'desc') != 'asc' else 'desc'
         arrow = (' ▲' if f.get('dir') == 'asc' else ' ▼') if current else ''
-        return f'<a href="{e(link(sort=key, dir=direction, page=""))}" style="color:inherit">{e(label)}{arrow}</a>'
-
-    def select(name, options):
-        return (f'<select name="{name}">' + ''.join(f'<option value="{e(v)}" {"selected" if f.get(name, "") == v else ""}>{e(t)}</option>'
-                                                    for v, t in options) + '</select>')
+        return {'href': link(sort=key, dir=direction, page=''), 'arrow': arrow}
     versions = sorted({(r['version'] or {}).get('code', '') for r in everything} - {''}, reverse=True)
     endings = sorted({r['ended'] or 'hung up' for r in everything})
     s_list = [r['stats'] for r in rows]
     firsts = [s['first_word_avg_ms'] for s in s_list if s['first_word_avg_ms'] is not None]
     costs = [r['cost'] for r in rows if r['cost'] is not None]
-    total_s = sum(s['duration_s'] or 0 for s in s_list)
-    summary = (f'<b>{len(rows)}</b> of {len(everything)} calls · {total_s // 60} min in total · avg first word '
-               f'{seconds_text(round(sum(firsts) / len(firsts))) if firsts else "–"} · {sum(1 for s in s_list if s["ticket"])} tickets'
-               + (f' · AI cost US${sum(costs):.2f} ({len(costs)} costed)' if costs else ''))
-    quick = ''.join(f'<a class="btn {"" if f.get("range", "") == v and not f.get("start") and not f.get("end") else "ghost"}" '
-                    f'href="{e(link(range=v, start="", end="", page=""))}">{e(t)}</a>' for v, t in RANGES)
-    active_filters = any(f.get(k) for k in CALL_FILTERS if k not in ('sort', 'dir'))
-    pager = ''
-    if pages > 1:
-        pager = ('<div class="toolbar" style="justify-content:center;margin-top:10px">'
-                 + (f'<a class="btn ghost" href="{e(link(page=page_number - 1))}">← Newer</a>' if page_number > 1 else '')
-                 + f'<span class="muted">page {page_number} of {pages}</span>'
-                 + (f'<a class="btn ghost" href="{e(link(page=page_number + 1))}">Older →</a>' if page_number < pages else '') + '</div>')
-    body = f"""<h1>Calls</h1>
-    <div class="toolbar">{quick}<span style="flex:1"></span><a class="btn ghost" href="{e('/calls.csv' + link(page='')[len('/calls'):])}" title="The calls matching these filters">Export CSV</a></div>
-    <form method="get" class="toolbar filters">
-      <input name="q" value="{e(f['q'])}" placeholder="Reference, caller digits or words said" size="30">
-      <label>From <input type="date" name="start" value="{e(f['start'])}"></label><label>To <input type="date" name="end" value="{e(f['end'])}"></label>
-      {select('show', SHOW)}{select('ticket', [('', 'Ticket: any'), ('yes', 'Ticket logged'), ('no', 'No ticket')])}
-      {select('speed', [('', 'Speed: any'), ('slow', f'Slow (over {SLOW_MS / 1000:.1f} s)')])}
-      {select('ended', [('', 'Ended: any')] + [(x, x) for x in endings])}
-      {select('version', [('', 'Version: any')] + [(x, x) for x in versions])}
-      <input type="hidden" name="sort" value="{e(f['sort'])}"><input type="hidden" name="dir" value="{e(f['dir'])}">
-      <button class="secondary">Filter</button>{' <a href="/calls">clear</a>' if active_filters else ''}</form>
-    <p class="muted" style="margin:8px 0">{summary}</p>
-    {calls_table(shown, sort_link)}{pager}"""
-    return page('Calls', body, '/calls')
+    summary = {'shown': len(rows), 'total': len(everything), 'minutes': sum(s['duration_s'] or 0 for s in s_list) // 60,
+               'first': seconds_text(round(sum(firsts) / len(firsts))) if firsts else '–',
+               'tickets': sum(1 for s in s_list if s['ticket']), 'cost': sum(costs), 'costed': len(costs)}
+    ranges = [{'text': t, 'href': link(range=v, start='', end='', page=''),
+               'on': f.get('range', '') == v and not f.get('start') and not f.get('end')} for v, t in RANGES]
+    return view('pages/calls.html', 'Calls', '/calls', f=f, ranges=ranges, summary=summary,
+                csv_href='/calls.csv' + link(page='')[len('/calls'):], show_options=SHOW, slow_s=f'{SLOW_MS / 1000:.1f}',
+                endings=[(x, x) for x in endings], versions=[(x, x) for x in versions],
+                active_filters=any(f.get(k) for k in CALL_FILTERS if k not in ('sort', 'dir')),
+                rows=calls_rows(shown) if shown else [], headers=call_headers(sort_link),
+                pages=pages, page_number=page_number,
+                newer=link(page=page_number - 1) if page_number > 1 else None,
+                older=link(page=page_number + 1) if page_number < pages else None)
 
 
 @app.get('/calls.csv')
@@ -886,34 +877,13 @@ async def call_detail(name: str, made: str = ''):
     index = files.index(path.name)
     newer = files[index + 1] if index + 1 < len(files) else None
     older = files[index - 1] if index > 0 else None
-    review_html = ('<p class="muted">Not reviewed yet.</p>' if reviewed is None else
-                   '<p><span class="pill ok">✓ No issues found</span></p>' if not reviewed['issues'] else
-                   '<ul>' + ''.join(f'<li>{e(i)}</li>' for i in reviewed['issues']) + '</ul>')
-    made_html = f'<div class="notice">Added scenario <b>{e(made)}</b> to scenarios.json (tagged draft). Edit its expectations, then run it from Tests.</div>' if made else ''
-    url = call_url(path.name)
     live = active_call() == path
     issue_store.sync()
     linked = [i for i in issue_store.load()['issues'] if i.get('call_file') == path.name]
-    if linked:
-        review_html += ('<p style="margin-bottom:4px"><b>Tracked issues</b></p><ul style="margin-top:0;padding-left:18px">'
-                        + ''.join(f'<li><a href="/issues/{e(i["id"])}">{e(i["id"])}</a> {status_pill(i["status"])} {e(i["title"])}</li>'
-                                  for i in linked) + '</ul>')
-    version = (f'{e(v.get("code"))} · {e(v.get("model"))} · effort {e(v.get("effort"))} · thinking {e(v.get("thinking"))} · '
-               f'prompt {e(v.get("prompt"))} · knowledge {e(v.get("knowledge"))}' if v else 'recorded before version stamps were added')
-    body = f"""<div class="toolbar"><a href="/calls">← All calls</a><span style="flex:1"></span>
-      {f'<a class="btn ghost" href="{call_url(newer)}">← Newer</a>' if newer else ''}{f'<a class="btn ghost" href="{call_url(older)}">Older →</a>' if older else ''}
-      <a class="btn ghost" href="{url}/raw" title="The saved event log, for debugging">Raw data</a></div>
-    <h1>Call {e(info['reference'] or info['file'])} {'<a class="pill bad" href="/live">● live now</a>' if live else ''}</h1>
-    <p class="muted">{when(info['at'])} · caller …{e(info['caller'] or '???')} · ended: {e(info['ended'] or ('in progress' if live else 'caller hung up'))} · {call_status({**info, 'review': reviewed})}</p>
-    {made_html}{stats_html(info)}
-    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">
-    <div><h2 style="margin-top:0">Conversation</h2><div class="chat">{transcript_html(info['records'])}</div></div>
-    <div><div class="card"><b>Automatic review</b>{review_html}
-      <form class="inline" method="post" action="{url}/review">{token_field()}<button class="secondary">{'Review again' if reviewed else 'Review this call'} (≈1¢)</button></form></div>
-    <div class="card" style="margin-top:12px"><b>Turn into a test</b><p class="muted">Adds a draft scenario that replays the caller's lines{', with the reported problem as a judge criterion' if info['reports'] else ''}.</p>
-      {f'<form class="inline" method="post" action="{url}/scenario">{token_field()}<button>Make test scenario</button></form>' if (info['reference'] or info['caller']) and EDITING else '<p class="muted">Editing is off on this server.</p>' if not EDITING else '<p class="muted">This call was recorded before call references, so it cannot be converted automatically.</p>'}</div>
-    <div class="card" style="margin-top:12px"><b>Agent version</b><p class="muted" style="margin-bottom:0">{version}</p></div></div></div>"""
-    return page(f'Call {info["reference"] or ""}', body, '/calls')
+    return view('pages/call.html', f'Call {info["reference"] or ""}', '/calls', info=info, v=v, reviewed=reviewed,
+                status={**info, 'review': reviewed}, made=made, url=call_url(path.name), live=live, linked=linked,
+                newer=call_url(newer) if newer else None, older=call_url(older) if older else None,
+                figures=call_stats(info), conversation=transcript_parts(info['records']), editing=EDITING)
 
 
 @app.post('/calls/{name}/scenario', dependencies=[auth.requires('reviewer')])
@@ -1711,12 +1681,15 @@ def scenario_ids():
     return [s['id'] for s in json.loads(harness.SCENARIOS.read_text(encoding='utf-8'))['scenarios']]
 
 
+TEMPLATES.globals.update(STATUS_PILL=STATUS_PILL, CHECK_PILL=CHECK_PILL, ISSUE_STATUSES=issue_store.STATUSES)
+
+
 def status_pill(status):
-    return f'<span class="pill {STATUS_PILL[status]}">{e(issue_store.STATUSES[status])}</span>'
+    return parts().status_pill(status)
 
 
 def check_pill(check):
-    return f'<span class="pill {CHECK_PILL[check["state"]]}">{e(check["text"])}</span>' if check else ''
+    return parts().check_pill(check)
 
 
 def issue_id(value):

@@ -1,0 +1,29 @@
+{#- One call: figures, the conversation, its review and tracked issues, and making a test from it. -#}
+{% extends "base.html" %}
+{%- from "_parts.html" import call_status, stats, status_pill, transcript -%}
+{%- block main -%}
+<div class="toolbar"><a href="/calls">← All calls</a><span style="flex:1"></span>
+      {% if newer %}<a class="btn ghost" href="{{ newer }}">← Newer</a>{% endif %}{% if older %}<a class="btn ghost" href="{{ older }}">Older →</a>{% endif %}
+      <a class="btn ghost" href="{{ url }}/raw" title="The saved event log, for debugging">Raw data</a></div>
+    <h1>Call {{ info['reference'] or info['file'] }} {% if live %}<a class="pill bad" href="/live">● live now</a>{% endif %}</h1>
+    <p class="muted">{{ info['at']|when }} · caller …{{ info['caller'] or '???' }} · ended: {{ info['ended'] or ('in progress' if live else 'caller hung up') }} · {{ call_status(status) }}</p>
+    {% if made %}<div class="notice">Added scenario <b>{{ made }}</b> to scenarios.json (tagged draft). Edit its expectations, then run it from Tests.</div>{% endif %}{{ stats(figures) }}
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">
+    <div><h2 style="margin-top:0">Conversation</h2><div class="chat">{{ transcript(conversation) }}</div></div>
+    <div><div class="card"><b>Automatic review</b>
+{%- if reviewed is none %}<p class="muted">Not reviewed yet.</p>
+{%- elif not reviewed['issues'] %}<p><span class="pill ok">✓ No issues found</span></p>
+{%- else %}<ul>{% for i in reviewed['issues'] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif -%}
+{%- if linked %}<p style="margin-bottom:4px"><b>Tracked issues</b></p><ul style="margin-top:0;padding-left:18px">
+{%- for i in linked %}<li><a href="/issues/{{ i['id'] }}">{{ i['id'] }}</a> {{ status_pill(i['status']) }} {{ i['title'] }}</li>{% endfor -%}
+</ul>{% endif %}
+      <form class="inline" method="post" action="{{ url }}/review">{{ token_field() }}<button class="secondary">{{ 'Review again' if reviewed else 'Review this call' }} (≈1¢)</button></form></div>
+    <div class="card" style="margin-top:12px"><b>Turn into a test</b><p class="muted">Adds a draft scenario that replays the caller's lines{{ ', with the reported problem as a judge criterion' if info['reports'] else '' }}.</p>
+      {% if (info['reference'] or info['caller']) and editing %}<form class="inline" method="post" action="{{ url }}/scenario">{{ token_field() }}<button>Make test scenario</button></form>
+{%- elif not editing %}<p class="muted">Editing is off on this server.</p>
+{%- else %}<p class="muted">This call was recorded before call references, so it cannot be converted automatically.</p>{% endif %}</div>
+    <div class="card" style="margin-top:12px"><b>Agent version</b><p class="muted" style="margin-bottom:0">
+{%- if v %}{{ v.get('code') }} · {{ v.get('model') }} · effort {{ v.get('effort') }} · thinking {{ v.get('thinking') }} · prompt {{ v.get('prompt') }} · knowledge {{ v.get('knowledge') }}
+{%- else %}recorded before version stamps were added{% endif -%}
+</p></div></div></div>
+{%- endblock %}

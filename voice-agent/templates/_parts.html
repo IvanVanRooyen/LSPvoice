@@ -1,0 +1,64 @@
+{#- Pieces shared by several pages. Each macro gets data prepared in dashboard.py (the functions
+    named in its comment) and is also called from Python while some pages still build HTML there. -#}
+
+{#- A call's status pills (dashboard.call_status). -#}
+{%- macro call_status(info) -%}
+{%- if info['flagged'] %}<span class="pill bad">⚑ reported</span> {% endif -%}
+{%- set review = info.get('review') -%}
+{%- if review is none %}<span class="pill grey">not reviewed</span>
+{%- elif review['issues'] %}<span class="pill warn">! {{ review['issues']|length }} issue{{ 's' if review['issues']|length != 1 else '' }}</span>
+{%- else %}<span class="pill ok">✓ reviewed</span>{% endif -%}
+{%- endmacro -%}
+
+{#- An issue's status, and its scenario check (dashboard.status_pill / check_pill). -#}
+{%- macro status_pill(status) -%}
+<span class="pill {{ STATUS_PILL[status] }}">{{ ISSUE_STATUSES[status] }}</span>
+{%- endmacro -%}
+{%- macro check_pill(check) -%}
+{%- if check %}<span class="pill {{ CHECK_PILL[check['state']] }}">{{ check['text'] }}</span>{% endif -%}
+{%- endmacro -%}
+
+{#- A call's conversation: bubbles, tool cards, timing lines (dashboard.transcript_parts). -#}
+{%- macro transcript(parts) -%}
+{%- for p in parts -%}
+{%- if p['kind'] == 'agent' %}<div class="b agent"><small>Agent{{ ' · greeting' if p['greeting'] else '' }} · {{ p['time'] }}</small>{{ p['text'] }}</div>
+{%- elif p['kind'] == 'caller' %}<div class="b caller"><small>Caller · {{ p['time'] }}</small>{{ p['text'] }}</div>
+{%- elif p['kind'] == 'report' %}<div class="report">⚑ Problem reported: {{ p['text'] }}</div>
+{%- elif p['kind'] == 'tool' %}<div class="toolcard"><details><summary>⚙ {{ p['summary'] }}</summary><pre>{{ p['detail'] }}</pre></details></div>
+{%- elif p['kind'] == 'turn' %}<div class="meta">⏱ <span class="{{ 'slow' if p['slow'] else '' }}">first word {{ p['first'] }}</span> · reply {{ p['reply'] }}{% if p['usage'] %} · {{ p['usage'] }}{% endif %}</div>
+{%- elif p['kind'] == 'reprompt' %}<div class="b agent"><small>Agent · asked again · {{ p['time'] }}</small>{{ p['text'] }}</div>
+{%- elif p['kind'] == 'silence' %}<div class="sys">No answer for {{ p['seconds'] }} s after the question</div>
+{%- elif p['kind'] == 'echo_ignored' %}<div class="sys">Ignored as echo of the agent's own voice: "{{ p['text'] }}"</div>
+{%- elif p['kind'] == 'interrupted' %}<div class="sys">↯ caller interrupted · they had heard: "{{ p['text'] }}"</div>
+{%- elif p['kind'] == 'finish' %}<div class="sys">Agent ended the call: {{ p['text'] }}</div>
+{%- elif p['kind'] == 'suppressed' %}<div class="sys">Not spoken ({{ p['reason'] }}): "{{ p['text'] }}"</div>
+{%- elif p['kind'] == 'error' %}<div class="report">Error: {{ p['text'] }}</div>
+{%- elif p['kind'] == 'closed' %}<div class="sys">— call ended ({{ p['text'] }}) —</div>
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- A call's figures: tiles, and a bar per reply for time to first word (dashboard.call_stats). -#}
+{%- macro stats(s) -%}
+<div class="stats">
+{%- for tile in s['tiles'] %}<div class="stat"><div class="v">{{ tile[0] }}</div><div class="l">{{ tile[1] }}</div><div class="s">{{ tile[2] }}</div></div>{% endfor -%}
+</div>
+{%- if s['bars'] %}<div class="card" style="margin-bottom:14px"><b>Time to first word, per reply</b> <span class="muted">(amber = slower than {{ s['slow_s'] }} s)</span><div class="bars">
+{%- for bar in s['bars'] %}<div class="{{ 'slow' if bar['slow'] else '' }}" style="height:{{ bar['height'] }}%" title="reply {{ bar['n'] }}: {{ bar['ms'] }} ms"></div>{% endfor -%}
+</div></div>{% endif -%}
+{%- endmacro -%}
+
+{#- The calls table (dashboard.calls_rows; headers from the Calls page's sort links). -#}
+{%- macro calls_table(rows, headers) -%}
+{%- if not rows %}<div class="empty">No calls match. Calls are saved while <code>transcripts</code> is on.</div>
+{%- else %}<table><tr>
+{%- for h in headers %}<th>{% if h['href'] %}<a href="{{ h['href'] }}" style="color:inherit">{{ h['label'] }}{{ h['arrow'] }}</a>{% else %}{{ h['label'] }}{% endif %}</th>{% endfor -%}
+</tr>
+{%- for r in rows %}<tr style="cursor:pointer" onclick="location.href='{{ r['url'] }}'"><td><a href="{{ r['url'] }}">{{ r['at']|when }}</a></td>
+        <td><b>{{ r['reference'] or '–' }}</b></td><td>…{{ r['caller'] or '???' }}</td><td>{{ r['duration'] }}</td><td>{{ r['turns'] }}</td>
+        <td class="{{ 'warn' if r['slow'] else '' }}">{{ r['first'] }}</td><td>{% if r['ticket'] %}#{{ r['ticket'] }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td>{{ '–' if r['cost'] is none else '$%.3f'|format(r['cost']) }}</td>
+        <td>{% if r['live'] %}<span class="pill bad">● live</span>{% else %}{{ r['ended'] or 'hung up' }}{% endif %}</td><td>{{ call_status(r['info']) }}</td>
+        <td class="muted">{{ r['version'] }}</td></tr>{% endfor -%}
+</table>{% endif -%}
+{%- endmacro -%}
