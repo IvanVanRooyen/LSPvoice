@@ -912,30 +912,7 @@ async def tests_page():
     runs = harness_runs()
     scenarios = json.loads(harness.SCENARIOS.read_text(encoding='utf-8'))['scenarios']
     tags = sorted({t for s in scenarios for t in s.get('tags', [])})
-    rows = ''.join(f"""<tr><td><input type="radio" name="a" value="{e(r['name'])}" {'checked' if n == 1 else ''} title="Before"></td>
-        <td><input type="radio" name="b" value="{e(r['name'])}" {'checked' if n == 0 else ''} title="After"></td>
-        <td><a href="/tests/{e(r['name'])}">{e(r['data']['settings'].get('started'))}</a></td>
-        <td><span class="pill {'ok' if r['passed'] == r['total'] and not r['data'].get('skipped') else 'warn'}">{r['passed']}/{r['total']}</span></td>
-        <td>US${r['data']['cost']:.3f}</td><td>{f"{r['median'] / 1000:.1f} s" if r['median'] else '–'}</td>
-        <td class="muted">{e(r['data']['settings'].get('model'))} · thinking {e(r['data']['settings'].get('thinking') or 'default')}
-        {f" · code {e((r['data']['settings'].get('version') or {}).get('code'))}" if r['data']['settings'].get('version') else ''}</td></tr>"""
-                   for n, r in enumerate(runs))
-    body = f"""<h1>Tests</h1><p class="muted">The conversation harness runs scenarios through the same engine as the phone. Tickets are always dry-run.</p>
-    <div class="card"><b>Run tests</b><form method="post" action="/tests/run" style="margin-top:8px">{token_field()}
-      <select name="selection"><option value="all">All {len(scenarios)} scenarios</option>
-        {''.join(f'<option value="tag:{e(t)}">Tag: {e(t)}</option>' for t in tags)}</select>
-      <input name="only" placeholder="or IDs, e.g. HW-01,TIX-01" size="24">
-      repeat <select name="repeat"><option>1</option><option>2</option><option>3</option></select>
-      thinking <select name="thinking"><option value="">current setting</option><option value="between_tools">off</option><option value="adaptive">adaptive</option></select>
-      budget US$ <select name="budget"><option>0.25</option><option selected>0.50</option><option>1.00</option></select>
-      <button>Start</button></form></div>
-    <h2>Past runs</h2>{f'''<form method="get" action="/tests/compare"><div class="toolbar"><span class="muted">Pick a run before and after a change:</span>
-      <button class="secondary" {"disabled" if len(runs) < 2 else ""}>Compare runs</button></div>
-      <table><tr><th title="Before">Before</th><th title="After">After</th><th>Run</th><th>Passed</th><th>Cost</th><th>First word (median)</th><th>Settings</th></tr>{rows}</table></form>'''
-      if runs else '<p class="muted">No runs yet.</p>'}
-    <h2>Scenarios</h2><table><tr><th>ID</th><th>Caller</th><th>Tags</th><th>Title</th></tr>
-    {''.join(f"<tr><td>{e(s['id'])}</td><td>{'script' if 'script' in s['caller'] else 'simulated'}</td><td class='muted'>{e(', '.join(s.get('tags', [])))}</td><td>{e(s['title'])}</td></tr>" for s in scenarios)}</table>"""
-    return page('Tests', body, '/tests')
+    return view('pages/tests.html', 'Tests', '/tests', runs=runs, scenarios=scenarios, tags=tags)
 
 
 CHANGE_PILL = {'broke': ('bad', '▼ broke'), 'fixed': ('ok', '▲ fixed'), 'still failing': ('warn', 'still failing'),
@@ -950,88 +927,44 @@ def load_run(name):
     return json.loads(results.read_text(encoding='utf-8'))
 
 
-def delta(before, after, unit, digits=1, lower_is_better=True, scale=1.0):
+def delta_data(before, after, unit, digits=1, lower_is_better=True, scale=1.0):
+    """A change between two figures, for the `delta` macro in templates/pages/compare.html."""
     if before is None or after is None:
-        return ''
+        return None
     diff = (after - before) * scale
     if round(diff, digits + 1) == 0:
-        return '<span class="muted">±0</span>'
+        return {'zero': True}
     good = (diff < 0) == lower_is_better
-    return f'<span style="color:var(--{"green" if good else "red"});font-weight:600">{"+" if diff > 0 else "−"}{abs(diff):.{digits}f}{unit}</span>'
+    return {'zero': False, 'good': good, 'text': f'{"+" if diff > 0 else "−"}{abs(diff):.{digits}f}{unit}'}
 
 
 @app.get('/tests/compare')
 async def tests_compare(a: str = '', b: str = ''):
     runs = harness_runs()
     if len(runs) < 2 and not (a and b):
-        return page('Compare runs', '<div class="toolbar"><a href="/tests">← Tests</a></div><h1>Compare runs</h1>'
-                    '<div class="empty">Two test runs are needed to compare.</div>', '/tests')
+        return view('pages/compare.html', 'Compare runs', '/tests', empty=True)
     a, b = a or runs[1]['name'], b or runs[0]['name']
     if a == b:
         raise HTTPException(400, 'Pick two different runs.')
     da, db = load_run(a), load_run(b)
     c = harness.compare_runs(da, db)
     ta, tb = c['a'], c['b']
-    secs = lambda ms: f'{ms / 1000:.1f} s' if ms is not None else '–'
-    rate = lambda t: f'{t["passed"]}/{t["total"]}'
-    sh = c['shared']
-    summary = f"""<div class="stats">
-      <div class="stat"><div class="v">{f"{sh['a']} → {sh['b']}" if sh['count'] else '–'}</div>
-        <div class="l">Fully passing, of the {sh['count']} scenarios in both runs</div>
-        <div class="s">whole runs: {rate(ta)} → {rate(tb)}</div></div>
-      <div class="stat"><div class="v">{c['counts']['fixed']} ▲ · {c['counts']['broke']} ▼</div><div class="l">Fixed · broke</div>
-        <div class="s">{c['counts']['fixed']} fixed · {c['counts']['broke']} broke · {c['counts']['still failing']} still failing</div></div>
-      <div class="stat"><div class="v">{secs(ta['first_ms'])} → {secs(tb['first_ms'])}</div><div class="l">Median time to first word</div>
-        <div class="s">{delta(ta['first_ms'], tb['first_ms'], ' s', 2, scale=0.001)}</div></div>
-      <div class="stat"><div class="v">US${ta['cost']:.3f} → US${tb['cost']:.3f}</div><div class="l">Run cost</div>
-        <div class="s">per scenario US${ta['cost'] / max(ta['total'], 1):.4f} → US${tb['cost'] / max(tb['total'], 1):.4f}</div></div></div>"""
-    if c['changed']:
-        changed = ('<div class="card"><b>What changed between the runs</b><ul style="margin:6px 0 0">'
-                   + ''.join(f'<li>{e(k)}: <code>{e(x)}</code> → <code>{e(y)}</code></li>' for k, x, y in c['changed']) + '</ul></div>')
-    else:
-        changed = '<div class="card"><b>What changed between the runs</b><p class="muted" style="margin-bottom:0">No setting or version difference recorded'
-        changed += (': differences are model variation (run with repeat 2–3 to tell).' if c['versions_known'] else
-                    '. Older runs did not record the code, prompt or knowledge version; new runs do.') + '</p></div>'
     warnings = []
     if ta['skipped'] or tb['skipped']:
         warnings.append('A run stopped at its budget, so some scenarios were not run in it.')
     if c['counts']['only before'] or c['counts']['only after']:
         warnings.append('The runs did not cover the same scenarios; only shared scenarios are compared fairly.')
-    lines = []
+    rows = []
     for r in c['rows']:
-        pill_class, label = CHANGE_PILL[r['change']]
-        cell = lambda s: ('<span class="muted">–</span>' if s is None else
-                          f'<span class="pill {"ok" if s["state"] == "pass" else "bad" if s["state"] == "fail" else "warn"}">'
-                          f'{s["passed"]}/{s["runs"]}</span>')
         sa, sb = r['a'], r['b']
-        reasons = ''
-        if (sb and sb['reasons']) or (sa and sa['reasons'] and r['change'] == 'fixed'):
-            parts = []
-            if sa and sa['reasons']:
-                parts.append('<b>Before</b><ul>' + ''.join(f'<li>{e(x)}</li>' for x in sa['reasons']) + '</ul>')
-            if sb and sb['reasons']:
-                parts.append('<b>After</b><ul>' + ''.join(f'<li>{e(x)}</li>' for x in sb['reasons']) + '</ul>')
-            reasons = f'<details style="border:0;padding:0;margin:4px 0 0"><summary class="muted" style="font-weight:400">why</summary>{"".join(parts)}</details>'
-        lines.append(f"""<tr><td><span class="pill {pill_class}">{label}</span></td><td><b>{e(r['id'])}</b></td><td>{e(r['title'])}{reasons}</td>
-          <td>{cell(sa)}</td><td>{cell(sb)}</td>
-          <td>{secs(sb['first_ms']) if sb else '–'} {delta(sa and sa['first_ms'], sb and sb['first_ms'], ' s', 1, scale=0.001) if sa and sb else ''}</td>
-          <td>{f"US${sb['cost']:.4f}" if sb else '–'} {delta(sa and sa['cost'], sb and sb['cost'], '', 4) if sa and sb else ''}</td></tr>""")
+        pill_class, label = CHANGE_PILL[r['change']]
+        rows.append({**r, 'pill': pill_class, 'label': label,
+                     'why': bool((sb and sb['reasons']) or (sa and sa['reasons'] and r['change'] == 'fixed')),
+                     'first_delta': delta_data(sa['first_ms'], sb['first_ms'], ' s', 1, scale=0.001) if sa and sb else None,
+                     'cost_delta': delta_data(sa['cost'], sb['cost'], '', 4) if sa and sb else None})
     rerun = [r['id'] for r in c['rows'] if r['change'] in ('broke', 'still failing') and re.fullmatch(r'[A-Za-z0-9-]+', r['id'])]
-    rerun_form = (f'<form method="post" action="/tests/run" class="inline">{token_field()}<input type="hidden" name="only" value="{e(",".join(rerun))}">'
-                  f'<input type="hidden" name="repeat" value="2"><input type="hidden" name="budget" value="0.50">'
-                  f'<button>Re-run the {len(rerun)} failing scenario{"s" if len(rerun) != 1 else ""} twice</button></form>') if rerun else ''
-    options = lambda chosen: ''.join(f'<option value="{e(r["name"])}" {"selected" if r["name"] == chosen else ""}>'
-                                     f'{e(r["data"]["settings"].get("started"))} · {r["passed"]}/{r["total"]}</option>' for r in runs)
-    body = f"""<div class="toolbar"><a href="/tests">← Tests</a></div><h1>Compare runs</h1>
-    <form method="get" class="toolbar">Before <select name="a">{options(a)}</select> After <select name="b">{options(b)}</select>
-      <button class="secondary">Compare</button> <a href="/tests/compare?a={e(b)}&b={e(a)}">swap</a></form>
-    {summary}{changed}{''.join(f'<div class="notice">{e(w)}</div>' for w in warnings)}
-    <div class="toolbar" style="margin-top:14px"><h2 style="margin:0">By scenario</h2><span style="flex:1"></span>{rerun_form}</div>
-    <table><tr><th>Change</th><th>ID</th><th>Scenario</th><th>Before</th><th>After</th><th>First word (after, change)</th><th>Cost (after, change)</th></tr>
-    {''.join(lines)}</table>
-    <p class="muted">Results show passes out of repeats. A scenario that passes in one run and fails in another without any change is
-    model variation: run it with repeat 2–3 before trusting a single result.</p>"""
-    return page('Compare runs', body, '/tests')
+    return view('pages/compare.html', 'Compare runs', '/tests', empty=False, runs=runs, a=a, b=b, c=c, rows=rows,
+                warnings=warnings, rerun=rerun, first_delta=delta_data(ta['first_ms'], tb['first_ms'], ' s', 2, scale=0.001))
 
 
 @app.post('/tests/run', dependencies=[auth.requires('admin')])

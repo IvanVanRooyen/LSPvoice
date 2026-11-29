@@ -1,0 +1,31 @@
+{#- Harness runs: start a run, pick two past runs to compare, and the scenario list. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>Tests</h1><p class="muted">The conversation harness runs scenarios through the same engine as the phone. Tickets are always dry-run.</p>
+    <div class="card"><b>Run tests</b><form method="post" action="/tests/run" style="margin-top:8px">{{ token_field() }}
+      <select name="selection"><option value="all">All {{ scenarios|length }} scenarios</option>
+        {% for t in tags %}<option value="tag:{{ t }}">Tag: {{ t }}</option>{% endfor %}</select>
+      <input name="only" placeholder="or IDs, e.g. HW-01,TIX-01" size="24">
+      repeat <select name="repeat"><option>1</option><option>2</option><option>3</option></select>
+      thinking <select name="thinking"><option value="">current setting</option><option value="between_tools">off</option><option value="adaptive">adaptive</option></select>
+      budget US$ <select name="budget"><option>0.25</option><option selected>0.50</option><option>1.00</option></select>
+      <button>Start</button></form></div>
+    <h2>Past runs</h2>
+{%- if runs %}<form method="get" action="/tests/compare"><div class="toolbar"><span class="muted">Pick a run before and after a change:</span>
+      <button class="secondary" {{ 'disabled' if runs|length < 2 else '' }}>Compare runs</button></div>
+      <table><tr><th title="Before">Before</th><th title="After">After</th><th>Run</th><th>Passed</th><th>Cost</th><th>First word (median)</th><th>Settings</th></tr>
+{%- for r in runs -%}
+{%- set settings = r['data']['settings'] -%}
+<tr><td><input type="radio" name="a" value="{{ r['name'] }}" {{ 'checked' if loop.index0 == 1 else '' }} title="Before"></td>
+        <td><input type="radio" name="b" value="{{ r['name'] }}" {{ 'checked' if loop.index0 == 0 else '' }} title="After"></td>
+        <td><a href="/tests/{{ r['name'] }}">{{ settings.get('started') }}</a></td>
+        <td><span class="pill {{ 'ok' if r['passed'] == r['total'] and not r['data'].get('skipped') else 'warn' }}">{{ r['passed'] }}/{{ r['total'] }}</span></td>
+        <td>US${{ '%.3f'|format(r['data']['cost']) }}</td><td>{{ '%.1f s'|format(r['median'] / 1000) if r['median'] else '–' }}</td>
+        <td class="muted">{{ settings.get('model') }} · thinking {{ settings.get('thinking') or 'default' }}
+        {% if settings.get('version') %} · code {{ (settings.get('version') or {}).get('code') }}{% endif %}</td></tr>
+{%- endfor -%}
+</table></form>
+{%- else %}<p class="muted">No runs yet.</p>{% endif %}
+    <h2>Scenarios</h2><table><tr><th>ID</th><th>Caller</th><th>Tags</th><th>Title</th></tr>
+    {% for s in scenarios %}<tr><td>{{ s['id'] }}</td><td>{{ 'script' if 'script' in s['caller'] else 'simulated' }}</td><td class='muted'>{{ s.get('tags', [])|join(', ') }}</td><td>{{ s['title'] }}</td></tr>{% endfor %}</table>
+{%- endblock %}

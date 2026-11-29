@@ -1,0 +1,60 @@
+{#- Two harness runs side by side: summary figures, what changed, and each scenario's result. -#}
+{% extends "base.html" %}
+{%- block main -%}
+{#- A change between two figures (dashboard.delta_data): green when better, red when worse. -#}
+{%- macro delta(d) -%}
+{%- if d is none %}{% elif d['zero'] %}<span class="muted">±0</span>
+{%- else %}<span style="color:var(--{{ 'green' if d['good'] else 'red' }});font-weight:600">{{ d['text'] }}</span>{% endif -%}
+{%- endmacro -%}
+{%- macro cell(s) -%}
+{%- if s is none %}<span class="muted">–</span>
+{%- else %}<span class="pill {{ 'ok' if s['state'] == 'pass' else 'bad' if s['state'] == 'fail' else 'warn' }}">{{ s['passed'] }}/{{ s['runs'] }}</span>{% endif -%}
+{%- endmacro -%}
+{%- macro secs(ms) %}{{ '%.1f s'|format(ms / 1000) if ms is not none else '–' }}{% endmacro -%}
+{%- macro options(chosen) -%}
+{%- for r in runs %}<option value="{{ r['name'] }}" {{ 'selected' if r['name'] == chosen else '' }}>{{ r['data']['settings'].get('started') }} · {{ r['passed'] }}/{{ r['total'] }}</option>{% endfor -%}
+{%- endmacro -%}
+{%- if empty -%}
+<div class="toolbar"><a href="/tests">← Tests</a></div><h1>Compare runs</h1><div class="empty">Two test runs are needed to compare.</div>
+{%- else -%}
+{%- set ta, tb, sh = c['a'], c['b'], c['shared'] -%}
+<div class="toolbar"><a href="/tests">← Tests</a></div><h1>Compare runs</h1>
+    <form method="get" class="toolbar">Before <select name="a">{{ options(a) }}</select> After <select name="b">{{ options(b) }}</select>
+      <button class="secondary">Compare</button> <a href="/tests/compare?a={{ b }}&b={{ a }}">swap</a></form>
+    <div class="stats">
+      <div class="stat"><div class="v">{{ '%s → %s'|format(sh['a'], sh['b']) if sh['count'] else '–' }}</div>
+        <div class="l">Fully passing, of the {{ sh['count'] }} scenarios in both runs</div>
+        <div class="s">whole runs: {{ ta['passed'] }}/{{ ta['total'] }} → {{ tb['passed'] }}/{{ tb['total'] }}</div></div>
+      <div class="stat"><div class="v">{{ c['counts']['fixed'] }} ▲ · {{ c['counts']['broke'] }} ▼</div><div class="l">Fixed · broke</div>
+        <div class="s">{{ c['counts']['fixed'] }} fixed · {{ c['counts']['broke'] }} broke · {{ c['counts']['still failing'] }} still failing</div></div>
+      <div class="stat"><div class="v">{{ secs(ta['first_ms']) }} → {{ secs(tb['first_ms']) }}</div><div class="l">Median time to first word</div>
+        <div class="s">{{ delta(first_delta) }}</div></div>
+      <div class="stat"><div class="v">US${{ '%.3f'|format(ta['cost']) }} → US${{ '%.3f'|format(tb['cost']) }}</div><div class="l">Run cost</div>
+        <div class="s">per scenario US${{ '%.4f'|format(ta['cost'] / [ta['total'], 1]|max) }} → US${{ '%.4f'|format(tb['cost'] / [tb['total'], 1]|max) }}</div></div></div>
+{%- if c['changed'] %}<div class="card"><b>What changed between the runs</b><ul style="margin:6px 0 0">
+{%- for k, x, y in c['changed'] %}<li>{{ k }}: <code>{{ x }}</code> → <code>{{ y }}</code></li>{% endfor -%}
+</ul></div>
+{%- else %}<div class="card"><b>What changed between the runs</b><p class="muted" style="margin-bottom:0">No setting or version difference recorded
+{%- if c['versions_known'] %}: differences are model variation (run with repeat 2–3 to tell).{% else %}. Older runs did not record the code, prompt or knowledge version; new runs do.{% endif -%}
+</p></div>{% endif -%}
+{%- for w in warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+    <div class="toolbar" style="margin-top:14px"><h2 style="margin:0">By scenario</h2><span style="flex:1"></span>
+{%- if rerun %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ rerun|join(',') }}"><input type="hidden" name="repeat" value="2"><input type="hidden" name="budget" value="0.50"><button>Re-run the {{ rerun|length }} failing scenario{{ 's' if rerun|length != 1 else '' }} twice</button></form>{% endif -%}
+</div>
+    <table><tr><th>Change</th><th>ID</th><th>Scenario</th><th>Before</th><th>After</th><th>First word (after, change)</th><th>Cost (after, change)</th></tr>
+    {% for r in rows -%}
+{%- set sa, sb = r['a'], r['b'] -%}
+<tr><td><span class="pill {{ r['pill'] }}">{{ r['label'] }}</span></td><td><b>{{ r['id'] }}</b></td><td>{{ r['title'] }}
+{%- if r['why'] %}<details style="border:0;padding:0;margin:4px 0 0"><summary class="muted" style="font-weight:400">why</summary>
+{%- if sa and sa['reasons'] %}<b>Before</b><ul>{% for x in sa['reasons'] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif -%}
+{%- if sb and sb['reasons'] %}<b>After</b><ul>{% for x in sb['reasons'] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif -%}
+</details>{% endif -%}
+</td>
+          <td>{{ cell(sa) }}</td><td>{{ cell(sb) }}</td>
+          <td>{{ secs(sb['first_ms']) if sb else '–' }} {{ delta(r['first_delta']) }}</td>
+          <td>{{ 'US$%.4f'|format(sb['cost']) if sb else '–' }} {{ delta(r['cost_delta']) }}</td></tr>
+{%- endfor %}</table>
+    <p class="muted">Results show passes out of repeats. A scenario that passes in one run and fails in another without any change is
+    model variation: run it with repeat 2–3 before trusting a single result.</p>
+{%- endif -%}
+{%- endblock %}
