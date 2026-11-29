@@ -1,0 +1,24 @@
+{#- All harness scenarios: what the caller says, the hard checks, the judged criteria, the latest result. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<div class="toolbar"><a href="/docs">← Documentation</a></div><h1>Training scenarios</h1>
+    <p class="muted">{{ about }}</p>
+    <form method="get" class="toolbar"><input name="q" value="{{ q }}" placeholder="Search words, e.g. orange button">
+      <select name="tag"><option value="">All tags</option>
+{%- for t in tags %}<option value="{{ t }}" {{ 'selected' if t == tag else '' }}>{{ t }}</option>{% endfor -%}
+</select><button class="secondary">Filter</button>
+      <span class="muted">{{ shown|length }} of {{ total }} scenarios · <a href="/tests">run them from Tests</a></span></form>
+    {% for s in shown -%}
+<details class="card"><summary>{{ s['id'] }} · {{ s['title'] }} {% if s['result'] is none %}<span class="pill grey">not run yet</span>{% else %}<a class="pill {{ 'ok' if s['result'][0] else 'bad' }}" href="/tests/{{ s['result'][1] }}">{{ 'passed' if s['result'][0] else 'failed' }} last run</a>{% endif %}
+          <span class="muted" style="font-weight:400">{% for t in s['tags'] %}{% if not loop.first %} {% endif %}<span class="pill grey">{{ t }}</span>{% endfor %}</span></summary>
+          <div class="grid2" style="margin-top:8px"><div><b>{{ s['kind'] }}</b>
+{%- if s['script'] is not none %}<ol>{% for line in s['script'] %}<li>“{{ line }}”</li>{% endfor %}</ol>{% else %}<p>{{ s['brief'] }}</p>{% endif -%}
+</div>
+          <div>
+{%- if s['checks'] %}<b>Hard checks</b><ul>{% for c in s['checks'] %}<li>{{ c }}</li>{% endfor %}</ul>{% endif -%}
+{%- if s['judged'] %}<b>Judged on</b><ul>{% for c in s['judged'] %}<li>{{ c }}</li>{% endfor %}</ul>{% endif -%}
+</div></div></details>
+{%- else -%}
+<div class="empty">No scenarios match.</div>
+{%- endfor -%}
+{%- endblock %}

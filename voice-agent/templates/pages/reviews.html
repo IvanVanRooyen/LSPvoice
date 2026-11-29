@@ -1,0 +1,14 @@
+{#- Automatic call reviews: the list of past review reports and the chosen one. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>Reviews</h1><p class="muted">The judge marks each new call against the agent's rules (about 1 cent per call, capped).</p>
+    <form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button>Review new calls</button></form>
+    <div style="display:grid;grid-template-columns:180px 1fr;gap:18px;margin-top:14px"><div><b>Past reviews</b><ul>
+{%- for p in reports -%}
+<li><a href="/reviews?file={{ p.name }}">{{ p.stem[:8] }} {{ p.stem[9:11] }}:{{ p.stem[11:13] }}</a></li>
+{%- else -%}
+<li class="muted">none yet</li>
+{%- endfor -%}
+</ul></div>
+    <div class="card">{% if review %}{{ review }}{% else %}<p class="muted">No review reports yet.</p>{% endif %}</div></div>
+{%- endblock %}

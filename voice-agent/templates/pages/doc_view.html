@@ -1,0 +1,20 @@
+{#- One document: Markdown as a page, CSV as a table, anything else (PDF, HTML) in a viewer frame. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<div class="toolbar"><a href="/docs">← Documentation</a><span style="flex:1"></span><a class="btn ghost" href="/docs/file/{{ name }}" target="_blank">Open in new tab</a>
+{%- if html_version %} <a class="btn ghost" href="/docs/view/{{ html_version }}">HTML version</a>{% endif -%}
+</div><h1>{{ title }}</h1><p class="muted">{{ path }} · last changed {{ changed }}</p>
+{%- if kind == 'md' -%}
+<div class="prose">{{ prose }}</div>
+{%- elif kind == 'csv' -%}
+<table>
+{%- for row in rows -%}
+{%- set cell = 'th' if loop.first else 'td' -%}
+<tr>{% for c in row %}<{{ cell }}>{{ c }}</{{ cell }}>{% endfor %}</tr>
+{%- endfor -%}
+</table>
+{%- if rows|length <= 1 %}<p class="muted">No entries yet.</p>{% endif -%}
+{%- else -%}
+<iframe class="viewer" src="/docs/file/{{ name }}" title="{{ title }}"></iframe>
+{%- endif -%}
+{%- endblock %}

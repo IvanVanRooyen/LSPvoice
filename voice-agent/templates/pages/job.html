@@ -1,0 +1,7 @@
+{#- A background job (test run or review): its log, followed live by static/job.js. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>{{ job['title'] }}</h1><p class="muted" id="state">{{ 'Finished' if job['done'] else 'Running…' }}</p>
+    <div class="log" id="log">{{ job['lines']|join('\n') }}</div><p id="links"></p>
+    <script src="{{ asset('job.js') }}" data-job="{{ job_id }}"></script>
+{%- endblock %}

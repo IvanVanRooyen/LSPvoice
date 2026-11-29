@@ -1,0 +1,26 @@
+{#- Admin only: the logins, signing everyone out, and the audit log. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>Admin</h1>
+    <h2>Logins</h2>
+    <table><tr><th>Username</th><th>Role</th></tr>
+      <tr><td>admin</td><td>admin</td></tr>
+      <tr><td>reviewer</td><td>reviewer</td></tr>
+      <tr><td>reader</td><td>reader</td></tr>
+    </table>
+    <p class="muted">Passwords are stored in <code>.env</code> on the server, owner-only.</p>
+    <h2>Sessions</h2>
+    <p>Current session generation: <code>{{ generation }}</code>. All live cookies carry this number;
+    bumping it signs everyone out, including you.</p>
+    <form method="post" action="/admin/invalidate-sessions" class="toolbar"
+      onsubmit="return confirm('Sign everyone out (including you)?');">
+      {{ token_field() }}<button style="background:var(--red)">Sign everyone out</button></form>
+    <h2>Audit log (latest 200)</h2>
+    <table><tr><th>When</th><th>Login</th><th>Action</th><th>Detail</th><th>IP</th></tr>
+{%- for entry in entries -%}
+<tr><td>{{ entry['at'] }}</td><td>{{ entry['login'] }}</td><td>{{ entry['action'] }}</td><td class="muted">{{ entry['detail'] }}</td><td class="muted">{{ entry['ip'] }}</td></tr>
+{%- else -%}
+<tr><td colspan="5" class="muted">No audit events yet.</td></tr>
+{%- endfor -%}
+</table>
+{%- endblock %}

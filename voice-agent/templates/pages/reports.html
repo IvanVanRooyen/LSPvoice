@@ -1,0 +1,15 @@
+{#- Problem reports spoken by testers during calls. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>Problem reports</h1><p class="muted">Reported by testers during calls ("I want to report a problem"). Reports posted in Teams are not shown here: match them by reference on the Calls page.</p>
+{%- if reports -%}
+<table><tr><th>When</th><th>Reference</th><th>Caller</th><th>What they said</th></tr>
+{%- for r in reports -%}
+<tr><td>{{ r['at']|when }}</td><td>{% if r['file'] %}<a href="{{ r['file'] }}">{{ r['reference'] }}</a>{% else %}{{ r['reference'] }}{% endif %}</td>
+        <td>…{{ r['caller'] or '???' }}</td><td>{{ r['description'] }}</td></tr>
+{%- endfor -%}
+</table>
+{%- else -%}
+<p class="muted">No spoken reports yet.</p>
+{%- endif -%}
+{%- endblock %}

@@ -58,8 +58,10 @@ EDITING_OFF = ('Editing is off on this server: knowledge, flows and test scenari
 # under /static/ (the sign-in page needs them; they hold no data).
 PUBLIC_PATHS = frozenset({'/login', '/auth/login', '/auth/logout'})
 STATIC = HERE / 'static'
+# Whitespace in templates is literal (no trim_blocks): in page content a line break between two
+# inline elements shows as a space, so templates keep exactly the whitespace they mean.
 TEMPLATES = Environment(loader=FileSystemLoader(HERE / 'templates'), autoescape=select_autoescape(['html']),
-                        trim_blocks=True, lstrip_blocks=True)
+                        finalize=lambda value: '' if value is None else value)  # like e(): None shows as nothing
 # Each file's URL carries a hash of its contents, so browsers fetch the new version after a deploy.
 ASSET_VERSIONS = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:10] for p in STATIC.iterdir() if p.is_file()}
 
@@ -188,6 +190,16 @@ _current_user = contextvars.ContextVar('dashboard_current_user', default=('', ''
 
 def page(title, body, active='/'):
     """A full dashboard page: templates/base.html around `body` (HTML built by the route)."""
+    return HTMLResponse(render('base.html', **shell(title, active), body=Markup(body)))
+
+
+def view(template, title, active='/', status_code=200, **context):
+    """A full dashboard page from a page template (which extends base.html and fills `main`)."""
+    return HTMLResponse(render(template, **shell(title, active), **context), status_code=status_code)
+
+
+def shell(title, active):
+    """What base.html needs: the title, the navigation for the user's role, the user badge."""
     live = active_call() is not None
     try:
         waiting = sum(i['status'] == 'new' for i in issue_store.load()['issues'])
@@ -202,7 +214,7 @@ def page(title, body, active='/'):
         if shown:
             nav.append({'name': group, 'links': shown})
     user = {'login': login, 'role': role} if login else None
-    return HTMLResponse(render('base.html', title=title, nav=nav, user=user, token=TOKEN, body=Markup(body)))
+    return {'title': title, 'nav': nav, 'user': user}
 
 
 def e(value):
@@ -214,7 +226,16 @@ def token_field():
 
 
 def when(iso):
-    return e(str(iso or '')[:16].replace('T', ' '))
+    return e(when_text(iso))
+
+
+def when_text(iso):
+    return str(iso or '')[:16].replace('T', ' ')
+
+
+# In templates: {{ token_field() }} and {{ x|when }} (Jinja escapes, so these return plain text or Markup).
+TEMPLATES.globals['token_field'] = lambda: Markup(token_field())
+TEMPLATES.filters['when'] = when_text
 
 
 def markdown(text):
@@ -930,13 +951,8 @@ async def reports_page():
         m = re.search(r'-ref(\d{4})-', path.name)
         if m:
             files[m.group(1)] = path.name
-    rows = ''.join(f"""<tr><td>{when(r['at'])}</td><td>{f'<a href="{call_url(files[r["reference"]])}">{e(r["reference"])}</a>' if r['reference'] in files else e(r['reference'])}</td>
-        <td>…{e(r['caller'] or '???')}</td><td>{e(r['description'])}</td></tr>""" for r in reports)
-    body = ('<h1>Problem reports</h1><p class="muted">Reported by testers during calls ("I want to report a problem"). '
-            'Reports posted in Teams are not shown here: match them by reference on the Calls page.</p>'
-            + (f'<table><tr><th>When</th><th>Reference</th><th>Caller</th><th>What they said</th></tr>{rows}</table>' if reports
-               else '<p class="muted">No spoken reports yet.</p>'))
-    return page('Reports', body, '/reports')
+    shown = [{**r, 'file': call_url(files[r['reference']]) if r['reference'] in files else None} for r in reports]
+    return view('pages/reports.html', 'Reports', '/reports', reports=shown)
 
 
 @app.get('/reviews')
@@ -944,12 +960,8 @@ async def reviews_page(file: str = ''):
     folder = review.FOLDER
     reports = sorted(folder.glob('2*.md'), reverse=True) if folder.is_dir() else []
     chosen = safe_child(folder, file, r'\d{8}-\d{6}\.md') if file else (reports[0] if reports else None)
-    items = ''.join(f'<li><a href="/reviews?file={e(p.name)}">{e(p.stem[:8])} {e(p.stem[9:11])}:{e(p.stem[11:13])}</a></li>' for p in reports[:30])
-    body = f"""<h1>Reviews</h1><p class="muted">The judge marks each new call against the agent's rules (about 1 cent per call, capped).</p>
-    <form class="inline" method="post" action="/reviews/run">{token_field()}<button>Review new calls</button></form>
-    <div style="display:grid;grid-template-columns:180px 1fr;gap:18px;margin-top:14px"><div><b>Past reviews</b><ul>{items or '<li class="muted">none yet</li>'}</ul></div>
-    <div class="card">{markdown(chosen.read_text(encoding='utf-8')) if chosen else '<p class="muted">No review reports yet.</p>'}</div></div>"""
-    return page('Reviews', body, '/reviews')
+    review_html = Markup(markdown(chosen.read_text(encoding='utf-8'))) if chosen else None
+    return view('pages/reviews.html', 'Reviews', '/reviews', reports=reports[:30], review=review_html)
 
 
 @app.post('/reviews/run', dependencies=[auth.requires('admin')])
@@ -1108,23 +1120,13 @@ async def tests_run(request: Request, token: str = Form(''), selection: str = Fo
 async def test_run(name: str):
     folder = safe_child(harness.RUNS, name, r'\d{8}-\d{6}')
     data = json.loads((folder / 'results.json').read_text(encoding='utf-8'))
-    blocks = []
-    for r in data['results']:
-        checks = ''.join(f"<li>{'✅' if c['passed'] else '❌'} {e(c['check'])}{' — ' + e(c['detail']) if c['detail'] and not c['passed'] else ''}</li>" for c in r['checks'])
-        verdicts = ''.join(f"<li>{'✅' if v['passed'] else '❌'} judge: {e(v['criterion'])} <span class='muted'>({e(v['reason'])})</span></li>" for v in r['verdicts'])
-        transcript = harness.render_transcript({**r['run'], 'transcript': [tuple(t) for t in r['run']['transcript']]})
-        blocks.append(f"""<details {'open' if not r['passed'] else ''}><summary>{'✅' if r['passed'] else '❌'} {e(r['id'])}: {e(r['title'])}
-          {f"(run {r['repeat']})" if r['repeat'] > 1 else ''} <span class="muted">· US${r['cost']:.3f}</span></summary>
-          <ul>{checks}{verdicts}</ul><pre>{e(transcript)}</pre></details>""")
-    s = data['settings']
+    results = [{**r, 'transcript': harness.render_transcript({**r['run'], 'transcript': [tuple(t) for t in r['run']['transcript']]})}
+               for r in data['results']]
     names = [r['name'] for r in harness_runs()]
     previous = names[names.index(name) + 1] if name in names and names.index(name) + 1 < len(names) else None
-    compare = f'<a class="btn ghost" href="/tests/compare?a={e(previous)}&b={e(name)}">Compare with previous run</a>' if previous else ''
-    body = f"""<div class="toolbar"><a href="/tests">← Tests</a><span style="flex:1"></span>{compare}</div><h1>Test run {e(s.get('started'))}</h1>
-    <p class="muted">{sum(r['passed'] for r in data['results'])}/{len(data['results'])} passed · US${data['cost']:.3f} · {e(s.get('model'))} effort {e(s.get('effort'))}
-    thinking {e(s.get('thinking') or 'default')} · judge {e(s.get('judge_model'))}{' · not run (budget): ' + e(', '.join(data['skipped'])) if data.get('skipped') else ''}</p>
-    {''.join(blocks)}"""
-    return page('Test run', body, '/tests')
+    return view('pages/test_run.html', 'Test run', '/tests', s=data['settings'], name=name, previous=previous,
+                results=results, passed=sum(r['passed'] for r in data['results']), cost=data['cost'],
+                skipped=data.get('skipped'))
 
 
 @app.get('/jobs/{job_id}')
@@ -1132,19 +1134,8 @@ async def job_page(job_id: str):
     job = JOBS.get(job_id)
     if job is None:
         raise HTTPException(404)
-    body = f"""<h1>{e(job['title'])}</h1><p class="muted" id="state">{'Finished' if job['done'] else 'Running…'}</p>
-    <div class="log" id="log">{e(chr(10).join(job['lines']))}</div><p id="links"></p>
-    <script>
-    async function poll(){{
-      const r = await fetch('/jobs/{job_id}/status'); const j = await r.json();
-      document.getElementById('log').textContent = j.lines.join('\\n');
-      document.getElementById('state').textContent = j.done ? ('Finished' + (j.code ? ' (some checks failed or the budget stopped it)' : '')) : 'Running…';
-      if (j.done) {{ document.getElementById('links').innerHTML = j.link ? '<a class="btn" href="' + j.link + '">Open results</a>' : ''; }}
-      else setTimeout(poll, 1500);
-    }}
-    poll();
-    </script>"""
-    return page(job['title'], body, '/tests' if 'test' in job['title'].lower() else '/reviews')
+    return view('pages/job.html', job['title'], '/tests' if 'test' in job['title'].lower() else '/reviews',
+                job=job, job_id=job_id)
 
 
 @app.get('/jobs/{job_id}/status')
@@ -2043,7 +2034,7 @@ async def docs_page():
     changed = lambda p: datetime.fromtimestamp(p.stat().st_mtime).strftime('%d %b %Y')
 
     def card(href, title, about, foot):
-        return f'<a class="doc" href="{href}"><div class="t">{e(title)}</div><div class="d">{e(about)}</div><div class="d">{e(foot)}</div></a>'
+        return {'href': href, 'title': title, 'about': about, 'foot': foot}
     last = runs[0] if runs else None
     special = [card('/docs/scenarios', 'Training scenarios', f'All {len(scenarios)} test conversations: what the caller says, '
                     'what the agent must and must not do, and the latest result for each.', 'from scenarios.json'),
@@ -2059,18 +2050,12 @@ async def docs_page():
             cards = special[:2] + cards
         if group == 'How it works':
             cards.append(special[2])
-        sections.append(f'<h2>{group}</h2><div class="doclist">{"".join(cards)}</div>')
+        sections.append({'name': group, 'cards': cards})
     other = [card(f'/docs/view/{n}', *doc_info(n, p), f'changed {changed(p)}') for n, p in docs.items()
              if n not in used and not (n.endswith('.html') and n[:-5] + '.pdf' in docs)]
     if other:
-        sections.append(f'<h2>Other</h2><div class="doclist">{"".join(other)}</div>')
-    runs_html = ''.join(f'<tr><td><a href="/tests/{e(r["name"])}">{e(r["data"]["settings"].get("started"))}</a></td>'
-                        f'<td><span class="pill {"ok" if r["passed"] == r["total"] else "warn"}">{r["passed"]}/{r["total"]}</span></td>'
-                        f'<td>US${r["data"]["cost"]:.3f}</td></tr>' for r in runs[:5])
-    body = (f'<h1>Documentation</h1><p class="muted">Guides, reference material and test evidence for the voice agent, from the '
-            f'<code>docs/</code> folder of the repository. Documents open here; PDFs open in the built-in viewer.</p>{"".join(sections)}'
-            + (f'<h2>Recent test runs</h2><table><tr><th>Run</th><th>Passed</th><th>Cost</th></tr>{runs_html}</table>' if runs else ''))
-    return page('Documentation', body, '/docs')
+        sections.append({'name': 'Other', 'cards': other})
+    return view('pages/docs.html', 'Documentation', '/docs', sections=sections, runs=runs[:5])
 
 
 @app.get('/docs/view/{name}')
@@ -2080,23 +2065,17 @@ async def doc_view(name: str):
         raise HTTPException(404)
     path = docs[name]
     title, _ = doc_info(name, path)
-    actions = f'<a class="btn ghost" href="/docs/file/{e(name)}" target="_blank">Open in new tab</a>'
+    context = {'name': name, 'kind': path.suffix[1:], 'html_version': None, 'prose': None, 'rows': None,
+               'path': path.relative_to(REPO).as_posix(),
+               'changed': datetime.fromtimestamp(path.stat().st_mtime).strftime('%d %b %Y %H:%M')}
     if path.suffix == '.md':
-        content = f'<div class="prose">{markdown(path.read_text(encoding="utf-8"))}</div>'
+        context['prose'] = Markup(markdown(path.read_text(encoding='utf-8')))
     elif path.suffix == '.csv':
         import csv
-        rows = list(csv.reader(path.read_text(encoding='utf-8').splitlines()))
-        content = ('<table>' + ''.join('<tr>' + ''.join(f'<{"th" if i == 0 else "td"}>{e(c)}</{"th" if i == 0 else "td"}>' for c in row) + '</tr>'
-                                       for i, row in enumerate(rows)) + '</table>'
-                   + ('<p class="muted">No entries yet.</p>' if len(rows) <= 1 else ''))
-    else:
-        if path.suffix == '.pdf' and (path.with_suffix('.html')).is_file():
-            actions += f' <a class="btn ghost" href="/docs/view/{e(path.with_suffix(".html").name)}">HTML version</a>'
-        content = f'<iframe class="viewer" src="/docs/file/{e(name)}" title="{e(title)}"></iframe>'
-    changed = datetime.fromtimestamp(path.stat().st_mtime).strftime('%d %b %Y %H:%M')
-    body = (f'<div class="toolbar"><a href="/docs">← Documentation</a><span style="flex:1"></span>{actions}</div>'
-            f'<h1>{e(title)}</h1><p class="muted">{e(path.relative_to(REPO).as_posix())} · last changed {changed}</p>{content}')
-    return page(title, body, '/docs')
+        context['rows'] = list(csv.reader(path.read_text(encoding='utf-8').splitlines()))
+    elif path.suffix == '.pdf' and (path.with_suffix('.html')).is_file():
+        context['html_version'] = path.with_suffix('.html').name
+    return view('pages/doc_view.html', title, '/docs', **context)
 
 
 @app.get('/docs/file/{name}')
@@ -2146,60 +2125,26 @@ async def scenarios_page(tag: str = '', q: str = ''):
     cards = []
     for s in shown:
         caller = s['caller']
-        if 'script' in caller:
-            said = '<ol>' + ''.join(f'<li>“{e(line)}”</li>' for line in caller['script']) + '</ol>'
-            kind = 'Scripted caller (says these lines in order)'
-        else:
-            said = f'<p>{e(caller.get("brief"))}</p>'
-            kind = f'Simulated caller (an AI plays this part, up to {e(caller.get("max_turns", "?"))} turns)'
-        result = latest.get(s['id'])
-        badge = ('<span class="pill grey">not run yet</span>' if result is None else
-                 f'<a class="pill {"ok" if result[0] else "bad"}" href="/tests/{e(result[1])}">{"passed" if result[0] else "failed"} last run</a>')
-        checks = ''.join(f'<li>{e(line)}</li>' for line in expect_lines(s.get('expect', {})))
-        judged = ''.join(f'<li>{e(c)}</li>' for c in s.get('judge', []))
-        cards.append(f"""<details class="card"><summary>{e(s['id'])} · {e(s['title'])} {badge}
-          <span class="muted" style="font-weight:400">{' '.join(f'<span class="pill grey">{e(t)}</span>' for t in s.get('tags', []))}</span></summary>
-          <div class="grid2" style="margin-top:8px"><div><b>{kind}</b>{said}</div>
-          <div>{f'<b>Hard checks</b><ul>{checks}</ul>' if checks else ''}{f'<b>Judged on</b><ul>{judged}</ul>' if judged else ''}</div></div></details>""")
-    options = ''.join(f'<option value="{e(t)}" {"selected" if t == tag else ""}>{e(t)}</option>' for t in tags)
-    body = f"""<div class="toolbar"><a href="/docs">← Documentation</a></div><h1>Training scenarios</h1>
-    <p class="muted">{e(data.get('about', ''))}</p>
-    <form method="get" class="toolbar"><input name="q" value="{e(q)}" placeholder="Search words, e.g. orange button">
-      <select name="tag"><option value="">All tags</option>{options}</select><button class="secondary">Filter</button>
-      <span class="muted">{len(shown)} of {len(scenarios)} scenarios · <a href="/tests">run them from Tests</a></span></form>
-    {''.join(cards) or '<div class="empty">No scenarios match.</div>'}"""
-    return page('Training scenarios', body, '/docs')
+        scripted = 'script' in caller
+        cards.append({'id': s['id'], 'title': s['title'], 'tags': s.get('tags', []), 'result': latest.get(s['id']),
+                      'kind': ('Scripted caller (says these lines in order)' if scripted else
+                               f'Simulated caller (an AI plays this part, up to {caller.get("max_turns", "?")} turns)'),
+                      'script': caller['script'] if scripted else None, 'brief': caller.get('brief'),
+                      'checks': expect_lines(s.get('expect', {})), 'judged': s.get('judge', [])})
+    return view('pages/scenarios.html', 'Training scenarios', '/docs', about=data.get('about', ''), q=q, tag=tag,
+                tags=tags, shown=cards, total=len(scenarios))
 
 
 @app.get('/admin', dependencies=[auth.requires('admin')])
 async def admin_page(request: Request):
     audit_entries = auth.recent_audit(200)
     generation = auth.current_generation()
-    rows = []
+    entries = []
     for entry in reversed(audit_entries):
         detail = {k: v for k, v in entry.items() if k not in ('at', 'login', 'ip', 'action')}
-        rows.append(f'<tr><td>{e(entry.get("at", ""))}</td><td>{e(entry.get("login", ""))}</td>'
-                    f'<td>{e(entry.get("action", ""))}</td>'
-                    f'<td class="muted">{e(json.dumps(detail, ensure_ascii=False)) if detail else ""}</td>'
-                    f'<td class="muted">{e(entry.get("ip", ""))}</td></tr>')
-    log_table = ''.join(rows) or '<tr><td colspan="5" class="muted">No audit events yet.</td></tr>'
-    body = f'''<h1>Admin</h1>
-    <h2>Logins</h2>
-    <table><tr><th>Username</th><th>Role</th></tr>
-      <tr><td>admin</td><td>admin</td></tr>
-      <tr><td>reviewer</td><td>reviewer</td></tr>
-      <tr><td>reader</td><td>reader</td></tr>
-    </table>
-    <p class="muted">Passwords are stored in <code>.env</code> on the server, owner-only.</p>
-    <h2>Sessions</h2>
-    <p>Current session generation: <code>{generation}</code>. All live cookies carry this number;
-    bumping it signs everyone out, including you.</p>
-    <form method="post" action="/admin/invalidate-sessions" class="toolbar"
-      onsubmit="return confirm('Sign everyone out (including you)?');">
-      {token_field()}<button style="background:var(--red)">Sign everyone out</button></form>
-    <h2>Audit log (latest 200)</h2>
-    <table><tr><th>When</th><th>Login</th><th>Action</th><th>Detail</th><th>IP</th></tr>{log_table}</table>'''
-    return page('Admin', body, '/admin')
+        entries.append({'at': entry.get('at', ''), 'login': entry.get('login', ''), 'action': entry.get('action', ''),
+                        'detail': json.dumps(detail, ensure_ascii=False) if detail else '', 'ip': entry.get('ip', '')})
+    return view('pages/admin.html', 'Admin', '/admin', generation=generation, entries=entries)
 
 
 @app.post('/admin/invalidate-sessions', dependencies=[auth.requires('admin')])

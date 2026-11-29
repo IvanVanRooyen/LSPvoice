@@ -1,3 +1,5 @@
+{#- Every page's outer document. Whitespace is literal in all templates (no trim_blocks): a `-`
+    inside a tag removes the whitespace on that side, which keeps the output tidy. -#}
 <!doctype html>
 <html lang="en-AU">
 <head>
@@ -5,7 +7,7 @@
 <title>{% block title %}{% endblock %} · LSPcare voice agent</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="{{ asset('dashboard.css') }}">
-{% block head %}{% endblock %}
+{%- block head %}{% endblock %}
 </head>
 <body>
 {% block body %}{% endblock %}

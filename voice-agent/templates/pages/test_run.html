@@ -1,0 +1,17 @@
+{#- One harness run: each scenario's checks, judge verdicts and transcript. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<div class="toolbar"><a href="/tests">← Tests</a><span style="flex:1"></span>
+{%- if previous %}<a class="btn ghost" href="/tests/compare?a={{ previous }}&b={{ name }}">Compare with previous run</a>{% endif -%}
+</div><h1>Test run {{ s.get('started') }}</h1>
+    <p class="muted">{{ passed }}/{{ results|length }} passed · US${{ '%.3f'|format(cost) }} · {{ s.get('model') }} effort {{ s.get('effort') }}
+    thinking {{ s.get('thinking') or 'default' }} · judge {{ s.get('judge_model') }}{% if skipped %} · not run (budget): {{ skipped|join(', ') }}{% endif %}</p>
+    {% for r in results -%}
+<details {{ 'open' if not r['passed'] else '' }}><summary>{{ '✅' if r['passed'] else '❌' }} {{ r['id'] }}: {{ r['title'] }}
+          {% if r['repeat'] > 1 %}(run {{ r['repeat'] }}){% endif %} <span class="muted">· US${{ '%.3f'|format(r['cost']) }}</span></summary>
+          <ul>
+{%- for c in r['checks'] %}<li>{{ '✅' if c['passed'] else '❌' }} {{ c['check'] }}{% if c['detail'] and not c['passed'] %} — {{ c['detail'] }}{% endif %}</li>{% endfor -%}
+{%- for v in r['verdicts'] %}<li>{{ '✅' if v['passed'] else '❌' }} judge: {{ v['criterion'] }} <span class='muted'>({{ v['reason'] }})</span></li>{% endfor -%}
+</ul><pre>{{ r['transcript'] }}</pre></details>
+{%- endfor -%}
+{%- endblock %}
