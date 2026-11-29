@@ -580,56 +580,50 @@ def day_label(d):
     return f'{d.day} {d.strftime("%b")}'
 
 
-def spark(points, kind, fmt, reference=None, reference_label='', ceiling=None):
-    """Small single-series SVG chart. points: [(label, value or None, tooltip)]. kind: 'bar', 'line' or 'dots'.
-    ceiling fixes the top of the scale (e.g. 100 for percentages)."""
+def spark_data(points, kind, fmt, reference=None, reference_label='', ceiling=None):
+    """Geometry for a small single-series SVG chart (the `spark` macro in templates/pages/overview.html).
+    points: [(label, value or None, tooltip)]. kind: 'bar', 'line' or 'dots'. ceiling fixes the top of
+    the scale (e.g. 100 for percentages). None when there is nothing to draw."""
     w, h, left, right, top, bottom = 320, 132, 36, 6, 10, 108
     values = [v for _, v, _ in points if v is not None]
     if not values:
-        return '<div class="empty" style="padding:30px 10px">No data in this period yet.</div>'
+        return None
     top_value = max(values + ([reference] if reference is not None else []))
     top_value = ceiling or (top_value * 1.15 if top_value > 0 else 1)
     n = len(points)
     step = (w - left - right) / max(n, 1)
     x = lambda i: left + step * i + step / 2
     y = lambda v: bottom - (bottom - top) * (v / top_value)
-    parts = [f'<line x1="{left}" y1="{bottom}" x2="{w - right}" y2="{bottom}" stroke="#c4cad6" stroke-width="1"/>',
-             f'<text x="{left - 5}" y="{top + 4}" text-anchor="end" class="ax">{e(fmt(top_value))}</text>',
-             f'<text x="{left - 5}" y="{bottom}" text-anchor="end" class="ax">0</text>']
+    chart = {'w': w, 'h': h, 'left': left, 'right': right, 'top': top, 'bottom': bottom, 'top_label': fmt(top_value),
+             'reference': None, 'bars': [], 'lines': [], 'dots': [], 'step': f'{step:.1f}',
+             'x0': f'{x(0):.1f}', 'xn': f'{x(n - 1):.1f}', 'first_label': points[0][0], 'last_label': points[-1][0],
+             # hover targets: the whole column, wider than the mark
+             'hits': [{'x': f'{left + step * i:.1f}', 'tip': tip} for i, (_, _, tip) in enumerate(points)]}
     if reference is not None:
-        parts.append(f'<line x1="{left}" y1="{y(reference):.1f}" x2="{w - right}" y2="{y(reference):.1f}" stroke="#8a93a5" '
-                     f'stroke-width="1" stroke-dasharray="4 3"/><text x="{left + 4}" y="{y(reference) - 4:.1f}" text-anchor="start" '
-                     f'class="ax">{e(reference_label)}</text>')
+        chart['reference'] = {'y': f'{y(reference):.1f}', 'label_y': f'{y(reference) - 4:.1f}', 'label': reference_label}
     if kind == 'bar':
         width = min(step - 2, 16)
         for i, (_, v, _) in enumerate(points):
             if v:
                 top_y = y(v)
-                parts.append(f'<rect x="{x(i) - width / 2:.1f}" y="{top_y:.1f}" width="{width:.1f}" height="{bottom - top_y:.1f}" '
-                             f'rx="2" fill="var(--teal)"/>')
+                chart['bars'].append({'x': f'{x(i) - width / 2:.1f}', 'y': f'{top_y:.1f}', 'width': f'{width:.1f}',
+                                      'height': f'{bottom - top_y:.1f}'})
     else:
         if kind == 'line':
             segment = []
             for i, (_, v, _) in enumerate(points + [(None, None, None)]):
                 if v is None:
                     if len(segment) > 1:
-                        parts.append(f'<polyline fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round" '
-                                     f'points="{" ".join(segment)}"/>')
+                        chart['lines'].append(' '.join(segment))
                     segment = []
                 else:
                     segment.append(f'{x(i):.1f},{y(v):.1f}')
-        for i, (_, v, _) in enumerate(points):
-            if v is not None:
-                parts.append(f'<circle cx="{x(i):.1f}" cy="{y(v):.1f}" r="4" fill="var(--teal)" stroke="#fff" stroke-width="2"/>')
-    parts.append(f'<text x="{x(0):.1f}" y="{h - 8}" text-anchor="start" class="ax">{e(points[0][0])}</text>'
-                 f'<text x="{x(n - 1):.1f}" y="{h - 8}" text-anchor="end" class="ax">{e(points[-1][0])}</text>')
-    for i, (_, _, tip) in enumerate(points):  # hover targets: the whole column, wider than the mark
-        parts.append(f'<rect x="{left + step * i:.1f}" y="{top}" width="{step:.1f}" height="{bottom - top}" fill="transparent" '
-                     f'class="hit" data-tip="{e(tip)}"><title>{e(tip)}</title></rect>')
-    return f'<svg viewBox="0 0 {w} {h}" class="spark" role="img">{"".join(parts)}</svg>'
+        chart['dots'] = [{'cx': f'{x(i):.1f}', 'cy': f'{y(v):.1f}'} for i, (_, v, _) in enumerate(points) if v is not None]
+    return chart
 
 
-def trends_html(rows, runs, days):
+def trend_charts(rows, runs, days):
+    """The Overview's trend cards (title, headline value, note, chart) and its daily figures."""
     data, tests = trends(rows, runs, days)
     calls_total = sum(d['calls'] for d in data)
     all_firsts = [d['first_ms'] for d in data if d['first_ms'] is not None]
@@ -638,33 +632,25 @@ def trends_html(rows, runs, days):
     rates = [t['rate'] for t in tests if t['rate'] is not None]
     charts = [
         ('Calls per day', f'{calls_total}', f'calls in {days} days',
-         spark([(day_label(d['day']), d['calls'], f"{day_label(d['day'])}: {d['calls']} call{'s' if d['calls'] != 1 else ''}") for d in data],
+         spark_data([(day_label(d['day']), d['calls'], f"{day_label(d['day'])}: {d['calls']} call{'s' if d['calls'] != 1 else ''}") for d in data],
                'bar', lambda v: f'{v:.0f}')),
         ('Average time to first word', seconds_text(round(sum(all_firsts) / len(all_firsts))) if all_firsts else '–',
          f'average of daily averages · dashed line = {SLOW_MS / 1000:.1f} s',
-         spark([(day_label(d['day']), d['first_ms'], f"{day_label(d['day'])}: " + (seconds_text(d['first_ms']) if d['first_ms'] else 'no calls'))
+         spark_data([(day_label(d['day']), d['first_ms'], f"{day_label(d['day'])}: " + (seconds_text(d['first_ms']) if d['first_ms'] else 'no calls'))
                 for d in data], 'line', lambda v: f'{v / 1000:.1f} s', SLOW_MS, f'{SLOW_MS / 1000:.1f} s')),
         ('AI cost per call', f'US${avg_cost:.3f}' if avg_cost is not None else '–',
          'list price, AI only · recorded from the token-usage version on',
-         spark([(day_label(d['day']), d['cost'], f"{day_label(d['day'])}: " + (f"US${d['cost']:.3f} per call ({d['costed']} costed)" if d['cost'] is not None else 'no costed calls'))
+         spark_data([(day_label(d['day']), d['cost'], f"{day_label(d['day'])}: " + (f"US${d['cost']:.3f} per call ({d['costed']} costed)" if d['cost'] is not None else 'no costed calls'))
                 for d in data], 'line', lambda v: f'${v:.2f}')),
         ('Test pass rate', f'{rates[-1] * 100:.0f}%' if rates else '–', 'latest run · each dot is one run (scenario sets can differ)',
-         spark([(t['when'][5:10].replace('-', '/'), t['rate'] * 100 if t['rate'] is not None else None,
+         spark_data([(t['when'][5:10].replace('-', '/'), t['rate'] * 100 if t['rate'] is not None else None,
                  f"{t['when']}: {t['passed']}/{t['total']} passed") for t in tests] or [('', None, '')],
                'dots', lambda v: f'{v:.0f}%', ceiling=100)),
     ]
-    cards = ''.join(f'<div class="card trend"><div class="lbl">{e(title)}</div><div class="big">{value}</div>'
-                    f'<div class="lbl">{e(note)}</div>{chart}</div>' for title, value, note, chart in charts)
-    table = ''.join(f"<tr><td>{day_label(d['day'])}</td><td>{d['calls']}</td><td>{seconds_text(d['first_ms'])}</td>"
-                    f"<td>{'–' if d['cost'] is None else f'US${d['cost']:.3f}'}</td></tr>"
-                    for d in reversed(data) if d['calls'])
-    picker = ''.join(f'<a class="btn {"" if n == days else "ghost"}" href="/?days={n}">{n} days</a>' for n in TREND_DAYS)
-    return f"""<div class="toolbar" style="margin-top:22px"><h2 style="margin:0">Trends</h2><span style="flex:1"></span>{picker}</div>
-    <div class="trends">{cards}</div>
-    <details><summary>Daily figures as a table</summary><table><tr><th>Day</th><th>Calls</th><th>Avg first word</th><th>AI cost per call</th></tr>
-    {table or '<tr><td colspan="4" class="muted">No calls in this period.</td></tr>'}</table></details>
-    <div id="tip" class="tip" hidden></div>
-    <script src="{asset('overview.js')}"></script>"""
+    cards = [{'title': title, 'value': value, 'note': note, 'chart': chart} for title, value, note, chart in charts]
+    daily = [{'day': day_label(d['day']), 'calls': d['calls'], 'first': seconds_text(d['first_ms']), 'cost': d['cost']}
+             for d in reversed(data) if d['calls']]
+    return cards, daily
 
 
 @app.get('/')
@@ -687,32 +673,12 @@ async def overview(days: int = 14):
         options = claude_reply.request_options(cfg) if cfg.get('provider') == 'anthropic' else None
     except ValueError:
         pass
-    pilot = (f'<span class="pill ok">● answering calls</span> <span class="muted">tickets: {e(status.get("tickets"))} · '
-             f'inventory: {"active" if status.get("inventory", {}).get("active") else "not loaded"}</span>'
-             if status else '<span class="pill bad">● not running</span> <span class="muted">start it with run.ps1</span>')
-    model = (f'{e(options["model"])} · effort {e(options["output_config"]["effort"])} · thinking '
-             f'{e(options.get("thinking", {}).get("type", "adaptive"))}' if options else e(cfg.get('model')))
-    last = runs[0] if runs else None
-    live = ('<div class="notice">● A call is in progress. <a href="/live"><b>Watch it live</b></a></div>' if active_call() else '')
-    body = f"""<h1>Overview</h1><p class="muted">Pilot {pilot}</p>{live}
-    <div class="cards">
-      <div class="card"><div class="big">{sum(1 for r in rows if r['at'].startswith(today))}</div><div class="lbl">calls today · {len(rows)} saved</div></div>
-      <div class="card"><div class="big" style="color:var(--red)">{len(reports)}</div><div class="lbl">problems reported by voice</div></div>
-      <a class="card" href="/issues" style="text-decoration:none;color:inherit"><div class="big" style="color:var(--amber)">{new_issues}</div>
-        <div class="lbl">new issues to triage · {open_issues} open</div></a>
-      <div class="card"><div class="big">{unreviewed}</div><div class="lbl">calls not yet reviewed</div></div>
-      <div class="card"><div class="big">{f'{last["passed"]}/{last["total"]}' if last else '–'}</div><div class="lbl">last test run{f' · {last["name"][:8]}' if last else ''}</div></div>
-    </div>
-    <div class="grid2"><div class="card"><b>Agent</b><p class="muted">{model}<br>voice {e(cfg.get('voice'))} · transcripts {e(cfg.get('transcripts', 'off'))}
-      · call reference {e(cfg.get('call_reference', 'on'))} · staff reports {e(cfg.get('staff_feedback', 'on'))}</p><a href="/settings">Change settings</a></div>
-    <div class="card"><b>Next steps</b><p class="muted">{'Review the new calls. ' if unreviewed else ''}{f'Triage the {new_issues} new issues. ' if new_issues else ''}
-      Confirm each real problem, link a test scenario, fix it, then run the tests to verify.</p>
-      <a class="btn" style="background:var(--amber)" href="/issues">Triage issues</a>
-      <form class="inline" method="post" action="/reviews/run">{token_field()}<button>Review new calls</button></form>
-      <a class="btn" style="background:var(--navy)" href="/tests">Run tests</a></div></div>
-    {trends_html(rows, runs, days)}
-    <h2>Latest calls</h2>{calls_table(rows[:8])}"""
-    return page('Overview', body, '/')
+    charts, daily = trend_charts(rows, runs, days)
+    return view('pages/overview.html', 'Overview', '/', status=status, options=options, cfg=cfg,
+                live=active_call() is not None, today_calls=sum(1 for r in rows if r['at'].startswith(today)),
+                saved=len(rows), reports=len(reports), new_issues=new_issues, open_issues=open_issues,
+                unreviewed=unreviewed, last=runs[0] if runs else None, trend_days=TREND_DAYS, days=days,
+                charts=charts, daily=daily, latest=calls_rows(rows[:8]) if rows else [], headers=call_headers())
 
 
 def with_stats(rows):

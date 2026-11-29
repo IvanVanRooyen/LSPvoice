@@ -468,7 +468,7 @@ class DashboardTests(unittest.TestCase):
                      'class="spark"', 'Daily figures as a table', 'href="/?days=90"']:
             self.assertIn(text, page_text)
         self.assertEqual(self.client.get('/?days=7').status_code, 200)  # unknown ranges fall back to 14 days
-        self.assertIn('No data in this period yet.', dashboard.spark([('a', None, '')], 'line', str))
+        self.assertIsNone(dashboard.spark_data([('a', None, '')], 'line', str))  # drawn as "No data in this period yet."
 
     def test_calls_filters_sorting_and_pages(self):
         slow = self.call_with_usage()   # ref 5150: ticket #881, first word 3.1 s, costed, ended goodbye
