@@ -1,0 +1,27 @@
+{#- Non-secret settings by group, each with its own Save form, and the change history with Undo. -#}
+{% extends "base.html" %}
+{%- block main -%}
+{%- macro field(s) -%}
+{%- if s['options'] %}<select name="value">{% for value, text in s['options'] %}<option value="{{ value }}" {{ 'selected' if value == s['current'] else '' }}>{{ text }}</option>{% endfor %}</select>
+{%- else %}<input name="value" value="{{ s['current'] }}" size="{{ s['size'] }}" placeholder="default: {{ s['default'] }}">{% endif -%}
+{%- endmacro -%}
+<h1>Settings</h1><p class="muted">Non-secret settings from the private config. Credentials are never shown here; change them with
+    <code>configure.py</code>. Changes that affect callers or real tickets ask for confirmation first, and every change is logged below.</p>
+    {% if saved %}<div class="notice">Saved <b>{{ saved }}</b>. Voice settings apply from the next call; everything else from the next reply. No restart needed.</div>{% endif %}
+{%- for group, rows in groups %}<h2>{{ group }}</h2><table>
+{%- for s in rows %}<tr id="{{ s['key'] }}"><td style="width:42%"><b>{{ s['label'] }}</b> {% if s['state'] == 'unset' %}<span class="pill grey">default</span>{% elif s['state'] == 'changed' %}<span class="pill info">changed</span>{% else %}<span class="pill grey">default value</span>{% endif %} {% if s['care'] %}<span class="pill warn">needs care</span>{% endif %}
+          <div class="muted">{{ s['about'] }}</div><div class="muted" style="font-size:11.5px"><code>{{ s['key'] }}</code> · default {{ s['default'] or '–' }}
+          {% if s['changed_at'] %} · last changed {{ s['changed_at']|when }}{% endif %}</div></td>
+          <td><form method="post" action="/settings" class="toolbar" style="margin:0">{{ token_field() }}<input type="hidden" name="key" value="{{ s['key'] }}">
+          {{ field(s) }}<button>Save</button></form></td></tr>{% endfor %}</table>
+{%- endfor %}
+    <h2>Change history</h2>
+{%- if history %}<table><tr><th>When</th><th>Setting</th><th>Change</th><th></th></tr>
+{%- for x in history %}<tr><td>{{ x['at']|when }}</td><td>{{ x['label'] }}</td>
+        <td><code>{{ x['old'] or 'default' }}</code> → <code>{{ x['new'] or 'default' }}</code></td>
+        <td>{% if x['undo'] %}<form method="post" action="/settings" class="inline">{{ token_field() }}<input type="hidden" name="key" value="{{ x['key'] }}">
+          <input type="hidden" name="value" value="{{ x['old'] }}"><button class="ghost">Undo</button></form>{% endif %}</td></tr>{% endfor -%}
+</table>
+{%- else %}<p class="muted">No changes made from the dashboard yet.</p>{% endif %}
+    <p class="muted">Changes made with <code>configure.py --set</code> are not listed here.</p>
+{%- endblock %}

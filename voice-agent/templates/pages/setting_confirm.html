@@ -1,0 +1,10 @@
+{#- Asked before a setting that affects callers, real tickets or cost is changed. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<div class="toolbar"><a href="/settings#{{ key }}">← Settings</a></div><h1>Confirm: change {{ label }}?</h1>
+        <div class="card" style="max-width:640px"><p><code>{{ old_text }}</code> →
+        <code>{{ new_text }}</code></p><div class="notice">{{ risk }}</div>
+        <form method="post" action="/settings" class="toolbar">{{ token_field() }}<input type="hidden" name="key" value="{{ key }}">
+        <input type="hidden" name="value" value="{{ value }}"><input type="hidden" name="confirm" value="yes">
+        <button style="background:var(--red)">Yes, change it</button><a class="btn ghost" href="/settings#{{ key }}">Cancel</a></form></div>
+{%- endblock %}

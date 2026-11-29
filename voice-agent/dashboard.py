@@ -1100,13 +1100,16 @@ def log_setting(key, old, new):
         restrict(SETTINGS_LOG)
 
 
-def setting_field(key, allowed, current):
-    if allowed:
-        options = [('', f'default ({setting_default(key)})')] + [(o, o) for o in sorted(allowed)]
-        return ('<select name="value">' + ''.join(f'<option value="{e(v)}" {"selected" if v == current else ""}>{e(t)}</option>'
-                                                  for v, t in options) + '</select>')
-    size = 46 if key == 'hints' else 28
-    return f'<input name="value" value="{e(current)}" size="{size}" placeholder="default: {e(setting_default(key))}">'
+def setting_row(key, allowed, current, changed):
+    """One setting on the Settings page: its description, state and the field to change it."""
+    group, label, about, _ = SETTING_INFO.get(key, ('Other', key, '', None))
+    default = setting_default(key)
+    return group, {
+        'key': key, 'label': label, 'about': about, 'current': current, 'default': '' if default is None else str(default),
+        'state': 'unset' if current == '' else 'changed' if current != str(default) else 'same',
+        'care': key in ('tickets', 'anthropic_model', 'transcripts', 'flows'), 'changed_at': changed['at'] if changed else None,
+        'options': ([('', f'default ({default})')] + [(o, o) for o in sorted(allowed)]) if allowed else None,
+        'size': 46 if key == 'hints' else 28}
 
 
 @app.get('/settings')
@@ -1116,33 +1119,14 @@ async def settings_page(saved: str = ''):
     last = {entry['key']: entry for entry in log}
     groups = {g: [] for g in SETTING_GROUPS}
     for key, allowed in configure.SETTINGS.items():
-        group, label, about, _ = SETTING_INFO.get(key, ('Other', key, '', None))
-        current = str(cfg.get(key, ''))
-        state = ('<span class="pill grey">default</span>' if current == '' else
-                 '<span class="pill info">changed</span>' if current != str(setting_default(key)) else '<span class="pill grey">default value</span>')
-        changed = last.get(key)
-        groups[group].append(f"""<tr id="{e(key)}"><td style="width:42%"><b>{e(label)}</b> {state} {'<span class="pill warn">needs care</span>' if key in ('tickets', 'anthropic_model', 'transcripts', 'flows') else ''}
-          <div class="muted">{e(about)}</div><div class="muted" style="font-size:11.5px"><code>{e(key)}</code> · default {e(setting_default(key)) or '–'}
-          {f" · last changed {when(changed['at'])}" if changed else ''}</div></td>
-          <td><form method="post" action="/settings" class="toolbar" style="margin:0">{token_field()}<input type="hidden" name="key" value="{e(key)}">
-          {setting_field(key, allowed, current)}<button>Save</button></form></td></tr>""")
-    sections = ''.join(f'<h2>{e(g)}</h2><table>{"".join(rows)}</table>' for g, rows in groups.items() if rows)
+        group, row = setting_row(key, allowed, str(cfg.get(key, '')), last.get(key))
+        groups[group].append(row)
     current_values = {k: str(cfg.get(k, '')) for k in configure.SETTINGS}
-    history = ''.join(
-        f"""<tr><td>{when(x['at'])}</td><td>{e(SETTING_INFO.get(x['key'], ('', x['key']))[1])}</td>
-        <td><code>{e(x['old'] or 'default')}</code> → <code>{e(x['new'] or 'default')}</code></td>
-        <td>{f'''<form method="post" action="/settings" class="inline">{token_field()}<input type="hidden" name="key" value="{e(x['key'])}">
-          <input type="hidden" name="value" value="{e(x['old'])}"><button class="ghost">Undo</button></form>'''
-             if current_values.get(x['key']) == x['new'] and n == max(i for i, y in enumerate(log) if y['key'] == x['key']) else ''}</td></tr>"""
-        for n, x in reversed(list(enumerate(log))[-25:]))
-    notice = (f'<div class="notice">Saved <b>{e(SETTING_INFO.get(saved, ("", saved))[1])}</b>. Voice settings apply from the next call; '
-              'everything else from the next reply. No restart needed.</div>' if saved else '')
-    body = f"""<h1>Settings</h1><p class="muted">Non-secret settings from the private config. Credentials are never shown here; change them with
-    <code>configure.py</code>. Changes that affect callers or real tickets ask for confirmation first, and every change is logged below.</p>
-    {notice}{sections}
-    <h2>Change history</h2>{f'<table><tr><th>When</th><th>Setting</th><th>Change</th><th></th></tr>{history}</table>' if history else '<p class="muted">No changes made from the dashboard yet.</p>'}
-    <p class="muted">Changes made with <code>configure.py --set</code> are not listed here.</p>"""
-    return page('Settings', body, '/settings')
+    history = [{**x, 'label': SETTING_INFO.get(x['key'], ('', x['key']))[1],
+                'undo': current_values.get(x['key']) == x['new'] and n == max(i for i, y in enumerate(log) if y['key'] == x['key'])}
+               for n, x in reversed(list(enumerate(log))[-25:])]
+    return view('pages/settings.html', 'Settings', '/settings', groups=[(g, rows) for g, rows in groups.items() if rows],
+                history=history, saved=SETTING_INFO.get(saved, ('', saved))[1] if saved else '')
 
 
 @app.post('/settings', dependencies=[auth.requires('admin')])
@@ -1171,14 +1155,9 @@ async def settings_save(request: Request, token: str = Form(''), key: str = Form
         return RedirectResponse('/settings', status_code=303)
     risk = setting_risk(key, old, value)
     if risk and confirm != 'yes':
-        label = SETTING_INFO.get(key, ('', key))[1]
-        body = f"""<div class="toolbar"><a href="/settings#{e(key)}">← Settings</a></div><h1>Confirm: change {e(label)}?</h1>
-        <div class="card" style="max-width:640px"><p><code>{e(old or f'default ({setting_default(key)})')}</code> →
-        <code>{e(value or f'default ({setting_default(key)})')}</code></p><div class="notice">{e(risk)}</div>
-        <form method="post" action="/settings" class="toolbar">{token_field()}<input type="hidden" name="key" value="{e(key)}">
-        <input type="hidden" name="value" value="{e(value)}"><input type="hidden" name="confirm" value="yes">
-        <button style="background:var(--red)">Yes, change it</button><a class="btn ghost" href="/settings#{e(key)}">Cancel</a></form></div>"""
-        return page('Confirm setting', body, '/settings')
+        return view('pages/setting_confirm.html', 'Confirm setting', '/settings', key=key, value=value, risk=risk,
+                    label=SETTING_INFO.get(key, ('', key))[1],
+                    old_text=old or f'default ({setting_default(key)})', new_text=value or f'default ({setting_default(key)})')
     configure.save_config(cfg)
     log_setting(key, old, value)
     # Settings that cost money or change who the caller is talking to are already risk-flagged above;
