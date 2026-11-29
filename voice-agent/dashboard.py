@@ -25,6 +25,9 @@ import webbrowser
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
 
 import auth
 import configure
@@ -51,8 +54,25 @@ EDITING = os.environ.get('LSPCARE_EDITING', 'on').lower() != 'off'
 EDITING_OFF = ('Editing is off on this server: knowledge, flows and test scenarios are part of the deployed image. '
                'Make the change on a development PC, commit it, and rebuild the image here.')
 
-# Paths that don't require a session (the sign-in flow itself).
+# Paths that don't require a session (the sign-in flow itself), plus the stylesheets and scripts
+# under /static/ (the sign-in page needs them; they hold no data).
 PUBLIC_PATHS = frozenset({'/login', '/auth/login', '/auth/logout'})
+STATIC = HERE / 'static'
+TEMPLATES = Environment(loader=FileSystemLoader(HERE / 'templates'), autoescape=select_autoescape(['html']),
+                        trim_blocks=True, lstrip_blocks=True)
+# Each file's URL carries a hash of its contents, so browsers fetch the new version after a deploy.
+ASSET_VERSIONS = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:10] for p in STATIC.iterdir() if p.is_file()}
+
+
+def asset(name):
+    return f'/static/{name}?v={ASSET_VERSIONS[name]}'
+
+
+TEMPLATES.globals['asset'] = asset
+
+
+def render(template, **context):
+    return TEMPLATES.get_template(template).render(**context)
 
 
 def require_editing():
@@ -61,6 +81,7 @@ def require_editing():
 JOBS = {}  # job id -> {'title', 'command', 'started', 'lines', 'done', 'code'}
 
 app = FastAPI(title='LSPcare voice agent dashboard', docs_url=None, redoc_url=None, openapi_url=None)
+app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 
 @app.middleware('http')
@@ -79,7 +100,7 @@ async def host_and_session(request, call_next):
     request.state.role = login or ''  # login name doubles as role name
     token = _current_user.set((login or '', login or ''))
     try:
-        if request.url.path in PUBLIC_PATHS:
+        if request.url.path in PUBLIC_PATHS or request.url.path.startswith('/static/'):
             return await call_next(request)
         if login is None:
             if request.method == 'GET':
@@ -106,27 +127,7 @@ def _safe_next(target: str) -> str:
 
 
 def _login_html(error: str = '', next_target: str = '/', status: int = 200) -> HTMLResponse:
-    error_block = f'<p class="err">{escape(error)}</p>' if error else ''
-    html = (f'<!doctype html><html lang="en-AU"><head><meta charset="utf-8">'
-            f'<title>Sign in · LSPcare voice agent</title>'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}'
-            f'body{{display:flex;align-items:center;justify-content:center;background:#eef2f7}}'
-            f'form.signin{{background:#fff;padding:28px 32px;border:1px solid var(--line);border-radius:10px;'
-            f'max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px;box-shadow:0 4px 14px #0002}}'
-            f'form.signin h1{{margin:0;font-size:20px}}form.signin label{{gap:6px}}'
-            f'form.signin .err{{color:var(--red);margin:0;background:var(--red-soft);padding:8px 10px;border-radius:6px}}'
-            f'form.signin input{{width:100%}}form.signin button{{align-self:stretch;padding:10px}}'
-            f'</style></head><body>'
-            f'<form method="post" action="/auth/login" class="signin" autocomplete="on">'
-            f'<h1>LSPcare voice agent</h1>'
-            f'<p class="muted" style="margin:0">Sign in to continue.</p>'
-            f'{error_block}'
-            f'<label>Username<input name="login" autocomplete="username" autofocus required></label>'
-            f'<label>Password<input name="password" type="password" autocomplete="current-password" required></label>'
-            f'<input type="hidden" name="next" value="{escape(next_target)}">'
-            f'<button type="submit">Sign in</button>'
-            f'</form></body></html>')
-    return HTMLResponse(html, status_code=status)
+    return HTMLResponse(render('login.html', error=error, next=next_target), status_code=status)
 
 
 @app.get('/login')
@@ -172,78 +173,6 @@ async def auth_logout(request: Request):
 
 # ------------------------------------------------------------------ rendering helpers
 
-CSS = """
-:root{--ink:#14213d;--muted:#5b6475;--line:#d9dee7;--soft:#f3f5f9;--teal:#0f8b8d;--teal-soft:#e3f3f3;--navy:#1f3a68;
---amber:#b26b00;--amber-soft:#fbf0dc;--red:#b23a3a;--red-soft:#fbe9e9;--green:#2e7d4f;--green-soft:#e4f2e9;--violet:#5b4b9a;--violet-soft:#ece9f6}
-*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink);background:#f6f8fb;font-size:14px;display:flex;min-height:100vh}
-aside{width:212px;flex:none;background:var(--navy);color:#fff;padding:16px 0;position:sticky;top:0;height:100vh;overflow-y:auto}
-aside .brand{padding:0 18px 14px;font-size:15px;font-weight:700;letter-spacing:.02em;border-bottom:1px solid #ffffff22}
-aside .brand span{display:block;font-size:11px;font-weight:400;color:#c9d6ee;margin-top:2px}
-aside .group{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#8fa3c7;padding:16px 18px 4px}
-aside a{display:flex;align-items:center;gap:8px;color:#dbe4f4;text-decoration:none;padding:7px 18px;font-weight:600;border-left:3px solid transparent}
-aside a:hover{background:#ffffff12;color:#fff}aside a.on{background:#ffffff1c;color:#fff;border-left-color:#5fd0d2}
-aside .dot{width:8px;height:8px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px #e5484d44;animation:pulse 1.4s infinite}
-@keyframes pulse{50%{opacity:.35}}
-aside .count{margin-left:auto;background:#5fd0d2;color:var(--navy);border-radius:9px;padding:0 7px;font-size:11px;font-weight:700}
-label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600}
-main{padding:24px 32px;max-width:1240px;width:100%}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px}.muted{color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
-.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.card .big{font-size:24px;font-weight:700}.card .lbl{color:var(--muted);font-size:12px;margin-top:2px}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th{background:var(--soft);text-align:left;font-size:12px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
-td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:none}
-a{color:var(--teal)}.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
-.ok{background:var(--green-soft);color:var(--green)}.warn{background:var(--amber-soft);color:var(--amber)}
-.bad{background:var(--red-soft);color:var(--red)}.info{background:var(--violet-soft);color:var(--violet)}.grey{background:var(--soft);color:var(--muted)}
-.chat{display:flex;flex-direction:column;gap:8px;max-width:900px}
-.b{padding:8px 12px;border-radius:10px;max-width:80%;line-height:1.4;white-space:pre-wrap}
-.b small{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
-.caller{background:#fff;border:1px solid var(--line);align-self:flex-start}.agent{background:var(--teal-soft);align-self:flex-end}
-.tool{align-self:center;font-size:12px;background:var(--violet-soft);color:var(--violet);padding:3px 10px;border-radius:10px;max-width:90%}
-.report{align-self:center;background:var(--red-soft);color:var(--red);font-weight:600;padding:6px 12px;border-radius:8px}
-.sys{align-self:center;font-size:12px;color:var(--muted)}
-form.inline{display:inline}button,.btn{background:var(--teal);color:#fff;border:0;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer;font-size:13px;text-decoration:none;display:inline-block}
-button.secondary{background:var(--navy)}input,select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:12px}
-.log{background:#101828;color:#e4e7ec;border-radius:8px;padding:10px;font:12px Consolas,monospace;white-space:pre-wrap;min-height:120px}
-details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}summary{cursor:pointer;font-weight:600}
-.flow{display:flex;flex-direction:column;align-items:center;gap:0;max-width:560px}.fstep{width:100%;border-radius:10px;padding:10px 14px;border:1px solid var(--line);background:#fff}.fstep.collect{border-left:5px solid var(--teal)}.fstep.confirm{border-left:5px solid var(--amber);background:var(--amber-soft)}.fstep.action{border-left:5px solid var(--violet);background:var(--violet-soft)}.fstep.end{text-align:center;background:var(--soft)}.arrow{color:var(--muted);font-size:18px;line-height:22px}.kind{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted)}
-.notice{background:var(--amber-soft);border:1px solid #efd7a6;border-radius:8px;padding:8px 12px;margin:10px 0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-.stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.stat .v{font-size:20px;font-weight:700}.stat .l{color:var(--muted);font-size:12px}.stat .s{color:var(--muted);font-size:11.5px;margin-top:2px}
-.meta{align-self:flex-end;font-size:11.5px;color:var(--muted);margin:-4px 4px 4px 0}
-.meta .slow{color:var(--amber);font-weight:700}
-.toolcard{align-self:center;max-width:90%;font-size:12.5px;background:var(--violet-soft);color:var(--violet);border-radius:10px;padding:4px 10px}
-.toolcard details{background:none;border:0;padding:0;margin:0}.toolcard summary{font-weight:600}
-.toolcard pre{margin:6px 0 2px;color:var(--ink);max-height:260px;overflow:auto}
-.bars{display:flex;align-items:flex-end;gap:4px;height:70px;padding:6px 0;border-bottom:1px solid var(--line)}
-.bars div{flex:1;max-width:28px;background:var(--teal);border-radius:3px 3px 0 0;min-height:2px}.bars div.slow{background:var(--amber)}
-.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
-.btn.ghost,button.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
-.doclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.doclist a.doc{display:block;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-decoration:none;color:var(--ink)}
-.doclist a.doc:hover{border-color:var(--teal);box-shadow:0 1px 4px #0001}.doclist .t{font-weight:700}.doclist .d{color:var(--muted);font-size:12.5px;margin-top:4px}
-.prose{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 26px 18px;line-height:1.55;max-width:960px}
-.prose table{margin:10px 0}.prose code{background:var(--soft);padding:0 4px;border-radius:4px}
-iframe.viewer{width:100%;height:calc(100vh - 150px);border:1px solid var(--line);border-radius:8px;background:#fff}
-textarea.editor{width:100%;font:13px/1.5 Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}
-.diff{background:#fff;border:1px solid var(--line);border-radius:8px;font:12.5px/1.5 Consolas,monospace;overflow-x:auto;padding:6px 0}
-.diff div{padding:0 12px;white-space:pre-wrap}.diff .add{background:var(--green-soft);color:#1d5e3a}.diff .del{background:var(--red-soft);color:#8c2b2b}
-.diff .hunk{color:var(--violet);background:var(--violet-soft);margin-top:4px}
-.filters label{flex-direction:row;align-items:center;gap:4px}
-.trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:10px 0}
-.trend .big{font-size:22px;font-weight:700;margin:2px 0}.spark{width:100%;height:auto;display:block;margin-top:6px}
-.spark .ax{font-size:10px;fill:var(--muted)}.spark .hit.on{fill:#14213d0d}
-.tip{position:absolute;z-index:20;background:#14213d;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
-.live-head{display:flex;align-items:center;gap:12px}.empty{padding:28px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:8px}
-aside .who{display:flex;align-items:center;gap:8px;margin:16px 14px 0;padding:10px 12px;border-top:1px solid #ffffff22;color:#dbe4f4;font-size:12px}
-aside .who>div{flex:1;display:flex;flex-direction:column;line-height:1.3}aside .who span{font-size:11px;color:#8fa3c7}
-aside .who form{display:inline;margin:0}aside .who button{padding:4px 10px;font-size:12px;background:#ffffff14;border:1px solid #ffffff2a;color:#fff}
-aside .who button:hover{background:#ffffff26}
-"""
 
 import contextvars
 
@@ -258,31 +187,22 @@ _current_user = contextvars.ContextVar('dashboard_current_user', default=('', ''
 
 
 def page(title, body, active='/'):
-    badges = {'/live': ' <span class="dot" title="Call in progress"></span>' if active_call() is not None else ''}
+    """A full dashboard page: templates/base.html around `body` (HTML built by the route)."""
+    live = active_call() is not None
     try:
         waiting = sum(i['status'] == 'new' for i in issue_store.load()['issues'])
     except (OSError, ValueError):
         waiting = 0
-    if waiting:
-        badges['/issues'] = f' <span class="count" title="New issues to triage">{waiting}</span>'
     login, role = _current_user.get()
-    groups = []
+    nav = []
     for group, items in NAV:
-        shown = [item for item in items if len(item) == 2 or auth.role_allows(role, item[2])]
-        if not shown:
-            continue
-        groups.append(f'<div class="group">{group}</div>' + ''.join(
-            f'<a href="{item[0]}" class="{"on" if item[0] == active else ""}">{item[1]}{badges.get(item[0], "")}</a>'
-            for item in shown))
-    nav = ''.join(groups)
-    user_badge = ''
-    if login:
-        user_badge = (f'<div class="who"><div><b>{escape(login)}</b><span>{escape(role)}</span></div>'
-                      f'<form method="post" action="/auth/logout">{token_field()}<button class="ghost" type="submit">Sign out</button></form></div>')
-    return HTMLResponse(f'<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><title>{escape(title)} · LSPcare voice agent</title>'
-                        f'<meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style></head><body>'
-                        f'<aside><div class="brand">LSPcare voice agent<span>Staff pilot console</span></div>{nav}{user_badge}</aside>'
-                        f'<main>{body}</main></body></html>')
+        shown = [{'href': item[0], 'name': item[1], 'on': item[0] == active,
+                  'live': live and item[0] == '/live', 'count': waiting if item[0] == '/issues' else 0}
+                 for item in items if len(item) == 2 or auth.role_allows(role, item[2])]
+        if shown:
+            nav.append({'name': group, 'links': shown})
+    user = {'login': login, 'role': role} if login else None
+    return HTMLResponse(render('base.html', title=title, nav=nav, user=user, token=TOKEN, body=Markup(body)))
 
 
 def e(value):
@@ -722,15 +642,7 @@ def trends_html(rows, runs, days):
     <details><summary>Daily figures as a table</summary><table><tr><th>Day</th><th>Calls</th><th>Avg first word</th><th>AI cost per call</th></tr>
     {table or '<tr><td colspan="4" class="muted">No calls in this period.</td></tr>'}</table></details>
     <div id="tip" class="tip" hidden></div>
-    <script>
-    const tip = document.getElementById('tip');
-    document.querySelectorAll('.spark .hit').forEach(el => {{
-      el.addEventListener('mousemove', ev => {{ tip.hidden = false; tip.textContent = el.dataset.tip;
-        tip.style.left = (ev.pageX + 12) + 'px'; tip.style.top = (ev.pageY - 30) + 'px'; el.classList.add('on'); }});
-      el.addEventListener('mouseleave', () => {{ tip.hidden = true; el.classList.remove('on'); }});
-      el.querySelector('title').remove();
-    }});
-    </script>"""
+    <script src="{asset('overview.js')}"></script>"""
 
 
 @app.get('/')
@@ -2044,24 +1956,7 @@ async def live_page():
     body = """<div class="live-head"><h1>Live call</h1><span id="badge"></span></div>
     <p class="muted">Follows the call in progress as it happens (transcripts must be on). The page updates by itself; leave it open while you test.</p>
     <div id="live"><div class="empty">Loading…</div></div>
-    <script>
-    let sig = '', stick = true;
-    window.addEventListener('scroll', () => { stick = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80; });
-    async function poll() {
-      try {
-        const r = await fetch('/live/feed?since=' + encodeURIComponent(sig));
-        const j = await r.json();
-        if (!j.same) {
-          sig = j.sig;
-          document.getElementById('live').innerHTML = j.html;
-          document.getElementById('badge').innerHTML = j.active ? '<span class="pill bad">● in progress</span>' : '<span class="pill grey">no call in progress</span>';
-          if (j.active && stick) window.scrollTo(0, document.body.scrollHeight);
-        }
-      } catch (err) { document.getElementById('badge').innerHTML = '<span class="pill warn">dashboard not reachable</span>'; }
-      setTimeout(poll, 1000);
-    }
-    poll();
-    </script>"""
+    """ + f'<script src="{asset("live.js")}"></script>'
     return page('Live call', body, '/live')
 
 

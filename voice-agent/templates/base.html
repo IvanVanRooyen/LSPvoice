@@ -1,0 +1,21 @@
+{# Every signed-in page: side navigation, the user badge, and the page body in <main>. #}
+{% extends "_document.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<aside>
+<div class="brand">LSPcare voice agent<span>Staff pilot console</span></div>
+{% for group in nav %}
+<div class="group">{{ group.name }}</div>
+{% for item in group.links %}
+<a href="{{ item.href }}" class="{{ 'on' if item.on else '' }}">{{ item.name }}
+{%- if item.live %} <span class="dot" title="Call in progress"></span>{% endif %}
+{%- if item.count %} <span class="count" title="New issues to triage">{{ item.count }}</span>{% endif -%}
+</a>
+{% endfor %}
+{% endfor %}
+{% if user %}
+<div class="who"><div><b>{{ user.login }}</b><span>{{ user.role }}</span></div><form method="post" action="/auth/logout"><input type="hidden" name="token" value="{{ token }}"><button class="ghost" type="submit">Sign out</button></form></div>
+{% endif %}
+</aside>
+<main>{{ body }}</main>
+{% endblock %}

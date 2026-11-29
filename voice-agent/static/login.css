@@ -1,0 +1,7 @@
+body{display:flex;align-items:center;justify-content:center;background:#eef2f7}
+form.signin{background:#fff;padding:28px 32px;border:1px solid var(--line);border-radius:10px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px;box-shadow:0 4px 14px #0002}
+form.signin h1{margin:0;font-size:20px}
+form.signin label{gap:6px}
+form.signin .err{color:var(--red);margin:0;background:var(--red-soft);padding:8px 10px;border-radius:6px}
+form.signin input{width:100%}
+form.signin button{align-self:stretch;padding:10px}

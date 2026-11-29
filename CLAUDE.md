@@ -25,7 +25,7 @@ rules and the lessons behind the current design. Keep it current when the design
 
 ## Before you commit
 
-1. Run every offline test (all must pass; 172 + 35 at the time of writing; on the server, use
+1. Run every offline test (all must pass; 173 + 35 at the time of writing; on the server, use
    the container command under "Running and deploying on the server"). A new test module must
    be added to both commands, or it is silently skipped:
    ```
@@ -74,7 +74,7 @@ export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
   The same with `-w /src/mock-backend` and `test_static_inventory test_vouchers`, and with
   `python latency_probe.py` for the speed probe. `--network none` guarantees no API calls. If
   `requirements.txt` changed, build first (`docker compose build`) and set `IMAGE` to the new
-  `lspvoice:<commit>` image. Counts on 28 Nov 2026 (6e7a58e): 172 voice-agent tests (1 skipped)
+  `lspvoice:<commit>` image. Counts on 29 Nov 2026: 173 voice-agent tests (1 skipped)
   and 35 mock-backend tests.
 - Harness and reviews need the API key, so they run in the agent container:
   `docker compose exec agent python harness.py --only TIX-01 --repeat 2`. Results go to `/data/runs`.
@@ -88,6 +88,14 @@ runs tool rounds through `app.make_runner` (flows, lookup, guides, tickets) → 
 back as `text` tokens → `/end` handles the fixed final words. `listening.py`: echo check, silence
 re-ask, relay logging. `flows.py` + `flows/*.json`: code-enforced ticket flow. `tickets.py`:
 guarded ticket creation. The harness (`harness.py`) runs the same `conversation.py` in text.
+
+The dashboard (`dashboard.py`, sign-in in `auth.py`) renders its pages with Jinja2 templates in
+`voice-agent/templates/` (autoescaping on; `base.html` is the shell with the navigation,
+`login.html` the sign-in page). Stylesheets and scripts are files in `voice-agent/static/`, served
+at `/static/` without sign-in (the sign-in page needs them; they hold no data) and linked through
+`asset()`, which adds a hash of the file to the URL so browsers fetch a changed file after a
+rebuild. A refactor of page HTML must not change what pages show: compare every page's HTML before
+and after (a crawl of the signed-in dashboard with the `test_dashboard` fixtures does this).
 
 ## Design rules (each learned from a real failure)
 

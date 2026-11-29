@@ -152,6 +152,27 @@ class DashboardTests(unittest.TestCase):
         sign_in(other, 'admin')
         self.assertEqual(other.get('/knowledge').status_code, 200)
 
+    def test_stylesheets_and_scripts_are_public_versioned_files(self):
+        anon = TestClient(dashboard.app, base_url='http://127.0.0.1:8102', follow_redirects=False)
+        # The sign-in page needs its stylesheets before anyone is signed in.
+        login = anon.get('/login').text
+        for name in ('dashboard.css', 'login.css'):
+            self.assertIn(dashboard.asset(name), login)
+            response = anon.get(dashboard.asset(name))
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('text/css', response.headers['content-type'])
+        # Every signed-in page links the shared sheet; the version changes with the file's contents.
+        self.assertRegex(dashboard.asset('dashboard.css'), r'^/static/dashboard\.css\?v=[0-9a-f]{10}$')
+        self.assertIn(f'<link rel="stylesheet" href="{dashboard.asset("dashboard.css")}">', self.client.get('/settings').text)
+        self.assertIn(dashboard.asset('overview.js'), self.client.get('/').text)
+        self.assertIn(dashboard.asset('live.js'), self.client.get('/live').text)
+        self.assertNotIn('<style>', self.client.get('/settings').text)
+        # Only files in static/ are served, and only at an allowed Host.
+        for path in ('/static/..%2fdashboard.py', '/static/%2e%2e/dashboard.py', '/static/nope.css'):
+            self.assertEqual(anon.get(path).status_code, 404, path)
+        self.assertEqual(anon.get('/static/../dashboard.py').status_code, 303)  # resolved to /dashboard.py: sign in first
+        self.assertEqual(TestClient(dashboard.app, base_url='http://evil.example').get('/static/dashboard.css').status_code, 403)
+
     def test_every_page_renders_and_never_shows_secrets(self):
         path = self.make_call()
         for url in ['/', '/calls', '/calls?show=attention', f'/calls/{path.stem}', '/reports', '/reviews', '/tests',
