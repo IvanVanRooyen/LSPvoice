@@ -1,0 +1,4 @@
+{#- Editing a knowledge source: the form, possibly with an error from the checks. -#}
+{% extends "base.html" %}
+{%- from "_knowledge.html" import edit_form -%}
+{%- block main %}{{ edit_form(form) }}{% endblock %}

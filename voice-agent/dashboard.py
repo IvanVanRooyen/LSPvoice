@@ -1312,25 +1312,22 @@ async def flow_save(value: str, request: Request):
 @app.get('/knowledge')
 async def knowledge_page():
     registry = json.loads((LIBRARY / 'registry.json').read_text(encoding='utf-8'))
+    core, error = None, None
     try:
-        core = len(Library(LIBRARY).system_text())
-        status = f'<span class="pill ok">All pilot sources verified</span> core text {core:,} of {CORE_LIMIT:,} characters'
-    except Exception as error:
-        status = f'<span class="pill bad">Calls would be refused: {e(error)}</span>'
-    rows = []
+        core = f'{len(Library(LIBRARY).system_text()):,}'
+    except Exception as problem:
+        error = str(problem)
+    sources = []
     for item in registry['entries']:
         path = LIBRARY / item['path']
-        ok = path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == item.get('content_sha256')
-        mode = DELIVERY.get(item['id'])
-        rows.append(f"""<tr class="{'' if mode else 'muted'}"><td><a href="/knowledge/{e(item['id'])}"><b>{e(item['id'])}</b></a><div class="muted">{e(item.get('name', ''))}</div></td>
-          <td>{e(item['version'])}</td><td>{f'<span class="pill info">{e(mode)}</span>' if mode else '<span class="pill grey">not used</span>'}</td>
-          <td>{e(item['readiness'])}</td><td>{'<span class="pill ok">matches</span>' if ok else '<span class="pill bad">changed</span>'}</td>
-          <td>{path.stat().st_size if path.exists() else 0:,}</td><td class="muted">{e(item.get('description', ''))[:160]}</td></tr>""")
-    body = f"""<h1>Knowledge</h1><p>{status}</p><p class="muted">core = in every request · guide = fetched by ID once the screen is identified ·
-    search = searched when needed. Open a source to read it or edit it: the dashboard checks the change, keeps the previous
-    version, updates the registry (version, fingerprint, approval) and the agent uses it from its next reply.</p>
-    <table><tr><th>Source</th><th>Version</th><th>Delivery</th><th>Readiness</th><th>Fingerprint</th><th>Bytes</th><th>Use when</th></tr>{''.join(rows)}</table>"""
-    return page('Knowledge', body, '/knowledge')
+        sources.append({'id': item['id'], 'name': item.get('name', ''), 'version': item['version'], 'mode': DELIVERY.get(item['id']),
+                        'readiness': item['readiness'],
+                        'ok': path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == item.get('content_sha256'),
+                        'size': f'{path.stat().st_size if path.exists() else 0:,}',
+                        # cut after escaping, as the page always has: the same text, character for character
+                        'about': Markup(e(item.get('description', ''))[:160])})
+    return view('pages/knowledge.html', 'Knowledge', '/knowledge', core=core, error=error, core_limit=f'{CORE_LIMIT:,}',
+                sources=sources)
 
 
 def source_id(value):
@@ -1370,52 +1367,25 @@ async def knowledge_source(value: str, saved: str = ''):
     ok = path is not None and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == item.get('content_sha256')
     mode = DELIVERY.get(item['id'])
     checks, scenarios = related_checks(item['id'])
-    history = ''.join(f'<li><b>v{e(h["version"])}</b> {e(h["date"])} · {e(h["approved_by"])}: {e(h["note"])}</li>'
-                      for h in reversed(item.get('change_history', [])))
     archive = sorted((LIBRARY / 'content' / 'archive').glob(f'{path.stem}-v*.md')) if path else []
-    notice = (f'<div class="notice">Saved as version <b>{e(item["version"])}</b>. The agent uses it from its next reply. '
-              'Run the related tests below, then commit the change (knowledge/ is part of the repository).</div>' if saved else '')
-    tests = ''
-    if scenarios:
-        ids = ','.join(s['id'] for s in scenarios[:12])
-        tests = (f'<form method="post" action="/tests/run" class="inline">{token_field()}<input type="hidden" name="only" value="{e(ids)}">'
-                 f'<button>Run the {min(len(scenarios), 12)} related scenario{"s" if len(scenarios) != 1 else ""}</button></form>')
-    body = f"""<div class="toolbar"><a href="/knowledge">← Knowledge</a><span style="flex:1"></span>
-      {f'<a class="btn" href="/knowledge/{e(item["id"])}/edit">Edit</a>' if path and EDITING else ''}</div>
-    <h1>{e(item.get('name', item['id']))}</h1>
-    <p class="muted"><code>{e(item['id'])}</code> · version {e(item['version'])} · {f'<span class="pill info">{e(mode)}</span>' if mode else '<span class="pill grey">not used by the agent</span>'}
-      · {e(item['readiness'])} · {'<span class="pill ok">fingerprint matches</span>' if ok else '<span class="pill bad">fingerprint does not match: calls are refused</span>'}</p>
-    {notice}
-    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start">
-      <div class="prose">{markdown(text) if text else '<p class="muted">No Markdown content.</p>'}</div>
-      <div><div class="card"><b>{'Routing text (what the agent sees before fetching it)' if mode == 'guide' else 'Description'}</b>
-          <p class="muted">{e(item.get('description', ''))}</p></div>
-        <div class="card" style="margin-top:12px"><b>Review</b><p class="muted" style="margin-bottom:0">Reviewed {e(item.get('reviewed_date', '–'))}<br>{e(item.get('approval', ''))}</p></div>
-        <div class="card" style="margin-top:12px"><b>Tests that cover it</b>
-          {'<ul>' + ''.join(f'<li><code>{e(s["id"])}</code> {e(s["title"])}</li>' for s in scenarios[:12]) + '</ul>' if scenarios else '<p class="muted">No scenario names this source.</p>'}
-          {'<p class="muted">Knowledge checks: ' + ', '.join(e(c['check_id']) for c in checks) + '</p>' if checks else ''}{tests}</div>
-        <div class="card" style="margin-top:12px"><b>History</b>{f'<ul>{history}</ul>' if history else '<p class="muted">No dashboard edits yet.</p>'}
-          {('<p class="muted">Earlier versions kept in content/archive: ' + ', '.join(e(p.name) for p in archive) + '</p>') if archive else ''}</div></div></div>"""
-    return page(item['id'], body, '/knowledge')
+    return view('pages/knowledge_source.html', item['id'], '/knowledge', item=item, mode=mode, ok=ok, saved=saved,
+                can_edit=bool(path and EDITING), prose=Markup(markdown(text)) if text else None, checks=checks,
+                scenarios=scenarios, history=list(reversed(item.get('change_history', []))), archive=[p.name for p in archive])
 
 
-def edit_form(item, text, description, role='', note='', error=''):
+def knowledge_form_data(item, text, description, role='', note='', error=''):
+    """The knowledge edit form (the `edit_form` macro in templates/_knowledge.html)."""
     mode = DELIVERY.get(item['id'])
     limit = CORE_LIMIT if mode == 'core' else knowledge_edit.GUIDE_LIMIT if mode == 'guide' else None
-    return f"""<div class="toolbar"><a href="/knowledge/{e(item['id'])}">← {e(item['id'])}</a></div>
-    <h1>Edit {e(item.get('name', item['id']))}</h1>
-    <p class="muted">Version {e(item['version'])} → {e(knowledge_edit.bump(item['version']))} · delivery {e(mode or 'not used')}
-    {f' · limit {limit:,} characters' + (' for all core text together' if mode == 'core' else '') if limit else ''}.
-    Only write what reviewed sources support; prices, eligibility and terms need business approval.</p>
-    {f'<div class="notice" style="background:var(--red-soft);border-color:#e8b4b4">{e(error)}</div>' if error else ''}
-    <form method="post" action="/knowledge/{e(item['id'])}/preview" style="display:grid;gap:10px">{token_field()}
-      <input type="hidden" name="version" value="{e(item['version'])}">
-      <label>Document (Markdown) <textarea name="text" rows="26" spellcheck="true" class="editor">{e(text)}</textarea></label>
-      <label>{'Routing text: when the agent should fetch this guide' if mode == 'guide' else 'Description'}
-        <textarea name="description" rows="2" class="editor" style="font-family:inherit">{e(description)}</textarea></label>
-      <div class="grid2"><label>Approved by (role, not a name) <input name="role" value="{e(role)}" placeholder="e.g. Product owner" required></label>
-      <label>What changed and why <input name="note" value="{e(note)}" placeholder="e.g. Corrected the 3-day price after the November price list" required></label></div>
-      <div class="toolbar"><button>Preview and check</button><a class="btn ghost" href="/knowledge/{e(item['id'])}">Cancel</a></div></form>"""
+    return {'id': item['id'], 'name': item.get('name', item['id']), 'version': item['version'],
+            'next_version': knowledge_edit.bump(item['version']), 'mode': mode,
+            'limit_text': (f' · limit {limit:,} characters' + (' for all core text together' if mode == 'core' else '')) if limit else '',
+            'error': error, 'text': text, 'description': description, 'role': role, 'note': note}
+
+
+def knowledge_edit_view(item, *form_args, **form_kwargs):
+    return view('pages/knowledge_edit.html', f'Edit {item["id"]}', '/knowledge',
+                form=knowledge_form_data(item, *form_args, **form_kwargs))
 
 
 @app.get('/knowledge/{value}/edit', dependencies=[auth.requires('admin')])
@@ -1423,7 +1393,7 @@ async def knowledge_edit_page(value: str):
     require_editing()
     item = knowledge_item(value)
     path = knowledge_edit.content_path(LIBRARY, item)
-    return page(f'Edit {item["id"]}', edit_form(item, path.read_text(encoding='utf-8'), item.get('description', '')), '/knowledge')
+    return knowledge_edit_view(item, path.read_text(encoding='utf-8'), item.get('description', ''))
 
 
 @app.post('/knowledge/{value}/preview', dependencies=[auth.requires('admin')])
@@ -1437,28 +1407,15 @@ async def knowledge_preview(value: str, token: str = Form(''), version: str = Fo
             raise knowledge_edit.EditError('This document was changed since you opened it; your text is kept below, compare it with the new version.')
         change = knowledge_edit.plan(item['id'], text, description, role, note, LIBRARY)
     except knowledge_edit.EditError as error:
-        return page(f'Edit {item["id"]}', edit_form(item, text, description, role, note, str(error)), '/knowledge')
-    size = ''
-    if change['knowledge_after'] is not None:
-        size = (f'<p>Knowledge sent with every request: {change["knowledge_before"]:,} → {change["knowledge_after"]:,} characters'
-                f' (limit {CORE_LIMIT:,} for core text).</p>' if change['mode'] == 'core' else
-                f'<p>Guide length: {len(change["new_text"]):,} of {knowledge_edit.GUIDE_LIMIT:,} characters.</p>' if change['mode'] == 'guide' else '')
-    described = (f'<div class="card"><b>Description changes</b><div class="diff"><div class="del">- {e(change["old_description"])}</div>'
-                 f'<div class="add">+ {e(change["description"])}</div></div></div>' if change['description_changed'] else '')
-    body = f"""<div class="toolbar"><a href="/knowledge/{e(item['id'])}">← {e(item['id'])}</a></div>
-    <h1>Check the change to {e(item['id'])}</h1>
-    <div class="notice" style="background:var(--green-soft);border-color:#b9dcc6">✓ Checked on a copy of the library exactly as the agent loads it:
-      fingerprints, readiness and size limits pass. {'Saving puts it live from the agent’s next reply.' if change['mode'] else 'This source is not used by the agent.'}</div>
-    {size}<p class="muted">Version {e(change['old_version'])} → <b>{e(change['version'])}</b> · approved by {e(role)} · “{e(note)}”.
-    The current text is kept as <code>content/archive/{e(change['archive'].name)}</code>.</p>
-    {described}<h2>Document changes</h2>{diff_html(change['diff'])}
-    <details><summary>Preview the edited document</summary><div class="prose">{markdown(change['new_text'])}</div></details>
-    <form method="post" action="/knowledge/{e(item['id'])}/save" class="toolbar" style="margin-top:14px">{token_field()}
-      <input type="hidden" name="version" value="{e(item['version'])}"><textarea name="text" hidden>{e(text)}</textarea>
-      <textarea name="description" hidden>{e(description)}</textarea><input type="hidden" name="role" value="{e(role)}">
-      <input type="hidden" name="note" value="{e(note)}"><button>Save version {e(change['version'])}</button>
-      <button formaction="/knowledge/{e(item['id'])}/back" class="ghost">Back to editing</button></form>"""
-    return page(f'Check {item["id"]}', body, '/knowledge')
+        return knowledge_edit_view(item, text, description, role, note, str(error))
+    size = None
+    if change['knowledge_after'] is not None and change['mode'] == 'core':
+        size = {'kind': 'core', 'before': f'{change["knowledge_before"]:,}', 'after': f'{change["knowledge_after"]:,}',
+                'limit': f'{CORE_LIMIT:,}'}
+    elif change['knowledge_after'] is not None and change['mode'] == 'guide':
+        size = {'kind': 'guide', 'length': f'{len(change["new_text"]):,}', 'limit': f'{knowledge_edit.GUIDE_LIMIT:,}'}
+    return view('pages/knowledge_check.html', f'Check {item["id"]}', '/knowledge', item=item, change=change, size=size,
+                role=role, note=note, text=text, description=description, preview=Markup(markdown(change['new_text'])))
 
 
 @app.post('/knowledge/{value}/back', dependencies=[auth.requires('admin')])
@@ -1467,7 +1424,7 @@ async def knowledge_back(value: str, token: str = Form(''), text: str = Form('')
     check_token(token)
     require_editing()
     item = knowledge_item(value)
-    return page(f'Edit {item["id"]}', edit_form(item, text, description, role, note), '/knowledge')
+    return knowledge_edit_view(item, text, description, role, note)
 
 
 @app.post('/knowledge/{value}/save', dependencies=[auth.requires('admin')])
@@ -1479,7 +1436,7 @@ async def knowledge_save(value: str, token: str = Form(''), version: str = Form(
     try:
         knowledge_edit.save(item['id'], text, description, role, note, LIBRARY, expected_version=version)
     except knowledge_edit.EditError as error:
-        return page(f'Edit {item["id"]}', edit_form(item, text, description, role, note, str(error)), '/knowledge')
+        return knowledge_edit_view(item, text, description, role, note, str(error))
     return RedirectResponse(f'/knowledge/{item["id"]}?saved=1', status_code=303)
 
 

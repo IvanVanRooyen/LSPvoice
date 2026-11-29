@@ -1,0 +1,20 @@
+{#- A checked knowledge change before it is saved: size, description and document differences, a preview. -#}
+{% extends "base.html" %}
+{%- from "_parts.html" import diff -%}
+{%- block main -%}
+<div class="toolbar"><a href="/knowledge/{{ item['id'] }}">← {{ item['id'] }}</a></div>
+    <h1>Check the change to {{ item['id'] }}</h1>
+    <div class="notice" style="background:var(--green-soft);border-color:#b9dcc6">✓ Checked on a copy of the library exactly as the agent loads it:
+      fingerprints, readiness and size limits pass. {{ 'Saving puts it live from the agent’s next reply.' if change['mode'] else 'This source is not used by the agent.' }}</div>
+    {% if size and size['kind'] == 'core' %}<p>Knowledge sent with every request: {{ size['before'] }} → {{ size['after'] }} characters (limit {{ size['limit'] }} for core text).</p>
+{%- elif size and size['kind'] == 'guide' %}<p>Guide length: {{ size['length'] }} of {{ size['limit'] }} characters.</p>{% endif -%}
+<p class="muted">Version {{ change['old_version'] }} → <b>{{ change['version'] }}</b> · approved by {{ role }} · “{{ note }}”.
+    The current text is kept as <code>content/archive/{{ change['archive'].name }}</code>.</p>
+    {% if change['description_changed'] %}<div class="card"><b>Description changes</b><div class="diff"><div class="del">- {{ change['old_description'] }}</div><div class="add">+ {{ change['description'] }}</div></div></div>{% endif %}<h2>Document changes</h2>{{ diff(change['diff']) }}
+    <details><summary>Preview the edited document</summary><div class="prose">{{ preview }}</div></details>
+    <form method="post" action="/knowledge/{{ item['id'] }}/save" class="toolbar" style="margin-top:14px">{{ token_field() }}
+      <input type="hidden" name="version" value="{{ item['version'] }}"><textarea name="text" hidden>{{ text }}</textarea>
+      <textarea name="description" hidden>{{ description }}</textarea><input type="hidden" name="role" value="{{ role }}">
+      <input type="hidden" name="note" value="{{ note }}"><button>Save version {{ change['version'] }}</button>
+      <button formaction="/knowledge/{{ item['id'] }}/back" class="ghost">Back to editing</button></form>
+{%- endblock %}

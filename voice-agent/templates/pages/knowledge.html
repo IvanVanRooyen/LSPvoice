@@ -1,0 +1,13 @@
+{#- The knowledge library: whether calls would accept it, and each source's version, delivery and fingerprint. -#}
+{% extends "base.html" %}
+{%- block main -%}
+<h1>Knowledge</h1><p>{% if core is not none %}<span class="pill ok">All pilot sources verified</span> core text {{ core }} of {{ core_limit }} characters{% else %}<span class="pill bad">Calls would be refused: {{ error }}</span>{% endif %}</p><p class="muted">core = in every request · guide = fetched by ID once the screen is identified ·
+    search = searched when needed. Open a source to read it or edit it: the dashboard checks the change, keeps the previous
+    version, updates the registry (version, fingerprint, approval) and the agent uses it from its next reply.</p>
+    <table><tr><th>Source</th><th>Version</th><th>Delivery</th><th>Readiness</th><th>Fingerprint</th><th>Bytes</th><th>Use when</th></tr>
+{%- for s in sources %}<tr class="{{ '' if s['mode'] else 'muted' }}"><td><a href="/knowledge/{{ s['id'] }}"><b>{{ s['id'] }}</b></a><div class="muted">{{ s['name'] }}</div></td>
+          <td>{{ s['version'] }}</td><td>{% if s['mode'] %}<span class="pill info">{{ s['mode'] }}</span>{% else %}<span class="pill grey">not used</span>{% endif %}</td>
+          <td>{{ s['readiness'] }}</td><td>{% if s['ok'] %}<span class="pill ok">matches</span>{% else %}<span class="pill bad">changed</span>{% endif %}</td>
+          <td>{{ s['size'] }}</td><td class="muted">{{ s['about'] }}</td></tr>{% endfor -%}
+</table>
+{%- endblock %}

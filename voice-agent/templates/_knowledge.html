@@ -1,0 +1,17 @@
+{#- The knowledge source edit form (dashboard.knowledge_form_data). -#}
+{%- macro edit_form(f) -%}
+<div class="toolbar"><a href="/knowledge/{{ f['id'] }}">← {{ f['id'] }}</a></div>
+    <h1>Edit {{ f['name'] }}</h1>
+    <p class="muted">Version {{ f['version'] }} → {{ f['next_version'] }} · delivery {{ f['mode'] or 'not used' }}
+    {{ f['limit_text'] }}.
+    Only write what reviewed sources support; prices, eligibility and terms need business approval.</p>
+    {% if f['error'] %}<div class="notice" style="background:var(--red-soft);border-color:#e8b4b4">{{ f['error'] }}</div>{% endif %}
+    <form method="post" action="/knowledge/{{ f['id'] }}/preview" style="display:grid;gap:10px">{{ token_field() }}
+      <input type="hidden" name="version" value="{{ f['version'] }}">
+      <label>Document (Markdown) <textarea name="text" rows="26" spellcheck="true" class="editor">{{ f['text'] }}</textarea></label>
+      <label>{{ 'Routing text: when the agent should fetch this guide' if f['mode'] == 'guide' else 'Description' }}
+        <textarea name="description" rows="2" class="editor" style="font-family:inherit">{{ f['description'] }}</textarea></label>
+      <div class="grid2"><label>Approved by (role, not a name) <input name="role" value="{{ f['role'] }}" placeholder="e.g. Product owner" required></label>
+      <label>What changed and why <input name="note" value="{{ f['note'] }}" placeholder="e.g. Corrected the 3-day price after the November price list" required></label></div>
+      <div class="toolbar"><button>Preview and check</button><a class="btn ghost" href="/knowledge/{{ f['id'] }}">Cancel</a></div></form>
+{%- endmacro -%}
