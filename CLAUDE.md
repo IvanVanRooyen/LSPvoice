@@ -25,11 +25,12 @@ rules and the lessons behind the current design. Keep it current when the design
 
 ## Before you commit
 
-1. Run every offline test (all must pass; 144 + 35 at the time of writing; on the server, use
-   the container command under "Running and deploying on the server"):
+1. Run every offline test (all must pass; 172 + 35 at the time of writing; on the server, use
+   the container command under "Running and deploying on the server"). A new test module must
+   be added to both commands, or it is silently skipped:
    ```
    cd voice-agent
-   python -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening
+   python -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening test_auth
    cd ../mock-backend && python -m unittest test_static_inventory test_vouchers
    ```
    `test_pilot` hangs (rather than fails) if a test waits for speech that is never sent; run
@@ -60,17 +61,21 @@ export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
   server has no Python of its own, so this is the way (from the repository root, using the
   deployed image):
   ```
-  IMAGE=$(docker compose ps agent --format '{{.Image}}')
+  IMAGE=$(docker ps --filter label=com.docker.compose.project=lspvoice \
+    --filter label=com.docker.compose.service=agent --format '{{.Image}}')
   docker run --rm --network none --tmpfs /tmp -v "$PWD":/src:ro -w /src/voice-agent \
     -e LSPCARE_PRIVATE_DIR=/tmp/p -e LSPCARE_RUNS_DIR=/tmp/r -e PYTHONDONTWRITEBYTECODE=1 \
     "$IMAGE" python -m unittest test_pilot test_claude test_stages test_harness \
-    test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening
+    test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening \
+    test_auth
   ```
+  (`docker ps` rather than `docker compose ps`: compose refuses to run at all while a required
+  `.env` value is missing.)
   The same with `-w /src/mock-backend` and `test_static_inventory test_vouchers`, and with
   `python latency_probe.py` for the speed probe. `--network none` guarantees no API calls. If
   `requirements.txt` changed, build first (`docker compose build`) and set `IMAGE` to the new
-  `lspvoice:<commit>` image. Counts on
-  28 Nov 2026: 144 voice-agent tests (1 skipped) and 35 mock-backend tests.
+  `lspvoice:<commit>` image. Counts on 28 Nov 2026 (6e7a58e): 172 voice-agent tests (1 skipped)
+  and 35 mock-backend tests.
 - Harness and reviews need the API key, so they run in the agent container:
   `docker compose exec agent python harness.py --only TIX-01 --repeat 2`. Results go to `/data/runs`.
 - Windows-only pieces (`run.ps1`, `.venv\Scripts\...` in older docs) are for a PC set-up.
