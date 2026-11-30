@@ -136,9 +136,10 @@ form post, did this for the move to templates).
   sent before them). Otherwise the model thinks it already said what was dropped (a terminal
   identification was lost) and repeats a holding line it never saw ("Thanks. Thanks, …").
 - **Holding lines are fixed text from code**, never generated: the ticket line when a ticket is
-  being written, and an acknowledgement ("Got it." / "Thanks." / "Okay.") only after a silent
-  first-round `flow_record` / `lookup_device`. A model reply that starts with a bare
-  acknowledgement after one is trimmed (no "Thanks. Thanks.").
+  being written; "Sure, I can help with that." when the model's first response starts a flow; and
+  an acknowledgement ("Got it." / "Thanks." / "Okay.", in turn) when it first records, looks up or
+  opens a guide. Replies without tools get none. After one, a reply opening with an acknowledgement
+  of its own is trimmed: "Thanks." alone, or "Thanks," before "I…" ("Thanks, Sam." stays).
 - **Rules that must never break are in code, not the prompt**: ticket only after a read-back the
   caller answered in a later turn, one ticket per call, card-number detection, approved guides
   only, the fixed clinical ending. The read-back is built by code and said word for word; a

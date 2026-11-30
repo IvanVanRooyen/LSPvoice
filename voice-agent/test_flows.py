@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import app
 import claude_reply
+import conversation
 import flows
 import harness
 from test_claude import CLAUDE_CFG, FakeClient, FakeStream, tool_use
@@ -245,6 +246,21 @@ class ToolTests(unittest.TestCase):
         self.assertIn('start_flow with log_ticket', app.system_prompt(CLAUDE_CFG))
         self.assertIn('use create_ticket', app.system_prompt({**CLAUDE_CFG, 'flows': 'off'}))
 
+    def test_start_flow_takes_details_already_given(self):
+        specs = app.tool_specs(CLAUDE_CFG)
+        self.assertTrue(tools.valid_input(specs, 'start_flow', {'flow_id': 'log_ticket', 'values': []}))
+        self.assertFalse(tools.valid_input(specs, 'start_flow', {'flow_id': 'log_ticket'}))  # required, may be empty
+        self.assertFalse(tools.valid_input(specs, 'flow_record', {'values': []}))
+        self.assertNotIn('minItems', json.dumps(tools.openai_tools(specs)))  # OpenAI strict schemas: checked in code
+        session = {'caller_turns': 1}
+        engine = flows.FlowEngine(session, {'log_ticket': TICKET_FLOW}, {})
+        started = engine.start('log_ticket', [{'field': 'hospital', 'value': 'Royal Adelaide'},
+                                              {'field': 'voucher', 'value': 'x'}])
+        self.assertTrue(started['started']); self.assertEqual(started['problems'], {'voucher': 'not_a_field'})
+        self.assertEqual(session['flow']['values'], {'hospital': 'Royal Adelaide'})
+        again = engine.start('log_ticket', [{'field': 'bed_id', 'value': '7G13101'}])  # already running: still recorded
+        self.assertEqual(again['reason'], 'already_in_this_flow'); self.assertEqual(session['flow']['values']['bed_id'], '7G13101')
+
     def test_flow_record_input_checked(self):
         specs = app.tool_specs(CLAUDE_CFG)
         self.assertTrue(tools.valid_input(specs, 'flow_record', {'values': [{'field': 'caller_name', 'value': 'Sam'}]}))
@@ -278,7 +294,7 @@ class CallBehaviourTests(unittest.TestCase):
 
     def test_question_before_a_tool_is_asked_once(self):
         # Text before a tool call is held and dropped, so the question is only asked after the tool.
-        fake = FakeClient([FakeStream('Which hospital are you at?', content=[tool_use('start_flow', {'flow_id': 'log_ticket'})]),
+        fake = FakeClient([FakeStream('Which hospital are you at?', content=[tool_use('start_flow', {'flow_id': 'log_ticket', 'values': []})]),
                            FakeStream('Which hospital are you at, Jo?')])
         session = {}
         events = []
@@ -288,7 +304,7 @@ class CallBehaviourTests(unittest.TestCase):
             convo = app.build_conversation({**CLAUDE_CFG, 'tickets': 'dry_run'}, 'CA-q', session, on_text,
                                            lambda k, d: events.append((k, d)))
             kind, spoken = run(convo.respond('The arm on my screen keeps dropping, please log a ticket.'))
-        self.assertEqual(spoken, 'Which hospital are you at, Jo?')
+        self.assertEqual(spoken, f'{conversation.START_LINE} Which hospital are you at, Jo?')
         self.assertEqual(''.join(heard), spoken)  # the caller hears it once
         self.assertIn(('suppressed', {'text': 'Which hospital are you at?', 'reason': 'narration before a tool call'}), events)
         self.assertEqual(convo.history[-1]['content'], spoken)
@@ -300,7 +316,7 @@ class CallBehaviourTests(unittest.TestCase):
         # The failing call of 28 Nov: remarks between tool calls were spoken, caller in the third person.
         fake = FakeClient([
             FakeStream("I can log a ticket for you. Since a black screen was the issue, I'll identify the terminal.",
-                       content=[tool_use('start_flow', {'flow_id': 'log_ticket'})]),
+                       content=[tool_use('start_flow', {'flow_id': 'log_ticket', 'values': []})]),
             FakeStream("Sam says he's dealt with this before, so I'll record the problem now.",
                        content=[tool_use('flow_record', {'values': [{'field': 'issue_summary', 'value': 'Black screen'}, {'field': 'problem_spoken', 'value': 'your screen is black'}]}, 'toolu_2')]),
             FakeStream('Understood, Sam. Which hospital are you at?')])
@@ -310,7 +326,7 @@ class CallBehaviourTests(unittest.TestCase):
             convo = app.build_conversation({**CLAUDE_CFG, 'tickets': 'dry_run'}, 'CA-n', {}, on_text,
                                            lambda k, d: events.append((k, d)))
             kind, spoken = run(convo.respond('I just want to resubmit a ticket for repair.'))
-        self.assertEqual(''.join(heard), 'Understood, Sam. Which hospital are you at?')
+        self.assertEqual(''.join(heard), f'{conversation.START_LINE} Understood, Sam. Which hospital are you at?')
         self.assertEqual(spoken, ''.join(heard))
         dropped = [d['text'] for k, d in events if k == 'suppressed' and d['reason'] == 'narration before a tool call']
         self.assertEqual(dropped, ["I can log a ticket for you. Since a black screen was the issue, I'll identify the terminal.",
@@ -362,13 +378,13 @@ class CallBehaviourTests(unittest.TestCase):
         self.assertEqual(after(FakeStream(content=[lookup]), FakeStream('Thanks. ' + readback)), readback)
 
     def test_no_guard_when_no_question_was_asked(self):
-        fake = FakeClient([FakeStream('Please leave the arm as it is.', content=[tool_use('start_flow', {'flow_id': 'log_ticket'})]),
+        fake = FakeClient([FakeStream('Please leave the arm as it is.', content=[tool_use('start_flow', {'flow_id': 'log_ticket', 'values': []})]),
                            FakeStream('Which hospital are you at?')])
         async def on_text(_): pass
         with patch.object(claude_reply.anthropic, 'AsyncAnthropic', return_value=fake), patch('sys.stderr', io.StringIO()):
             convo = app.build_conversation({**CLAUDE_CFG, 'tickets': 'dry_run'}, 'CA-r', {}, on_text)
             kind, spoken = run(convo.respond('The arm keeps dropping.'))
-        self.assertEqual(spoken, 'Which hospital are you at?')  # the remark before the tool is dropped
+        self.assertEqual(spoken, f'{conversation.START_LINE} Which hospital are you at?')  # the remark is dropped
         self.assertNotIn('already_asked_caller', json.loads(fake.requests[1]['messages'][-1]['content'][0]['content']))
 
 
@@ -419,12 +435,12 @@ class HoldingLineTests(unittest.TestCase):
             [FakeStream(content=[record(1)]), FakeStream("What's your bed number?"),            # silent record: ack
              FakeStream(content=[record(2)]), FakeStream("And your name?"),                     # again: a different ack
              FakeStream('Thanks, Sam.', content=[record(3)]), FakeStream('And your number?'),   # words before a tool: dropped
-             FakeStream(content=[guide]), FakeStream('Press the orange button once.')],        # opening a guide: none
+             FakeStream(content=[guide]), FakeStream('Press the orange button once.')],        # opening a guide: next ack
             ['Royal Adelaide.', 'Bed 7G13101.', "It's Sam.", 'It has an orange button.'],
             session={'caller_turns': 0, 'flow': {'id': 'log_ticket', 'values': {}, 'confirmed': False, 'readback': None,
                                                  'readback_turn': None, 'result': None}})
         self.assertEqual(turns, ["Got it. What's your bed number?", 'Thanks. And your name?',
-                                 'Okay. And your number?', 'Press the orange button once.'])
+                                 'Okay. And your number?', 'Got it. Press the orange button once.'])
         first_result = json.loads(fake.requests[1]['messages'][-1]['content'][0]['content'])
         self.assertNotIn('already_asked_caller', first_result)
         self.assertEqual([d['text'] for k, d in events if k == 'suppressed'], ['Thanks, Sam.'])
@@ -458,7 +474,7 @@ class HoldingLineTests(unittest.TestCase):
         _, _, _, fake = self.call([round_with("That's our 15.6-inch terminal, the LSPC15mf.", thinking, guide),
                                    FakeStream("That's our 15.6-inch terminal. Press the orange button once.")],
                                   ['It has an orange button.'])
-        self.assertEqual(sent(fake), [thinking, guide])
+        self.assertEqual(sent(fake), [thinking, {'type': 'text', 'text': 'Got it.'}, guide])
         # 2. A holding line said for a silent record: shown in its place, before the tool call.
         flow = {'caller_turns': 0, 'flow': {'id': 'log_ticket', 'values': {}, 'confirmed': False, 'readback': None,
                                             'readback_turn': None, 'result': None}}
@@ -470,6 +486,34 @@ class HoldingLineTests(unittest.TestCase):
         _, _, _, fake = self.call([FakeStream(content=[confirm]), FakeStream('Your ticket number is 1 0 4 2.')],
                                   ["Yes, that's right."], session=self.at_read_back(3))
         self.assertEqual(sent(fake), [{'type': 'text', 'text': app.TICKET_HOLD_LINE}, confirm])
+
+    def test_lines_when_a_flow_starts_or_a_guide_opens(self):
+        # Call 3631, 1 Dec: 6.6 s of silence after "Can someone fix it?" (start_flow, then flow_record)
+        # and 4.2 s after the screen was described (get_guide).
+        start = tool_use('start_flow', {'flow_id': 'log_ticket', 'values': [
+            {'field': 'issue_summary', 'value': 'Black screen on the LSPC15mf'},
+            {'field': 'problem_spoken', 'value': 'your screen is black'}]}, 'toolu_s')
+        guide = tool_use('get_guide', {'guide_id': 'KB-TERMINAL-LSPC15MF'}, 'toolu_g')
+        session = {}
+        turns, _, _, fake = self.call([FakeStream(content=[guide]), FakeStream('Press the orange button once.'),
+                                       FakeStream(content=[start]), FakeStream('Which hospital are you at?')],
+                                      ['Black screen, orange button.', "Still black. Can someone fix it?"], session=session)
+        self.assertEqual(turns, ['Got it. Press the orange button once.',
+                                 f'{conversation.START_LINE} Which hospital are you at?'])
+        # The details given went in with start_flow: one model round, not two.
+        self.assertEqual(len(fake.requests), 4)
+        self.assertEqual(session['flow']['values']['problem_spoken'], 'your screen is black')
+        result = json.loads(fake.requests[3]['messages'][-1]['content'][0]['content'])
+        self.assertTrue(result['started']); self.assertEqual(result['step'], 'location')
+
+    def test_acknowledgement_word_not_repeated(self):
+        # Call 3631: "Got it. Thanks, I've found that bed at Royal Adelaide."
+        lookup = tool_use('lookup_device', {'hospital': 'RAH', 'bed_id': '7G13101', 'device_id': ''})
+        for said, heard in [("Thanks, I've found that bed.", "Got it. I've found that bed."),
+                            ('Okay, I’ll note that.', 'Got it. I’ll note that.'),
+                            ('Thanks, Sam. Which bed?', 'Got it. Thanks, Sam. Which bed?')]:  # not about what it did
+            turns, _, _, _ = self.call([FakeStream(content=[lookup]), FakeStream(said)], ['Bed 7G13101.'])
+            self.assertEqual(turns, [heard])
 
     def test_whole_round_held_until_it_ends(self):
         # Test call ref 6081: the first sentence of a round that ended in a tool call was spoken.
@@ -490,7 +534,7 @@ class TicketFlowConversationTests(unittest.TestCase):
             return FakeStream(content=[tool_use(name, args, f'toolu_{n}')])
         record = lambda pairs: {'values': [{'field': k, 'value': v} for k, v in pairs]}
         fake = FakeClient([
-            use('start_flow', {'flow_id': 'log_ticket'}, 1),
+            use('start_flow', {'flow_id': 'log_ticket', 'values': []}, 1),
             use('flow_record', record([('issue_summary', 'Arm keeps dropping'), ('problem_spoken', 'the arm holding your screen keeps dropping'), ('steps_tried', '')]), 2),
             FakeStream("Please don't adjust it. Which hospital are you in?"),
             use('flow_record', record([('hospital', 'Royal Adelaide'), ('bed_id', '7G13101')]), 3),

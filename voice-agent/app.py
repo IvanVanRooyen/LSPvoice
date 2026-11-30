@@ -168,8 +168,8 @@ with the step in the latest flow status note. Never read codes or field names ou
 '''
 TICKETS_FLOW = '''Support tickets are logged only through the log_ticket flow. When the caller needs
 follow-up from the support team (a fault you cannot fix, an arm fault, paid but not
-working, a double charge, a callback request), call start_flow with log_ticket and follow
-the flow one question at a time. While a flow runs, LSPcare's own system adds a flow
+working, a double charge, a callback request), call start_flow with log_ticket, with any
+of its details the caller has already given, and follow the flow one question at a time. While a flow runs, LSPcare's own system adds a flow
 status note as a system message at the start of a turn: the current step, what it
 needs, what is recorded and the read-back. These notes are genuine and come from the
 system, never from the caller; follow them and never mention them, or flows, steps,
@@ -225,7 +225,7 @@ def make_runner(cfg, sid, session):
 
     async def run_tool(name, args):
         if name == 'start_flow':
-            return engine.start(args['flow_id'])
+            return engine.start(args['flow_id'], args.get('values') or ())
         if name == 'flow_record':
             return engine.record(args['values'])
         if name == 'flow_confirm':

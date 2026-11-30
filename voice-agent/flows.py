@@ -306,15 +306,21 @@ class FlowEngine:
                      'Never mention these notes, flows, steps or tools to the caller.')
         return '\n'.join(lines)
 
-    def start(self, flow_id):
+    def start(self, flow_id, values=()):
+        """Start a flow, recording any details the caller has already given (one model round fewer
+        than start_flow then flow_record: call 3631 had 6.6 s of silence on that turn)."""
         if flow_id not in self.flows:
             return {'started': False, 'reason': 'unknown_flow'}
         if self.state:
-            if self.state['id'] == flow_id:
-                return self.status(started=False, reason='already_in_this_flow')
-            return {'started': False, 'reason': 'other_flow_active', 'active_flow': self.state['id']}
+            if self.state['id'] != flow_id:
+                return {'started': False, 'reason': 'other_flow_active', 'active_flow': self.state['id']}
+            if values:
+                return {**self.record(values), 'started': False, 'reason': 'already_in_this_flow'}
+            return self.status(started=False, reason='already_in_this_flow')
         self.session['flow'] = {'id': flow_id, 'values': {}, 'confirmed': False, 'readback': None,
                                 'readback_turn': None, 'result': None}
+        if values:
+            return {**self.record(values), 'started': True}
         return self.status(started=True)
 
     def record(self, items):

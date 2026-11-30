@@ -59,14 +59,19 @@ class SpokenText:
         return rest
 
 
-# Holding acknowledgements (fixed wording, spoken by code): only when the model's first response in a
-# turn is a silent call to a tool that records or looks up what the caller just said. Other tool turns
-# (opening a guide, starting a flow) and answers without tools get none: a filler there is just padding.
+# Holding lines (fixed wording, spoken by code) when the model's first response in a turn is a tool
+# call and the answer needs another model response: an acknowledgement after recording or looking up
+# what the caller just said or opening the guide it points to, and a line of its own when a flow starts
+# (call 3631, 1 Dec: 4.2 s and 6.6 s of silence on those turns). Answers without tools get none.
 ACKS = ['Got it.', 'Thanks.', 'Okay.']
-ACK_TOOLS = {'flow_record', 'lookup_device'}
+ACK_TOOLS = {'flow_record', 'lookup_device', 'get_guide'}
+START_LINE = 'Sure, I can help with that.'  # start_flow (a ticket)
 # After a holding acknowledgement, a reply opening with a bare one of its own ("Thanks. What's your bed
 # number?") would be heard as "Thanks. Thanks. …": that opening sentence is left out.
 _BARE_ACK = re.compile(r"\s*(?:thanks|thank you|got it|okay|ok|great|alright|all right|sure)\s*[.!]\s*", re.IGNORECASE)
+# The same word opening a sentence about what the model did ("Thanks, I've found that bed.") is left
+# out too; "Thanks, Sam." stays, as it isn't followed by "I".
+_LEADING_ACK = re.compile(r"\s*(?:thanks|thank you|got it|okay|ok|great|alright|all right|sure),\s+(?=I\b|I['’])", re.IGNORECASE)
 FLOW_ENDED_NOTE = "Flow status from LSPcare's own system: the flow has ended; earlier flow status notes no longer apply."
 
 
@@ -141,17 +146,26 @@ class Conversation:
                 self._dropped += ' ' + held
         elif held.strip():
             if self._acked:  # the caller has already heard an acknowledgement this turn
-                bare = _BARE_ACK.match(held)
-                if bare:
-                    held = held[bare.end():]
+                opening = _BARE_ACK.match(held) or _LEADING_ACK.match(held)
+                if opening:
+                    held = held[opening.end():]
             if held.strip():
                 await self._say(held)
-        if tool_used and self._rounds == 0 and not self.partial and set(tool_names) <= ACK_TOOLS:
-            # The caller has just given a detail and the model called a tool: the answer needs a
-            # second model response (~1.5 s), so acknowledge now rather than leave a silence.
-            await self.hold(self._next_ack())
+        line = self._holding_line(tool_names) if tool_used and self._rounds == 0 and not self.partial else None
+        if line:
+            # The answer needs another model response (~1.5 s or more): say something now rather
+            # than leave a silence.
+            await self.hold(line)
             self._acked = True
         self._rounds += 1
+
+    def _holding_line(self, tool_names):
+        names = set(tool_names)
+        if 'start_flow' in names:
+            return START_LINE
+        if names <= ACK_TOOLS:
+            return self._next_ack()
+        return None
 
     def _next_ack(self):
         """Cycles through the acknowledgements, so the same one is never said twice in a row."""

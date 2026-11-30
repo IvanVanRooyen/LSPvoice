@@ -29,6 +29,12 @@ def _object(properties):
             'additionalProperties': False}
 
 
+def _values(fields, min_items=1):
+    """A list of {field, value} pairs for flow_record and start_flow."""
+    return {'type': 'array', 'minItems': min_items, 'items': _object({
+        'field': _string(enum=fields), 'value': _string("The caller's answer (true/false for yes-no fields).")})}
+
+
 def flow_specs(flows):
     """Tools for the flow engine (flows.py). The list is the same whatever step a call is at."""
     if not flows:
@@ -37,13 +43,14 @@ def flow_specs(flows):
     fields = sorted({name for flow in flows.values() for name in flow['fields']})
     return [
         {'name': 'start_flow',
-         'description': 'Start a guided process. Available: ' + menu,
-         'parameters': _object({'flow_id': _string(enum=sorted(flows))})},
+         'description': ('Start a guided process, recording in values any of its details the caller has already '
+                         'given (an empty list if none). Available: ' + menu),
+         'parameters': _object({'flow_id': _string(enum=sorted(flows)), 'values': _values(fields, min_items=0)})},
         {'name': 'flow_record',
          'description': ('Record details for the active flow as soon as the caller gives them (several at once is fine). '
-                         'Each value is checked; the result says what is still needed and what to say next.'),
-         'parameters': _object({'values': {'type': 'array', 'items': _object({
-             'field': _string(enum=fields), 'value': _string("The caller's answer (true/false for yes-no fields).")})}})},
+                         'Each value is checked; the result lists what was recorded, what is still needed, and a '
+                         'code for any value not accepted.'),
+         'parameters': _object({'values': _values(fields)})},
         {'name': 'flow_confirm',
          'description': ("After reading back the details and hearing the caller's answer: yes if they said the details are "
                          'correct, no if something needs changing. A yes runs the flow\'s action (for example logging the ticket).'),
@@ -102,7 +109,16 @@ def specs(guide_ids, search=False, tickets=True, feedback=False, flows=None):
 
 def openai_tools(found):
     return [{'type': 'function', 'name': t['name'], 'description': t['description'],
-             'parameters': t['parameters'], 'strict': True} for t in found]
+             'parameters': _without_min_items(t['parameters']), 'strict': True} for t in found]
+
+
+def _without_min_items(schema):
+    """OpenAI strict schemas may not accept minItems; the count is still checked in valid_input."""
+    if isinstance(schema, dict):
+        return {k: _without_min_items(v) for k, v in schema.items() if k != 'minItems'}
+    if isinstance(schema, list):
+        return [_without_min_items(v) for v in schema]
+    return schema
 
 
 def anthropic_tools(found):
@@ -123,7 +139,8 @@ def _matches(schema, value):
         return (isinstance(value, dict) and set(value) == set(properties)
                 and all(_matches(properties[k], value[k]) for k in properties))
     if kind == 'array':
-        return isinstance(value, list) and 0 < len(value) <= 20 and all(_matches(schema['items'], v) for v in value)
+        return (isinstance(value, list) and schema.get('minItems', 1) <= len(value) <= 20
+                and all(_matches(schema['items'], v) for v in value))
     if kind == 'string':
         return isinstance(value, str) and ('enum' not in schema or value in schema['enum'])
     if kind == 'boolean':

@@ -60,9 +60,14 @@ template is read as "Label: value". The ticket sent to Zoho Desk is unchanged.
 reply waits on a tool and a second model response:
 - "One moment while I log that for you." as soon as a ticket is being written (Zoho Desk takes
   several seconds); not when nothing is logged, for example a confirmation that came too early.
+- "Sure, I can help with that." when the model's first response starts a flow (`start_flow`).
 - A short acknowledgement ("Got it." / "Thanks." / "Okay.", in turn) when the model's first
-  response is a silent call to `flow_record` or `lookup_device`: the caller has just given a detail.
-  Other tool turns (opening a guide, starting a flow) and replies without tools get none.
+  response records or looks up what the caller said, or opens the guide it points to
+  (`flow_record`, `lookup_device`, `get_guide`). Replies without tools get none.
+
+After a holding line, a reply that opens with an acknowledgement of its own loses it: "Thanks."
+alone, or "Thanks," before a sentence starting "I" ("Thanks, I've found that bed"); "Thanks, Sam."
+stays.
 
 A holding line is part of the turn's spoken text (kept in history; an interruption keeps only what
 was heard) and is never held back as narration.
@@ -137,6 +142,20 @@ agent just said, so an answer made only of the agent's words can vanish with no 
 - **Every relay message is logged** in the transcript file (`relay` events; phone numbers, account
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
+
+### Test call 3631 (1 Dec) and fixes
+
+The call confirmed the 29-30 Nov fixes (the screen was named after the guide opened, no errors,
+the new closing lines) and showed silences on two tool turns: 6.6 s after "Can someone fix it?"
+(`start_flow`, then `flow_record`, then the answer: three model responses) and 4.2 s after the
+screen was described (`get_guide`). Changes:
+
+- Holding lines for starting a flow and opening a guide (above).
+- `start_flow` takes the details the caller has already given (`values`, which may be empty), so
+  starting a ticket takes one model response fewer.
+- "Got it. Thanks, I've found that bed": the leading "Thanks," is now left out.
+- The inventory's device type (LS185X for a test bed where the caller described the
+  orange-button terminal) is ignored on purpose: the screen is identified from the caller.
 
 ### Server calls of 29-30 Nov and fixes
 

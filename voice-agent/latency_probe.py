@@ -95,6 +95,13 @@ async def main():
                          tools=[('lookup_device', {'hospital': 'RAH', 'bed_id': '7G13101', 'device_id': ''})]),
                   Stream("That's the LSPC15mf in bed 7G13101. What's happening with it?")],
          '7G13101.', lambda: {}),
+        ('get_guide (screen described)',
+         lambda: [Stream(tools=[('get_guide', {'guide_id': 'KB-TERMINAL-LSPC15MF'})]),
+                  Stream('Press the orange button once and wait ten seconds.')], 'Black screen, orange button.', lambda: {}),
+        ('start_flow with details (ticket starts)',
+         lambda: [Stream(tools=[('start_flow', {'flow_id': 'log_ticket', 'values': [
+                      {'field': k, 'value': v} for k, v in problem.items()]})]),
+                  Stream('Which hospital are you at?')], 'Can someone fix it?', lambda: {}),
         ('flow_record (silent first response)',
          lambda: [Stream(tools=[('flow_record', {'values': [{'field': 'hospital', 'value': 'Royal Adelaide'}]})]),
                   Stream("What's your bed number?")], 'Royal Adelaide.', lambda: {'caller_turns': 1, 'flow': flow(dict(problem))}),
