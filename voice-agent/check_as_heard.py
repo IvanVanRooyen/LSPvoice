@@ -1,4 +1,4 @@
-"""Live check (two or three small API requests, well under US$0.01): does the API accept a tool
+"""Live check (a few API requests, a few cents with the full system prompt): does the API accept a tool
 round sent back as heard (claude_reply.as_heard), with the thinking blocks' binding intact?
 
     python check_as_heard.py
@@ -25,18 +25,28 @@ CONTROLS = 'thinking-binding-controls-2026-08-01'
 
 async def check(cfg, thinking):
     options = claude_reply.request_options({**cfg, 'thinking': thinking})
+    question = "Hi, it's Sam. I'm at Royal Adelaide, bed 7G13101. Which screen is that?"
     if thinking == 'adaptive':
-        options['thinking'] = {**options['thinking'], 'block_binding': {'prefix_mismatch_behavior': 'error'}}
+        # Enforce the binding check from any account, and make a thinking block likely: the case that
+        # matters is a round with thinking, then text (rewritten), then the tool call.
+        options['thinking'] = {'type': 'adaptive', 'display': 'summarized',
+                               'block_binding': {'prefix_mismatch_behavior': 'error'}}
+        options.setdefault('output_config', {})['effort'] = 'high'
+        question = ("Hi, it's Sam at Royal Adelaide, bed 7G13101. Before you look it up, tell me briefly what "
+                    "you're going to check, then check which screen that is.")
     specs = app.tool_specs(cfg)
     definitions = tools.anthropic_tools(specs)
-    messages = [{'role': 'user', 'content': "Hi, it's Sam at Royal Adelaide, bed 7G13101. My screen is black."}]
+    messages = [{'role': 'user', 'content': question}]
     async with anthropic.AsyncAnthropic(api_key=cfg['anthropic_api_key'], max_retries=0, timeout=60) as client:
-        first = await client.beta.messages.create(max_tokens=4000, system=app.system_prompt(cfg), messages=messages,
-                                                  tools=definitions, betas=[CONTROLS], **options)
-        uses = [b for b in first.content if b.type == 'tool_use']
-        kinds = [b.type for b in first.content]
-        if not uses:
-            return f'{thinking}: no tool call in the first response ({kinds}); run again'
+        for attempt in range(4):  # the model doesn't always look the bed up first: try again
+            first = await client.beta.messages.create(max_tokens=4000, system=app.system_prompt(cfg), messages=messages,
+                                                      tools=definitions, betas=[CONTROLS], **options)
+            uses = [b for b in first.content if b.type == 'tool_use']
+            kinds = [b.type for b in first.content]
+            if uses and (thinking != 'adaptive' or 'thinking' in kinds):
+                break
+        else:
+            return f'{thinking}: INCONCLUSIVE, no first response with the blocks needed in 4 tries (last: {kinds})'
         messages.append({'role': 'assistant', 'content': claude_reply.as_heard(first.content, 'Got it.')})
         messages.append({'role': 'user', 'content': [
             {'type': 'tool_result', 'tool_use_id': b.id, 'content': json.dumps({'device_found': True, 'model': 'LSPC15mf'})}
