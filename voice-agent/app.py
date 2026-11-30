@@ -148,7 +148,7 @@ request). First collect hospital, bed or Device ID, the caller's name, an Austra
 callback number and a short description of the problem; read them back and get a
 clear yes. Say a ticket is logged only when the tool returns a ticket number, then
 read the number out. If it fails, say so honestly and do not retry. One ticket per
-call. Never put card or bank details in a ticket. Do not promise a callback time.
+call. Never put card or bank details in a ticket. If the caller asks when they'll hear back, say the support team will follow it up and you can't give a time.
 {ticket_codes}'''
 # Tool results carry short codes, never wording (instructions inside a tool result can look like a
 # prompt injection, and the model reads them out). What each code means for the caller is here.
@@ -161,7 +161,10 @@ ticket_system_unavailable or tickets_unavailable: apologise and say it couldn't 
 logged. readback_not_answered: wait for the caller's answer to the read-back.
 correction_needed: ask what needs changing. mentions_the_caller: record problem_spoken
 again, as said to the caller ("your screen…"). not_yes_or_no or empty: record the value
-again. Never read codes or field names out.
+again. already_in_this_flow: the flow is already running; carry on with its current step.
+other_flow_active: finish or cancel the flow named in active_flow first. unknown_flow,
+no_active_flow, not_a_field or not_at_readback: that tool call didn't fit the flow; carry on
+with the step in the latest flow status note. Never read codes or field names out.
 '''
 TICKETS_FLOW = '''Support tickets are logged only through the log_ticket flow. When the caller needs
 follow-up from the support team (a fault you cannot fix, an arm fault, paid but not
@@ -177,7 +180,8 @@ it, recording only what the caller said (not lookup results). When a read-back i
 answer, then call flow_confirm. Say a ticket is logged only when
 flow_confirm returns a ticket number, then read it out digit by digit. If it fails, say
 so honestly and do not retry. One ticket per call. Never record card or bank details.
-Do not promise a callback time.
+If the caller asks when they'll hear back, say the support team will follow it up and you
+can't give a time.
 {ticket_codes}'''
 
 

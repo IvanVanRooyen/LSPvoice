@@ -90,8 +90,9 @@ number and the problem, as required details, before the confirm step.
 
 **Save** keeps the previous file in `voice-agent/flows/archive/`, and writes the flow with a
 `version` and a `change_history` line (approved by role, with a note). The voice agent reads
-flows when it starts, so **restart `run.ps1`** for calls to use the new version, run the `flow`
-and `tickets` scenarios, and commit `voice-agent/flows/`.
+flows when it starts, so **restart the agent** for calls to use the new version (`run.ps1` on a
+PC; on the server the flows are built into the image, so commit and rebuild: `docs/home-server.md`),
+run the `flow` and `tickets` scenarios, and commit `voice-agent/flows/`.
 
 ## Adding a new flow
 
@@ -136,6 +137,20 @@ agent just said, so an answer made only of the agent's words can vanish with no 
 - **Every relay message is logged** in the transcript file (`relay` events; phone numbers, account
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
+
+### Server calls of 29-30 Nov and fixes
+
+- **Lost terminal identification and "Thanks. Thanks, …".** "That's our 15.6-inch terminal, the
+  LSPC15mf" was said with a tool call, held back, and never said again; after the holding line
+  "Thanks." the model began "Thanks, I've found that bed." Both came from the model's view of
+  the turn: its tool round went back to it with the unheard text and without the holding line.
+  Each tool round is now sent back as the caller heard it (`claude_reply.as_heard`).
+- **Six flow codes had no explanation** in the system prompt (`already_in_this_flow`,
+  `other_flow_active`, `unknown_flow`, `no_active_flow`, `not_a_field`, `not_at_readback`). They
+  are explained now, and a test fails if a code the tools return has no explanation.
+- **The closing line** "I can't promise when someone will call…" came from the instruction "Do not
+  promise a callback time". The flow now says what to say (the ticket is logged, the number, the
+  support team will follow it up), and the time rule applies only when the caller asks.
 
 ### Server test call ref 6081 (28 Nov) and fixes
 

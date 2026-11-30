@@ -66,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File run.ps1     # tunnel + server + Twilio 
 Tests:
 
 ```powershell
-.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening   # free
+.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening test_auth   # free
 .venv\Scripts\python.exe harness.py                                                    # conversations, capped at US$0.50
 ```
 

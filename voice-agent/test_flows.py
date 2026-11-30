@@ -138,6 +138,21 @@ class EngineTests(unittest.TestCase):
         fresh = flows.FlowEngine({'caller_turns': 1}, {'log_ticket': TICKET_FLOW}, {}); fresh.start('log_ticket')
         self.assertIn(TICKET_FLOW['fields']['problem_spoken']['ask'], fresh.note())  # the asks live in the note
 
+    def test_every_result_code_is_explained_in_the_prompt(self):
+        # Server calls of 29-30 Nov: six flow codes had no explanation, so the model could improvise.
+        import re
+        source = {name: Path(name).read_text(encoding='utf-8') for name in ('flows.py', 'tickets.py')}
+        codes = set()
+        for text in source.values():
+            codes |= set(re.findall(r"reason[=:'\"\s]+'([a-z_]+)'", text))
+            codes |= set(re.findall(r"return None, '([a-z_]+)'", text))
+            codes |= set(re.findall(r"\(None, '([a-z_]+)'\)", text))
+            codes |= set(re.findall(r"problems\[[^\]]+\] = '([a-z_]+)'", text))
+        codes |= set(re.findall(r"return '([a-z_]+)(?::|')", source['tickets.py']))  # tickets.problems()
+        self.assertGreaterEqual(len(codes), 20, sorted(codes))
+        explained = set(re.findall(r'[a-z_]+', app.TICKET_CODES))
+        self.assertEqual(sorted(codes - explained), [])
+
     def test_ticket_results_are_codes(self):
         args = {'caller_confirmed': True, 'hospital': 'Royal Adelaide', 'bed_id': '7G13101', 'device_id': '', 'caller_name': 'Sam',
                 'callback_number': '0400 123 456', 'issue_summary': 'Arm keeps dropping'}
@@ -427,6 +442,34 @@ class HoldingLineTests(unittest.TestCase):
              FakeStream(content=[record(3)]), FakeStream('Okay.')],                          # only that: said once
             ['Royal Adelaide.', 'Bed 7G13101.', "It's Sam."], session=flow)
         self.assertEqual(turns, ["Got it. What's your bed number?", 'Thanks. Thanks, Sam. And your number?', 'Okay.'])
+
+    def test_model_is_shown_what_the_caller_heard(self):
+        # Server calls of 29-30 Nov: "That's our 15.6-inch terminal" was said before a tool call, held
+        # back, and never said again (the model saw it in its own turn); "Thanks. Thanks, I've found
+        # that bed." (the model never saw the holding line).
+        from types import SimpleNamespace as NS
+        def round_with(text, *blocks):
+            return FakeStream(text, content=[NS(type='text', text=text), *blocks])
+        thinking = NS(type='thinking', thinking='Opening the guide.', signature='sig-1')
+        guide = tool_use('get_guide', {'guide_id': 'KB-TERMINAL-LSPC15MF'}, 'toolu_g')
+        record = tool_use('flow_record', {'values': [{'field': 'hospital', 'value': 'Royal Adelaide'}]}, 'toolu_r')
+        sent = lambda fake: fake.requests[1]['messages'][-2]['content']  # the tool round, as sent back
+        # 1. Text before a tool call: removed; thinking and tool_use unchanged and in order.
+        _, _, _, fake = self.call([round_with("That's our 15.6-inch terminal, the LSPC15mf.", thinking, guide),
+                                   FakeStream("That's our 15.6-inch terminal. Press the orange button once.")],
+                                  ['It has an orange button.'])
+        self.assertEqual(sent(fake), [thinking, guide])
+        # 2. A holding line said for a silent record: shown in its place, before the tool call.
+        flow = {'caller_turns': 0, 'flow': {'id': 'log_ticket', 'values': {}, 'confirmed': False, 'readback': None,
+                                            'readback_turn': None, 'result': None}}
+        _, _, _, fake = self.call([FakeStream(content=[record]), FakeStream("What's your bed number?")],
+                                  ['Royal Adelaide.'], session=flow)
+        self.assertEqual(sent(fake), [{'type': 'text', 'text': 'Got it.'}, record])
+        # 3. The ticket line, said while the ticket was written: shown too.
+        confirm = tool_use('flow_confirm', {'answer': 'yes'})
+        _, _, _, fake = self.call([FakeStream(content=[confirm]), FakeStream('Your ticket number is 1 0 4 2.')],
+                                  ["Yes, that's right."], session=self.at_read_back(3))
+        self.assertEqual(sent(fake), [{'type': 'text', 'text': app.TICKET_HOLD_LINE}, confirm])
 
     def test_whole_round_held_until_it_ends(self):
         # Test call ref 6081: the first sentence of a round that ended in a tool call was spoken.

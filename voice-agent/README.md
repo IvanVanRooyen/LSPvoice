@@ -85,7 +85,7 @@ Code changes need a restart.
 ## Test
 
 ```powershell
-.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening
+.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening test_auth
 .venv\Scripts\python.exe harness.py --list
 .venv\Scripts\python.exe harness.py --only HW-01 --set thinking=adaptive
 .venv\Scripts\python.exe review.py                 # review new staff calls (capped at US$0.20)

@@ -4,7 +4,7 @@ A changed flow is validated exactly as the voice agent validates it at start-up 
 on a scratch copy of the flows folder together with the other flows, before anything is written.
 Saving keeps the previous file in flows/archive/, and records a version and change history in
 the flow file. The voice agent reads flows when it starts, so an edit reaches callers after the
-agent is restarted (run.ps1).
+agent is restarted (run.ps1 on a PC; a rebuild on the server).
 """
 from datetime import date
 import difflib

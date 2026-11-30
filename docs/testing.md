@@ -12,10 +12,13 @@ Three layers, each for a different job.
 
 ```powershell
 cd voice-agent
-.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening
+.venv\Scripts\python.exe -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening test_auth
 cd ..\mock-backend
 .venv\Scripts\python.exe -m unittest test_static_inventory test_vouchers
 ```
+
+On the Docker server the same tests run inside the deployed image with no network: the exact
+command is in `CLAUDE.md` ("Running and deploying on the server").
 
 ## Conversation harness
 
@@ -42,6 +45,9 @@ tools, model and settings, without Twilio or speech.
 .venv\Scripts\python.exe harness.py --set thinking=adaptive            # try a setting for this run only
 .venv\Scripts\python.exe harness.py --from-transcript 4721             # turn a real staff call into a draft scenario
 ```
+
+On the server the harness needs the agent's API key, so it runs in the agent container, for example
+`docker compose exec agent python harness.py --only TIX-01 --repeat 2` (results in `/data/runs`).
 
 Reports: `build/harness/<time>/report.md` (pass/fail, every check, transcripts, cost, time to
 first word) and `results.json`. `build/` is not committed.
@@ -80,7 +86,8 @@ RNS bed 5EC0101 exist in the inventory. Run `test_harness` afterwards: it valida
 Staff call the test number in their own time (guide for testers: [staff-testing.md](staff-testing.md)).
 Every call is logged so any problem can be found, understood, turned into a test and fixed.
 
-**What is recorded for each call** (`transcripts=on`, private folder, owner-only):
+**What is recorded for each call** (`transcripts=on`, private folder, owner-only: `private-config/`
+next to the repository on a PC, `data/private/` next to `compose.yaml` on the server):
 - a 4-digit **call reference**, spoken in the final words ("Your call reference is 4 7 2 1"),
   plus the time and the last 3 digits of the caller's number. A tester who hangs up early can
   still be matched by time and number.

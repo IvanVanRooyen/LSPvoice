@@ -67,8 +67,22 @@ def request_messages(history, note=None):
     return out
 
 
+def as_heard(content, heard):
+    """A tool round's assistant content as the caller heard it: the model's own text blocks (held
+    back and never spoken) are removed, and what was spoken in their place (a holding line) is put
+    just before the first tool call. Thinking and tool_use blocks are passed back unchanged and in
+    order, as the API requires. Without this the model believes the caller heard what it said
+    before the tool call: it doesn't repeat it ("That's our 15.6-inch terminal" lost) and doesn't
+    know a holding line was said ("Thanks. Thanks, ...")."""
+    blocks = [b for b in content if b.type != 'text']
+    if heard.strip():
+        first_use = next(i for i, b in enumerate(blocks) if b.type == 'tool_use')
+        blocks.insert(first_use, {'type': 'text', 'text': heard.strip()})
+    return blocks
+
+
 async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=None, exchange=None, note=None,
-                on_round_end=None):
+                on_round_end=None, heard=None):
     """Return ('text', spoken) or ('finish', reason).
 
     history holds earlier turns: text turns, the tool calls and results of earlier turns, and the
@@ -84,6 +98,8 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
     on_round_end(tool_names) is awaited after each response, before any tool runs, so the caller can
     decide whether text held back from that round is spoken (an answer) or dropped (narration).
     Words said together with finish_call only are the goodbye, not narration.
+    heard() (optional) returns what the caller has heard so far this turn; with it, each tool round
+    goes back to the model as heard (as_heard), so its view of the turn matches the caller's.
     """
     messages = request_messages(history, note)
     if note and exchange is not None:
@@ -96,6 +112,7 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
         rounds = 0
         while rounds < ROUNDS:
             said_this_round = ''
+            mark = len(heard()) if heard else 0
             try:
                 async with client.beta.messages.stream(
                         max_tokens=16000, system=system, messages=messages, tools=definitions,
@@ -128,7 +145,6 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
                 return 'text', spoken
             if message.stop_reason == 'max_tokens':
                 raise RuntimeError('Tool input truncated at max_tokens')
-            messages.append({'role': 'assistant', 'content': message.content})
             results = []
             for block in uses:
                 if not tools.valid_input(tool_specs, block.name, block.input):
@@ -139,6 +155,9 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
                     return 'finish', block.input['reason']
                 results.append({'type': 'tool_result', 'tool_use_id': block.id,
                                 'content': json.dumps(await run_tool(block.name, block.input))})
+            # After the tools ran, so a holding line said while one ran (the ticket line) is included.
+            messages.append({'role': 'assistant',
+                             'content': as_heard(message.content, heard()[mark:]) if heard else message.content})
             messages.append({'role': 'user', 'content': results})
             if exchange is not None:
                 exchange.append({'role': 'assistant', 'content': [

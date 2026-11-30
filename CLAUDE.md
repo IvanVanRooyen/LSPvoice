@@ -129,6 +129,12 @@ form post, did this for the move to templates).
   logged as `suppressed` if the round ended in a tool call. Narration can't be recognised by its
   wording; an earlier first-sentence gate let it through. Cost: ~0.05 s (one sentence) to ~0.4 s
   (three) on replies without tools. Words said with `finish_call` (the goodbye) are spoken.
+- **The model is shown what the caller heard.** Within a turn, each tool round goes back to the
+  API as heard (`claude_reply.as_heard`): its unspoken text blocks removed, the holding line said
+  in their place (an acknowledgement, or the ticket line) put before the first `tool_use`;
+  thinking and `tool_use` blocks unchanged and in order (thinking blocks are bound to what was
+  sent before them). Otherwise the model thinks it already said what was dropped (a terminal
+  identification was lost) and repeats a holding line it never saw ("Thanks. Thanks, …").
 - **Holding lines are fixed text from code**, never generated: the ticket line when a ticket is
   being written, and an acknowledgement ("Got it." / "Thanks." / "Okay.") only after a silent
   first-round `flow_record` / `lookup_device`. A model reply that starts with a bare

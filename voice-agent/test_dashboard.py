@@ -240,6 +240,19 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(dashboard.setting_risk('tickets', '', 'dry_run'))  # default is already dry_run
         self.assertTrue(dashboard.setting_risk('transcripts', 'on', 'off'))
 
+    def test_knowledge_list_cuts_descriptions_whole(self):
+        import shutil
+        import knowledge
+        lib = self.root / 'knowledge'
+        shutil.copytree(knowledge.LIBRARY, lib, ignore=shutil.ignore_patterns('archive'))
+        registry = json.loads((lib / 'registry.json').read_text(encoding='utf-8'))
+        registry['entries'][0]['description'] = 'x' * 157 + ' & <more>'  # the cut falls inside the escaped &amp;
+        (lib / 'registry.json').write_text(json.dumps(registry), encoding='utf-8')
+        with patch.object(dashboard, 'LIBRARY', lib):
+            page = self.client.get('/knowledge').text
+        self.assertIn('x' * 157 + ' &amp; </td>', page)  # 160 characters, then escaped
+        self.assertNotIn('&am<', page)
+
     def test_knowledge_edit_preview_and_save(self):
         import shutil
         import knowledge
@@ -296,7 +309,7 @@ class DashboardTests(unittest.TestCase):
                                      follow_redirects=False)
             self.assertEqual(saved.status_code, 303)
             after = self.client.get(saved.headers['location']).text
-            self.assertIn('restart run.ps1', after); self.assertIn('v1.2', after)
+            self.assertIn('restart the agent', after); self.assertIn('v1.2', after)
             self.assertEqual(flows.load_flows(folder)['log_ticket']['steps'][2]['instruction'], 'Ask for their name <b>, then a callback number.')
             self.assertEqual(self.client.get('/flows/nope/edit').status_code, 404)
             self.assertEqual(self.client.get('/flows/..%2F..%2Fx/edit').status_code, 404)

@@ -16,6 +16,8 @@ import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
+import sys
 import time
 from typing import Optional
 
@@ -29,8 +31,10 @@ SESSION_SECONDS = 8 * 3600
 LOGIN_WINDOW_SECONDS = 60
 LOGIN_MAX_FAILURES = 5
 
-# Resolved from the environment at import time; tests patch these to point into a temp folder.
-_PRIVATE_DIR = Path(os.environ.get('LSPCARE_PRIVATE_DIR') or '/data/private')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'mock-backend'))
+from private_files import PRIVATE_DIR as _PRIVATE_DIR, restrict  # noqa: E402  (same folder as the other private files)
+
+# Tests patch these to point into a temp folder.
 AUDIT_LOG = _PRIVATE_DIR / 'audit.jsonl'
 SESSION_GEN = _PRIVATE_DIR / 'session_generation'
 
@@ -158,6 +162,14 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else ''
 
 
+def _owner_only(path):
+    """Owner-only access: 0600, or an owner-only ACL on Windows (where chmod can't do it)."""
+    try:
+        restrict(path)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+
+
 # ---- Session generation (global invalidation) ----------------------------------------------
 
 def current_generation() -> int:
@@ -171,10 +183,7 @@ def bump_generation() -> int:
     new_gen = current_generation() + 1
     SESSION_GEN.parent.mkdir(parents=True, exist_ok=True)
     SESSION_GEN.write_text(str(new_gen), encoding='utf-8')
-    try:
-        os.chmod(SESSION_GEN, 0o600)
-    except OSError:
-        pass
+    _owner_only(SESSION_GEN)
     return new_gen
 
 
@@ -185,12 +194,11 @@ def audit(action: str, *, login: str = '', ip: str = '', **detail) -> None:
     entry = {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'action': action, 'login': login, 'ip': ip, **detail}
     try:
         AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
+        new = not AUDIT_LOG.exists()
         with open(AUDIT_LOG, 'a', encoding='utf-8') as handle:
             handle.write(json.dumps(entry, separators=(',', ':'), ensure_ascii=False) + '\n')
-        try:
-            os.chmod(AUDIT_LOG, 0o600)
-        except OSError:
-            pass
+        if new:
+            _owner_only(AUDIT_LOG)
     except OSError:
         pass
 

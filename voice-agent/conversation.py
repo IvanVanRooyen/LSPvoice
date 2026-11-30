@@ -208,7 +208,8 @@ class Conversation:
         if self.cfg.get('provider') == 'anthropic':
             kind, value = await claude_reply.reply(self.cfg, system, self.history, specs, self._tool,
                                                    self._speak, on_usage=self.on_usage, exchange=exchange,
-                                                   note=turn_system, on_round_end=self._round_end)
+                                                   note=turn_system, on_round_end=self._round_end,
+                                                   heard=lambda: self.partial)
         else:
             kind, value = await self._openai(system, specs, turn_system)
             if turn_system:

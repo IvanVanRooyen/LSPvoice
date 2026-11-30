@@ -15,7 +15,7 @@
 </svg>{% endif -%}
 {%- endmacro -%}
 <h1>Overview</h1><p class="muted">Pilot {% if status %}<span class="pill ok">● answering calls</span> <span class="muted">tickets: {{ status.get('tickets') }} · inventory: {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}</span>
-{%- else %}<span class="pill bad">● not running</span> <span class="muted">start it with run.ps1</span>{% endif %}</p>
+{%- else %}<span class="pill bad">● not running</span> <span class="muted">start it with run.ps1 on a PC, or <code>docker compose up -d</code> on the server</span>{% endif %}</p>
 {%- if live %}<div class="notice">● A call is in progress. <a href="/live"><b>Watch it live</b></a></div>{% endif %}
     <div class="cards">
       <div class="card"><div class="big">{{ today_calls }}</div><div class="lbl">calls today · {{ saved }} saved</div></div>

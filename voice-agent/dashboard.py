@@ -1166,7 +1166,8 @@ def flow_diagram_data(flow):
                         'ask': spec.get('ask', '')} for name, spec in fields.items()]}
 
 
-RESTART_NOTE = 'The voice agent reads flows when it starts: restart run.ps1 for calls to use this version.'
+RESTART_NOTE = ('The voice agent reads flows when it starts: restart the agent for calls to use this version '
+                '(run.ps1 on a PC; on the server, rebuild it, see docs/home-server.md).')
 TEMPLATES.globals['restart_note'] = RESTART_NOTE
 
 
@@ -1294,8 +1295,8 @@ async def knowledge_page():
                         'readiness': item['readiness'],
                         'ok': path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == item.get('content_sha256'),
                         'size': f'{path.stat().st_size if path.exists() else 0:,}',
-                        # cut after escaping, as the page always has: the same text, character for character
-                        'about': Markup(e(item.get('description', ''))[:160])})
+                        # cut before escaping (the template escapes), so a cut never splits an entity like &amp;
+                        'about': item.get('description', '')[:160]})
     return view('pages/knowledge.html', 'Knowledge', '/knowledge', core=core, error=error, core_limit=f'{CORE_LIMIT:,}',
                 sources=sources)
 

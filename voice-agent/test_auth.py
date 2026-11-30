@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import auth
+from private_files import is_private
 import configure
 import dashboard
 import harness
@@ -122,8 +123,7 @@ class GenerationTests(unittest.TestCase):
                 new = auth.bump_generation()
                 self.assertEqual(new, 2)
                 self.assertEqual(auth.current_generation(), 2)
-                mode = (Path(tmp) / 'gen').stat().st_mode & 0o777
-                self.assertEqual(mode, 0o600)
+                self.assertTrue(is_private(Path(tmp) / 'gen'))  # 0600, or an owner-only ACL on Windows
 
 
 class AuditTests(unittest.TestCase):
@@ -136,8 +136,7 @@ class AuditTests(unittest.TestCase):
                 self.assertEqual(len(entries), 2)
                 self.assertEqual(entries[0]['action'], 'login_ok')
                 self.assertEqual(entries[1]['key'], 'effort')
-                mode = (Path(tmp) / 'audit.jsonl').stat().st_mode & 0o777
-                self.assertEqual(mode, 0o600)
+                self.assertTrue(is_private(Path(tmp) / 'audit.jsonl'))
 
 
 class RoleCheckTests(unittest.TestCase):

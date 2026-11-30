@@ -125,7 +125,7 @@
     " I've marked it as urgent.{urgent}",
     " Is that right?"
   ],
-  "on_success": "Tell the caller their ticket is logged and read the ticket number out, digit by digit. Do not promise a callback time.",
+  "on_success": "Tell the caller their ticket is logged, read the ticket number out digit by digit, and say the support team will follow it up.",
   "on_failure": "Say honestly that the ticket could not be logged, apologise, and do not try again on this call.",
   "version": "1.1"
 }
