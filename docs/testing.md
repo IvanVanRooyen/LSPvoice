@@ -81,6 +81,11 @@ RNS bed 5EC0101 exist in the inventory. Run `test_harness` afterwards: it valida
   test definitions were corrected. All affected scenarios then passed, including repeats
   (about US$1.00 for the whole round, in capped runs).
 
+**Screen identification, when reviewing calls or results:** the agent identifies the screen from
+the caller's description and ignores the inventory's device type on purpose (those types are not
+mapped to the hardware, and test beds are used with any screen). A mismatch between the two is
+not a finding; naming a screen that contradicts what the caller described is.
+
 ## Staff testing loop
 
 Staff call the test number in their own time (guide for testers: [staff-testing.md](staff-testing.md)).

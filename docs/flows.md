@@ -143,6 +143,14 @@ agent just said, so an answer made only of the agent's words can vanish with no 
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
 
+### Harness run on a4aa603 (1 Dec) and fix
+
+ID-08 failed once in two runs: the caller gave the hospital instead of answering "Has anyone been
+hurt?", and the agent asked both questions in one reply, then said "That was two questions, so let
+me ask one". The prompt covered two problems at once but not a skipped question. It now says to
+ask an unanswered question again on its own (safety first) and never to comment on its own wording
+or rules.
+
 ### Test call 3631 (1 Dec) and fixes
 
 The call confirmed the 29-30 Nov fixes (the screen was named after the guide opened, no errors,
