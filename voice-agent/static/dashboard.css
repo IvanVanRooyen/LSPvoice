@@ -164,3 +164,9 @@ textarea.editor{width:100%;font:13px/1.5 Consolas,monospace;padding:10px;border:
 .checks{display:flex;flex-direction:column;gap:1px;margin-top:3px;font-size:12px;color:var(--green)}
 .readback{background:var(--teal-soft);border:1px solid #bfe3e3;border-radius:var(--radius);padding:12px 18px;max-width:900px}
 .readback p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+.doclist .d.foot{font-size:12px;color:var(--faint);margin-top:8px}
+.technical-docs{margin-top:30px}
+/* Markdown headings arrive one level down (# -> h2): the first is the page title, already shown above. */
+.prose>h2:first-child{display:none}.prose>h2:first-child+p{margin-top:18px}
+.prose h2{font-size:21px}.prose h3{font-size:18px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.prose h4{font-size:15.5px;margin:20px 0 6px}.prose li{margin:4px 0}.prose p{margin:10px 0}

@@ -1,0 +1,65 @@
+# Using the dashboard
+
+The dashboard shows how the phone assistant is doing: every call, what went wrong, and what is
+being fixed. This page explains each page and the words used on them.
+
+## Who can do what
+
+You sign in with one of three roles.
+
+| Role | Can |
+|---|---|
+| **Reader** | See everything on the dashboard except the technical documents. |
+| **Reviewer** | Everything a reader can, plus triage issues: confirm or dismiss them, add issues, and turn a call into a test. |
+| **Admin** | Everything, including running reviews and tests, changing settings, editing flows and knowledge, and the technical documents. |
+
+Buttons you can't use are hidden.
+
+## The pages
+
+**Monitor**
+
+- **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
+  voice, the last test run), trends over the last weeks, and the latest calls.
+- **Live call:** follows a call while it happens. Leave it open while you test.
+- **Calls:** every call, newest first, with filters. Open one to read the whole conversation, see
+  how long each reply took, and read its automatic review.
+- **Reports:** problems testers reported during a call by saying "I want to report a problem".
+- **Reviews:** the automatic review marks each new call against the assistant's rules (for
+  example: one question at a time, no invented steps, honest about what it can't do). Calls with
+  a possible issue are listed first.
+
+**Improve**
+
+- **Issues:** one list of every problem found, from reviews, spoken reports, or added by hand.
+  Each moves from *new* to *open* to *fixed* (or *dismissed*). A fixed issue linked to a test
+  shows as *verified* once that test passes after the fix.
+- **Tests:** test conversations run through the same assistant as the phone, with a scripted or
+  simulated caller, and the results of each run.
+- **Flows:** the fixed series of steps the assistant must follow for some jobs, such as logging a
+  ticket, drawn as a flowchart, with what the caller hears at the read-back.
+- **Knowledge:** the reviewed documents the assistant answers from (prices, buying, the screen
+  guides), and whether each one is in use.
+
+**Reference and Configure**
+
+- **Documentation:** this guide, the testing guide, what the assistant can and can't do, and the
+  test scenarios.
+- **Settings:** the assistant's settings, such as test or live tickets (admins only can change
+  them).
+
+## Words used on the dashboard
+
+| Word | Meaning |
+|---|---|
+| **Call reference** | The four-digit number the assistant says at the end of each call. Use it to find a call or report a problem. |
+| **First word** | How long the caller waited, after they stopped speaking, before the assistant started to answer. Under 2.5 seconds is good. |
+| **Holding line** | A short fixed line the system says while the assistant works, such as "Got it." or "One moment while I log that for you." |
+| **Flow** | A fixed series of steps the system makes the assistant follow, such as logging a ticket. |
+| **Read-back** | Reading the ticket details back to the caller before logging it. The caller must say yes first. |
+| **Test ticket** | A ticket logged during testing that doesn't reach the support team. |
+| **Review** | The automatic check of a call against the assistant's rules. |
+| **Issue** | A problem found in a call, tracked until it is fixed and verified. |
+| **Scenario** | A test conversation: what the caller says, and what the assistant must and must not do. |
+| **Verified** | The scenario linked to a fixed issue passed in every test run after the fix. |
+| **Guide** | A reviewed step-by-step document for one type of screen, which the assistant opens once it knows the screen. |

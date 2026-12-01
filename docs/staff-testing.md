@@ -10,12 +10,15 @@ us what works and what needs fixing before patients use it.
   information, and never read out a real card or bank number.
 - **Number:** the test number shared in the Teams testing channel. It is only answered while the
   test system is running; if you hear an error message, try again later and mention it in Teams.
-- **Tickets are real:** if the assistant logs a ticket, it appears in Zoho Desk marked `[TEST]`.
-  That's expected.
+- **Tickets are test tickets:** if the assistant logs a ticket, it gives you a ticket number and
+  says it's a test ticket. Nothing reaches the support team.
 - Calls are transcribed so problems can be reviewed. Don't say anything you wouldn't want
   the project team to read.
 
 ## What to try
+
+What the assistant can and can't do is listed in *What the phone assistant can and can't do*
+(Documentation page). Anything it does outside that is worth reporting.
 
 Talk to it the way a patient or ward staff member would: interrupt, change your mind, give
 details in a different order. Some ideas:

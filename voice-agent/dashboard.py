@@ -1717,11 +1717,25 @@ async def live_feed(since: str = ''):
 # ------------------------------------------------------------------ documentation
 
 REPO = HERE.parent
-DOC_GROUPS = [
-    ('Training and testing', ['staff-testing.md', 'testing.md']),
+# Documents for everyone who signs in (staff testers and the project team).
+STAFF_DOCS = [
+    ('For testers', ['staff-testing.md', 'assistant-capabilities.md']),
+    ('Using the dashboard', ['dashboard-guide.md']),
+]
+# Everything else in docs/ and the READMEs: for admins only (shown, and served, to no other role).
+TECH_DOCS = [
+    ('Testing', ['testing.md']),
     ('How it works', ['technical-reference.pdf', 'flows.md', 'knowledge.md', 'voice-agent.md', 'knowledge-library.md', 'mock-backend.md']),
     ('Rules, decisions and plans', ['business-rules.md', 'issue-register.csv', 'deployment-plan.md', 'home-server.md', 'overview.md']),
 ]
+STAFF_DOC_NAMES = {n for _, names in STAFF_DOCS for n in names}
+
+
+def doc_allowed(name):
+    """Staff documents for every role; the technical documents for admins only."""
+    return name in STAFF_DOC_NAMES or auth.role_allows(_current_user.get()[1], 'admin')
+
+
 EXPECT_TEXT = {'tools_called': 'Must use', 'tools_not_called': 'Must not use', 'said_any': 'Must say one of',
                'said_none': 'Must never say', 'ticket_args': 'Ticket details must include'}
 
@@ -1773,33 +1787,31 @@ async def docs_page():
 
     def card(href, title, about, foot):
         return {'href': href, 'title': title, 'about': about, 'foot': foot}
-    last = runs[0] if runs else None
-    special = [card('/docs/scenarios', 'Training scenarios', f'All {len(scenarios)} test conversations: what the caller says, '
-                    'what the agent must and must not do, and the latest result for each.', 'from scenarios.json'),
-               card(f'/tests/{last["name"]}' if last else '/tests', 'Latest test results',
-                    f'{last["passed"]}/{last["total"]} passed · US${last["data"]["cost"]:.2f}' if last else 'No test runs yet.',
-                    f'run {last["data"]["settings"].get("started", "")}' if last else ''),
-               card('/flows', 'Flows (live diagram)', 'The ticket flow, drawn from the flow files the agent uses.', 'always current')]
-    used, sections = set(), []
-    for group, names in DOC_GROUPS:
-        cards = [card(f'/docs/view/{n}', *doc_info(n, docs[n]), f'changed {changed(docs[n])}') for n in names if n in docs]
-        used.update(names)
-        if group == 'Training and testing':
-            cards = special[:2] + cards
-        if group == 'How it works':
-            cards.append(special[2])
-        sections.append({'name': group, 'cards': cards})
-    other = [card(f'/docs/view/{n}', *doc_info(n, p), f'changed {changed(p)}') for n, p in docs.items()
-             if n not in used and not (n.endswith('.html') and n[:-5] + '.pdf' in docs)]
-    if other:
-        sections.append({'name': 'Other', 'cards': other})
-    return view('pages/docs.html', 'Documentation', '/docs', sections=sections, runs=runs[:5])
+    def cards(names):
+        return [card(f'/docs/view/{n}', *doc_info(n, docs[n]), f'updated {changed(docs[n])}') for n in names if n in docs]
+    sections = [{'name': group, 'cards': cards(names)} for group, names in STAFF_DOCS]
+    sections[0]['cards'].append(card('/docs/scenarios', 'Test scenarios',
+                                     f'The {len(scenarios)} test conversations: what the caller says, and what the '
+                                     'assistant must and must not do.', 'always current'))
+    sections[1]['cards'].append(card('/flows', 'How a ticket is logged', 'The ticket flow as a flowchart, step by '
+                                     'step, with what the caller hears at the read-back.', 'always current'))
+    technical = []
+    if doc_allowed('technical-reference.pdf'):  # admins
+        used = set(STAFF_DOC_NAMES)
+        for group, names in TECH_DOCS:
+            technical.append({'name': group, 'cards': cards(names)})
+            used.update(names)
+        other = [n for n in docs if n not in used and not (n.endswith('.html') and n[:-5] + '.pdf' in docs)]
+        if other:
+            technical.append({'name': 'Other', 'cards': cards(other)})
+    return view('pages/docs.html', 'Documentation', '/docs', sections=sections, technical=technical,
+                runs=runs[:5] if technical else [])
 
 
 @app.get('/docs/view/{name}')
 async def doc_view(name: str):
     docs = doc_index()
-    if name not in docs:
+    if name not in docs or not doc_allowed(name):
         raise HTTPException(404)
     path = docs[name]
     title, _ = doc_info(name, path)
@@ -1819,7 +1831,7 @@ async def doc_view(name: str):
 @app.get('/docs/file/{name}')
 async def doc_file(name: str):
     docs = doc_index()
-    if name not in docs:
+    if name not in docs or not doc_allowed(name):
         raise HTTPException(404)
     path = docs[name]
     types = {'.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.md': 'text/plain; charset=utf-8',

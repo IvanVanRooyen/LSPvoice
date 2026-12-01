@@ -1,18 +1,27 @@
-{#- The documentation index: document cards by group, and the latest test runs. -#}
+{#- The documentation index: documents for everyone, then (admins only) the technical documents and recent test runs. -#}
 {% extends "base.html" %}
 {%- block main -%}
 {%- macro card(c) -%}
-<a class="doc" href="{{ c['href'] }}"><div class="t">{{ c['title'] }}</div><div class="d">{{ c['about'] }}</div><div class="d">{{ c['foot'] }}</div></a>
+<a class="doc" href="{{ c['href'] }}"><div class="t">{{ c['title'] }}</div><div class="d">{{ c['about'] }}</div><div class="d foot">{{ c['foot'] }}</div></a>
 {%- endmacro -%}
-<h1>Documentation</h1><p class="muted">Guides, reference material and test evidence for the voice agent, from the <code>docs/</code> folder of the repository. Documents open here; PDFs open in the built-in viewer.</p>
+<div class="page-head"><div><h1>Documentation</h1>
+<p>Guides for testing the phone assistant and using this dashboard.</p></div></div>
 {%- for section in sections -%}
 <h2>{{ section['name'] }}</h2><div class="doclist">{% for c in section['cards'] %}{{ card(c) }}{% endfor %}</div>
 {%- endfor -%}
+{%- if technical -%}
+<details class="technical-docs"><summary>Technical documents <span class="pill grey">admins only</span></summary>
+<p class="muted small" style="margin-top:0">How the system is built, run and tested, from the repository's <code>docs/</code> folder. Other roles don't see these.</p>
+{%- for section in technical -%}
+<h3 style="margin:14px 0 8px">{{ section['name'] }}</h3><div class="doclist">{% for c in section['cards'] %}{{ card(c) }}{% endfor %}</div>
+{%- endfor -%}
 {%- if runs -%}
-<h2>Recent test runs</h2><table><tr><th>Run</th><th>Passed</th><th>Cost</th></tr>
+<h3 style="margin:18px 0 8px">Recent test runs</h3><table><tr><th>Run</th><th>Passed</th><th>Cost</th></tr>
 {%- for r in runs -%}
 <tr><td><a href="/tests/{{ r['name'] }}">{{ r['data']['settings'].get('started') }}</a></td><td><span class="pill {{ 'ok' if r['passed'] == r['total'] else 'warn' }}">{{ r['passed'] }}/{{ r['total'] }}</span></td><td>US${{ '%.3f'|format(r['data']['cost']) }}</td></tr>
 {%- endfor -%}
 </table>
+{%- endif -%}
+</details>
 {%- endif -%}
 {%- endblock %}

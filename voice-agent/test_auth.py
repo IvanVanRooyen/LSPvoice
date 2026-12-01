@@ -214,6 +214,17 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(self.client.get('/settings').status_code, 200)
         self.assertEqual(self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'}).status_code, 403)
 
+    def test_technical_documents_are_for_admins_only(self):
+        for role, admin in [('reader', False), ('reviewer', False), ('admin', True)]:
+            self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))
+            page = self.client.get('/docs').text
+            self.assertIn('/docs/view/assistant-capabilities.md', page, role)
+            self.assertEqual('Technical documents' in page, admin, role)
+            self.assertEqual(self.client.get('/docs/view/staff-testing.md').status_code, 200, role)
+            for name in ('home-server.md', 'technical-reference.pdf'):
+                self.assertEqual(self.client.get(f'/docs/view/{name}').status_code, 200 if admin else 404, (role, name))
+            self.assertEqual(self.client.get('/docs/file/technical-reference.pdf').status_code, 200 if admin else 404, role)
+
     def test_overview_shows_only_the_actions_the_role_may_use(self):
         for role, shown in [('reader', False), ('reviewer', False), ('admin', True)]:
             self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))

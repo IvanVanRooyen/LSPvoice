@@ -132,7 +132,7 @@ class DashboardTests(unittest.TestCase):
         (docs / 'page.html').write_text('<script>alert(1)</script>', encoding='utf-8')
         with patch.object(dashboard, 'REPO', docs.parent):
             index = self.client.get('/docs').text
-            self.assertIn('Staff guide', index); self.assertIn('Training scenarios', index)
+            self.assertIn('Staff guide', index); self.assertIn('Test scenarios', index)
             view = self.client.get('/docs/view/guide.md').text
             self.assertIn('<th>A</th>', view); self.assertIn('&lt;x&gt;', view)
             pdf = self.client.get('/docs/file/ref.pdf')
