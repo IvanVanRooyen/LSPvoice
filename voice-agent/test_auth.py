@@ -215,6 +215,14 @@ class EndToEndTests(unittest.TestCase):
         home = self.client.get('/', follow_redirects=False)
         self.assertEqual(home.status_code, 200)
 
+    def test_login_ignores_case_but_password_does_not(self):
+        response = self._login(' Sam ', 'sam-pw')  # as typed, with a capital and spaces
+        self.assertEqual(response.status_code, 303)
+        self.assertIn(auth.SESSION_COOKIE, response.cookies)
+        self.assertIn('<b>sam</b><span>Admin</span>', self.client.get('/').text)
+        self.client.cookies.clear()
+        self.assertEqual(self._login('sam', 'SAM-PW').status_code, 401)
+
     def test_wrong_password_returns_401(self):
         response = self._login('owner', 'nope')
         self.assertEqual(response.status_code, 401)

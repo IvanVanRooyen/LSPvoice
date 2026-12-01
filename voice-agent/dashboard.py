@@ -144,7 +144,7 @@ async def login_page(request: Request, next: str = '/'):
 async def auth_login(request: Request, login: str = Form(''), password: str = Form(''), next: str = Form('/')):
     ip = auth.client_ip(request)
     safe_next = _safe_next(next)
-    login = login.strip()
+    login = login.strip().lower()  # logins are lowercase in DASHBOARD_ACCOUNTS; "Admin" signs in as admin
     if not auth.rate_limit_allowed(ip):
         auth.audit('login_rate_limited', login=login, ip=ip)
         return _login_html('Too many attempts. Try again in a minute.', safe_next, status=429)
