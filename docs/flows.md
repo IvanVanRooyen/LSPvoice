@@ -143,6 +143,17 @@ agent just said, so an answer made only of the agent's words can vanish with no 
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
 
+### Harness run on 81349ac (1 Dec): free text as a bed number
+
+In RESUBMIT-01 the caller couldn't read the bed name, and the model recorded bed_id "unknown - caller
+cannot see bed name, screen too dark". It was accepted, met the bed-or-Device-ID requirement, and the
+read-back spelled it out letter by letter; the model then talked about the garbled read-back. Bed
+numbers and Device IDs (fields read out character by character) must now look like one: letters and
+digits (beds also use + and -), not several words or a placeholder such as "unknown". Anything else
+is refused with `not_an_id`, so the flow stays at the location step. All 1,314 beds and Device IDs in
+the inventory pass the check. The Issues page now counts every scenario run after a fix, not only
+the newest (two runs in the same minute, one failing, had shown the issue as verified).
+
 ### Test call 5413 (1 Dec) and fix
 
 Every turn started speaking within 2.1-2.9 s (ticket start 2.65 s, guide 2.28 s; call 3631: 6.56 s

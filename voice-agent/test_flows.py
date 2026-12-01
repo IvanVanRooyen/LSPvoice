@@ -105,7 +105,7 @@ class EngineTests(unittest.TestCase):
         engine = flows.FlowEngine({'caller_turns': 1}, {'log_ticket': flows.validate_definition(no_template)}, {})
         engine.start('log_ticket')
         status = engine.record([{'field': f, 'value': v} for f, v in [
-            ('issue_summary', 'x'), ('problem_spoken', 'your screen is black'), ('hospital', 'RAH'), ('bed_id', '1'),
+            ('issue_summary', 'x'), ('problem_spoken', 'your screen is black'), ('hospital', 'RAH'), ('bed_id', '7G13101'),
             ('caller_name', 'Sam'), ('callback_number', '0400 123 456')]])
         self.assertIn('Callback number: 0400 123 456', status['readback'])
 
@@ -165,6 +165,22 @@ class EngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(tickets, 'DRY_RUN_LOG', Path(folder) / 'd.jsonl'):
             logged = run(tickets.create({}, args, {'tickets': 'dry_run'}, None, lambda *_: None, 'CA-t'))
         self.assertEqual(set(logged), {'ticket_logged', 'ticket_number', 'dry_run'})  # no note to pass on
+
+    def test_bed_and_device_ids_checked(self):
+        # Harness run of 1 Dec (RESUBMIT-01): bed_id "unknown - caller cannot see bed name, screen too dark"
+        # met the bed-or-Device-ID requirement and was read back letter by letter.
+        bed = TICKET_FLOW['fields']['bed_id']
+        for said, kept in [('7G13101', '7G13101'), ('7 G 13101', '7G13101'), ('Bed 7G13101', '7G13101'),
+                           ('Device ID: d79610', 'd79610'), ('ICU', 'ICU'), ('AB+12', 'AB+12')]:
+            self.assertEqual(flows.clean_value(bed, said), (kept, None), said)
+        for said in ('unknown - caller cannot see bed name, screen too dark', 'unknown', 'N/A', 'near the window', 'x'):
+            self.assertEqual(flows.clean_value(bed, said), (None, 'not_an_id'), said)
+        self.engine.start('log_ticket')
+        self.record_problem()
+        result = self.record(hospital='Royal Adelaide', bed_id='unknown - caller cannot see bed name, screen too dark')
+        self.assertEqual(result['problems'], {'bed_id': 'not_an_id'})
+        self.assertEqual(result['step'], 'location')  # still needs a bed or Device ID: no read-back yet
+        self.assertNotIn('bed_id', self.session['flow']['values'])
 
     def test_values_are_checked(self):
         self.engine.start('log_ticket')

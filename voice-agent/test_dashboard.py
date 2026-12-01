@@ -393,6 +393,10 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(issues.verification(issue, {'CALL-4721': [(True, later)]})['state'], 'verified')
         self.assertEqual(issues.verification(issue, {'CALL-4721': [(False, later)]})['state'], 'failing')
         self.assertEqual(issues.verification(issue, {'CALL-4721': [(True, '2000-01-01 00:00')]})['state'], 'waiting')
+        # 1 Dec: two runs in the same minute, one passed and one failed; the newest-listed one decided.
+        mixed = issues.verification(issue, {'CALL-4721': [(True, later), (False, later)]})
+        self.assertEqual(mixed['state'], 'failing'); self.assertIn('1 of 2 runs failed', mixed['text'])
+        self.assertEqual(issues.verification(issue, {'CALL-4721': [(True, later), (True, later)]})['state'], 'verified')
 
         bulk = self.client.post('/issues/bulk', data={'token': dashboard.TOKEN, 'ids': ['ISS-002'], 'status': 'dismissed',
                                                       'note': 'duplicate of ISS-001'}, follow_redirects=False)

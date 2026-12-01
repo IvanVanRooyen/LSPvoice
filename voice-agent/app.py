@@ -163,7 +163,9 @@ ticket_system_unavailable or tickets_unavailable: apologise and say it couldn't 
 logged. readback_not_answered: wait for the caller's answer to the read-back.
 correction_needed: ask what needs changing. mentions_the_caller: record problem_spoken
 again, as said to the caller ("your screen…"). not_yes_or_no or empty: record the value
-again. already_in_this_flow: the flow is already running; carry on with its current step.
+again. not_an_id: record a bed number or Device ID only as the caller reads it out; if they
+can't find either, record neither and explain that one is needed to log a ticket.
+already_in_this_flow: the flow is already running; carry on with its current step.
 other_flow_active: finish or cancel the flow named in active_flow first. unknown_flow,
 no_active_flow, not_a_field or not_at_readback: that tool call didn't fit the flow; carry on
 with the step in the latest flow status note. Never read codes or field names out.

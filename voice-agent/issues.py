@@ -169,6 +169,8 @@ def verification(issue, results):
         after = [(p, s) for p, s in runs if s and s >= issue['fixed_at'][:16].replace('T', ' ')]
         if not after:
             return {'state': 'waiting', 'text': 'fixed: run the scenario to verify'}
-        return ({'state': 'verified', 'text': 'verified: passed after the fix'} if after[0][0]
-                else {'state': 'failing', 'text': 'still failing after the fix'})
+        failed = sum(1 for p, _ in after if not p)  # every run after the fix counts, not just the newest
+        if not failed:
+            return {'state': 'verified', 'text': f'verified: passed {len(after)} of {len(after)} runs after the fix'}
+        return {'state': 'failing', 'text': f'still failing after the fix: {failed} of {len(after)} runs failed'}
     return ({'state': 'passing', 'text': 'scenario passes'} if passed else {'state': 'failing', 'text': 'scenario fails (reproduces it)'})

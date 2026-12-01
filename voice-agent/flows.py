@@ -156,7 +156,27 @@ def clean_value(spec, raw):
         text = tidy_spoken(text)
         if SPOKEN_PROBLEMS.search(text):
             return None, 'mentions_the_caller'  # can't be fixed in code: it must be said to the caller
+    if spec.get('say') == 'characters':  # a bed number or Device ID, read out one character at a time
+        return identifier(text, spec.get('max', 60))
     return text[:spec.get('max', 600)], None
+
+
+_ID_LABEL = re.compile(r'^(?:bed(?:\s*(?:number|no\.?))?|device\s*id|device|id)\b[\s:#.-]*', re.IGNORECASE)
+_NOT_AN_ID = {'unknown', 'none', 'na', 'n/a', 'nil', 'notknown', 'unsure', 'notsure', 'tbc', 'unavailable', 'blank'}
+
+
+def identifier(text, limit):
+    """(value, problem) for a bed number or Device ID as the caller read it: letters and digits (inventory
+    beds also use '+' and '-'), spaces removed. A description or placeholder is refused with not_an_id,
+    so the 'bed or Device ID' requirement can't be met with text such as 'unknown - caller cannot see
+    the bed name' (harness run of 1 Dec: it was accepted and read back letter by letter)."""
+    text = _ID_LABEL.sub('', text).strip()
+    words = [w for w in text.split() if w.isalpha() and len(w) >= 3]
+    compact = ''.join(text.split())
+    if (re.search(r'[^A-Za-z0-9+\-\s]', text) or len(words) >= 2 or compact.casefold() in _NOT_AN_ID
+            or not 2 <= len(compact) <= limit):
+        return None, 'not_an_id'
+    return compact, None
 
 
 def tidy_spoken(text):
