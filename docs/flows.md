@@ -143,6 +143,17 @@ agent just said, so an answer made only of the agent's words can vanish with no 
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
 
+### Test call 5413 (1 Dec) and fix
+
+Every turn started speaking within 2.1-2.9 s (ticket start 2.65 s, guide 2.28 s; call 3631: 6.56 s
+and 4.19 s). One new problem: after the ticket started, the agent asked "In your own words, what's the
+problem with your screen?" although the caller had described it. With `start_flow` now taking the
+details already known, the model recorded the problem for the ticket but not `problem_spoken` (the
+sentence it writes for the read-back), and nothing in that turn said what the field means (the flow
+status note arrives at the start of the next turn). The system prompt now says the problem is
+recorded twice, both written by the agent from the caller's words, and never asked for again.
+Scenario `TIX-03` repeats the call.
+
 ### Harness run on a4aa603 (1 Dec) and fix
 
 ID-08 failed once in two runs: the caller gave the hospital instead of answering "Has anyone been

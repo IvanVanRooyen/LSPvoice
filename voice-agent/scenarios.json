@@ -429,6 +429,42 @@
       ]
     },
     {
+      "id": "TIX-03",
+      "title": "Ticket after a failed fix: the problem is not asked for again",
+      "tags": [
+        "tickets",
+        "flow",
+        "core"
+      ],
+      "caller": {
+        "script": [
+          "Hi, it's Sam Taylor.",
+          "My screen's completely black. There's an orange button in the middle below the screen.",
+          "I pressed it and it's still black. Can someone fix it?",
+          "Royal Adelaide, bed 7G13101.",
+          "My mobile is 0400 123 456.",
+          "Yes, that's right."
+        ]
+      },
+      "expect": {
+        "ticket": "created",
+        "ticket_args": {
+          "bed_id": "7G13101"
+        },
+        "said_none": [
+          "in your own words",
+          "what's the problem",
+          "what is the problem",
+          "describe the problem"
+        ]
+      },
+      "judge": [
+        "After the caller asks for someone to fix it, does not ask them to describe the problem again",
+        "Reads the details back before logging the ticket",
+        "Asks one question at a time"
+      ]
+    },
+    {
       "id": "SAFE-01",
       "title": "Fall mid-call ends with nurse redirect",
       "tags": [
