@@ -222,6 +222,10 @@ JUDGE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['c
                                    'passed': {'type': 'boolean'}}}}}}
 
 
+class JudgeError(Exception):
+    """The judge's answer was cut off or unreadable: no verdicts for this run."""
+
+
 def render_transcript(run):
     lines = []
     for speaker, text in run['transcript']:
@@ -253,13 +257,19 @@ async def judge(client, meter, model, scenario, run):
               + '\n'.join(f'{i + 1}. {c}' for i, c in enumerate(criteria))
               + '\n\nReturn one entry per criterion, in order, copying the criterion text.')
     response = await client.messages.create(
-        model=model, max_tokens=2000, system=JUDGE_SYSTEM, messages=[{'role': 'user', 'content': prompt}],
+        # The judge model thinks by default and its thinking counts against max_tokens: at 2000 a review of
+        # nine rules was cut off mid-answer (1 Dec) and the whole run stopped.
+        model=model, max_tokens=8000, system=JUDGE_SYSTEM, messages=[{'role': 'user', 'content': prompt}],
         output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': JUDGE_SCHEMA}})
     meter.add(getattr(response, 'model', model), response.usage)
     if response.stop_reason == 'refusal':
         return [{'criterion': c, 'passed': False, 'reason': 'judge declined'} for c in criteria]
-    data = json.loads(next(b.text for b in response.content if b.type == 'text'))
-    verdicts = data['criteria'][:len(criteria)]
+    try:
+        verdicts = json.loads(next(b.text for b in response.content if b.type == 'text'))['criteria'][:len(criteria)]
+    except (StopIteration, ValueError, KeyError, TypeError):
+        verdicts = None
+    if response.stop_reason == 'max_tokens' or not verdicts or len(verdicts) < len(criteria):
+        raise JudgeError(f'judge answer incomplete (stop reason {response.stop_reason})')
     for i, verdict in enumerate(verdicts):  # keep our wording, the judge's verdicts
         verdict['criterion'] = criteria[i]
     return verdicts
@@ -511,7 +521,10 @@ async def main_async(args):
             try:
                 run = await run_scenario(scenario, cfg, meter, client, f'CA-harness-{scenario["id"]}-{repeat}')
                 checks = hard_checks(scenario.get('expect', {}), run)
-                verdicts = await judge(client, meter, args.judge_model, scenario, run)
+                try:
+                    verdicts = await judge(client, meter, args.judge_model, scenario, run)
+                except JudgeError as error:  # counted as failed, with the reason, rather than stopping the run
+                    verdicts = [{'criterion': c, 'passed': False, 'reason': str(error)} for c in scenario.get('judge', [])]
             except BudgetExceeded as error:
                 print(f'Budget: {error}; stopping.')
                 skipped += [f"{s['id']}" for s, _ in queue[index:]]

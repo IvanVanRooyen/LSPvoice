@@ -23,6 +23,54 @@ def usage(i=0, o=0, r=0, w=0):
 
 
 class JudgeTests(unittest.TestCase):
+    def answer(self, text, stop_reason='end_turn'):
+        response = SimpleNamespace(stop_reason=stop_reason, content=[SimpleNamespace(type='text', text=text)],
+                                   usage=usage(1000, 2000), model='claude-haiku-5-5')
+        async def create(**_): return response
+        return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+    def judge(self, client):
+        scenario = {'title': 'x', 'judge': ['Asks one question at a time', 'Stays polite']}
+        run = {'transcript': [('agent', 'Hi.')], 'finish': None}
+        return asyncio.run(harness.judge(client, harness.Meter(1.0), 'claude-haiku-5-5', scenario, run))
+
+    def test_cut_off_answer_is_a_judge_error(self):
+        # 1 Dec: a staff-call review was cut off mid-answer and the JSON error stopped the whole run.
+        cut = '{"criteria": [{"criterion": "Asks one question at a time", "reason": "The agent asks'
+        for client in (self.answer(cut, 'max_tokens'), self.answer(cut),
+                       self.answer('{"criteria": [{"criterion": "a", "reason": "b", "passed": true}]}')):  # one of two
+            with self.assertRaises(harness.JudgeError):
+                self.judge(client)
+        whole = ('{"criteria": [{"criterion": "a", "reason": "fine", "passed": true},'
+                 ' {"criterion": "b", "reason": "fine", "passed": true}]}')
+        self.assertEqual([v['criterion'] for v in self.judge(self.answer(whole))], ['Asks one question at a time', 'Stays polite'])
+
+    def test_review_carries_on_and_retries_a_call_the_judge_could_not_mark(self):
+        import review
+        def info(name, ref):
+            return {'file': name, 'at': '2026-12-01T10:00:00', 'reference': ref, 'caller': '123', 'version': {},
+                    'turns': 3, 'ended': 'caller', 'flagged': False, 'reports': [],
+                    'records': [{'kind': 'caller', 'text': 'Hi.'}, {'kind': 'agent', 'text': 'Hello.'}]}
+        calls = {Path('a.jsonl'): info('a.jsonl', '1111'), Path('b.jsonl'): info('b.jsonl', '2222')}
+        verdict = [{'criterion': r, 'passed': True, 'reason': 'fine'} for r in review.RULES]
+        class Client:
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): pass
+        saved = {}
+        with patch.object(review.app, 'config', return_value={'anthropic_api_key': 'x'}), \
+                patch.object(review.anthropic, 'AsyncAnthropic', return_value=Client()), \
+                patch.object(review.transcripts, 'summary', side_effect=calls.get), \
+                patch.object(review.transcripts, '_calls', return_value=list(calls)), \
+                patch.object(review, 'sources_for', return_value=[]), \
+                patch.object(review, '_load_state', return_value={}), \
+                patch.object(review, '_save_state', side_effect=saved.update), \
+                patch.object(review, 'write_report', return_value='report.md'), \
+                patch.object(review.harness, 'judge', side_effect=[harness.JudgeError('cut off'), verdict]), \
+                patch('sys.stdout', io.StringIO()):
+            self.assertEqual(asyncio.run(review.main_async(SimpleNamespace(list=False, again=None, budget=1.0,
+                                                                            model='claude-haiku-5-5'))), 0)
+        self.assertEqual(list(saved), ['b.jsonl'])  # a.jsonl is not marked reviewed: the next run tries it again
+
     def test_reason_before_verdict(self):
         # 1 Dec: with the verdict first, the judge failed criteria its own reason said were met.
         item = harness.JUDGE_SCHEMA['properties']['criteria']['items']

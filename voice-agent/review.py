@@ -106,6 +106,12 @@ async def review_calls(paths, budget, model):
             harness.JUDGE_SYSTEM = original + '\n' + NOT_APPLICABLE
             try:
                 verdicts = await harness.judge(client, meter, model, scenario, run)
+            except harness.JudgeError as error:
+                # Not reviewed rather than a false finding; not marked done, so the next run tries again.
+                results.append({**_brief(info), 'verdicts': [], 'issues': [], 'retry': True,
+                                'skipped': f'not reviewed: {error}; tried again next run'})
+                print(f"? ref {info['reference'] or '----'} · {info['turns']} turns · not reviewed ({error})", flush=True)
+                continue
             finally:
                 harness.JUDGE_SYSTEM = original
             checks = [c for c in harness.hard_checks({}, run) if not c['passed']]
@@ -124,9 +130,10 @@ def _brief(info):
 def write_report(results, meter, started):
     make_private_dir(FOLDER)
     attention = [r for r in results if r['flagged'] or r['issues']]
-    fine = [r for r in results if r not in attention]
+    retry = [r for r in results if r.get('retry') and r not in attention]
+    fine = [r for r in results if r not in attention and r not in retry]
     lines = [f'# Staff call review {started:%Y-%m-%d %H:%M}', '',
-             f'{len(results)} calls reviewed · **{len(attention)} need attention** · cost US${meter.cost:.3f} · judge {harness.JUDGE_MODEL}',
+             f'{len(results) - len(retry)} calls reviewed · **{len(attention)} need attention** · cost US${meter.cost:.3f} · judge {harness.JUDGE_MODEL}',
              '', 'Next step for each call that needs attention: confirm the problem, then turn it into a test with',
              '`harness.py --from-transcript <reference>` before fixing.', '']
     for r in attention:
@@ -138,6 +145,9 @@ def write_report(results, meter, started):
             lines.append(f'- ❌ {issue}')
         if 'run' in r:
             lines += ['', '```', harness.render_transcript(r['run']), '```', '']
+    if retry:
+        lines += ['## Not reviewed (tried again on the next run)', ''] + [
+            f"- ref {r['reference'] or '----'} · {r['at'][:16].replace('T', ' ')} · {r['skipped']}" for r in retry] + ['']
     if fine:
         lines += ['## No issues found', ''] + [f"- ref {r['reference'] or '----'} · {r['at'][:16].replace('T', ' ')} · {r['turns']} turns"
                                                 + (f" ({r['skipped']})" if r.get('skipped') else '') for r in fine]
@@ -164,11 +174,13 @@ async def main_async(args):
     started = datetime.now()
     results, meter = await review_calls(paths, args.budget, args.model)
     for r in results:
+        if r.get('retry'):
+            continue
         state[r['file']] = {'at': r['at'], 'reference': r['reference'], 'flagged': r['flagged'],
                             'issues': r['issues'], 'reviewed': started.isoformat(timespec='seconds')}
     _save_state(state)
     report = write_report(results, meter, started)
-    print(f'\n{len(results)} reviewed · US${meter.cost:.3f} · report: {report}')
+    print(f'\n{sum(1 for r in results if not r.get("retry"))} reviewed · US${meter.cost:.3f} · report: {report}')
     return 0
 
 
