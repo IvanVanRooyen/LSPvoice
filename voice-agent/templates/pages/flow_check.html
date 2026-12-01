@@ -1,6 +1,6 @@
 {#- A checked flow change before it is saved: what changes, the new diagram and the file diff. -#}
 {% extends "base.html" %}
-{%- from "_flows.html" import flow_diagram -%}
+{%- from "_flows.html" import flow_view -%}
 {%- from "_parts.html" import diff -%}
 {%- block main -%}
 <div class="toolbar"><a href="/flows">← Flows</a></div><h1>Check the change to {{ flow_title }}</h1>
@@ -11,7 +11,7 @@
     <h2>What changes</h2><table><tr><th>What</th><th>Before</th><th>After</th></tr>
 {%- for what, old, new in change['changes'] %}<tr><td>{{ what }}</td><td class="muted">{{ old }}</td><td>{{ new }}</td></tr>{% endfor -%}
 </table>
-    <h2>The flow after the change</h2>{{ flow_diagram(diagram) }}
+    <h2>The flow after the change</h2>{{ flow_view(view) }}
     <details><summary>File differences (JSON)</summary>{{ diff(change['diff']) }}</details>
     <form method="post" action="/flows/{{ value }}/save" class="toolbar" style="margin-top:14px">{{ token_field() }}
       <input type="hidden" name="version" value="{{ version }}"><textarea name="json" hidden>{{ proposed_json }}</textarea>

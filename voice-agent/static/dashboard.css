@@ -141,3 +141,26 @@ textarea.editor{width:100%;font:13px/1.5 Consolas,monospace;padding:10px;border:
   aside .brand{border:0;padding:0 10px 0 4px}aside .group{display:none}aside a{margin:2px}aside .who{margin:0 0 0 auto;border:0;padding:0}
   main{padding:20px 16px 36px}.grid2{grid-template-columns:1fr}
 }
+
+/* Flows page: summary, flowchart, step cards, example read-back */
+.flow-block{margin-bottom:34px}
+.flow-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.flow-summary .k{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+.flow-summary .pill{margin:0 2px 4px 0}
+.flowchart{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 10px 6px;margin:14px 0;overflow-x:auto;box-shadow:var(--shadow)}
+.flowchart svg{display:block;width:100%;min-width:900px;height:auto}
+.fc-node rect{stroke-width:2}.fc-collect rect{fill:#fff;stroke:var(--teal)}.fc-confirm rect{fill:var(--amber-soft);stroke:var(--amber)}
+.fc-action rect{fill:var(--violet-soft);stroke:var(--violet)}.fc-start rect{fill:var(--soft);stroke:var(--line-2)}.fc-end rect{fill:var(--green-soft);stroke:var(--green)}
+.fc-title{font-size:13px;font-weight:700;fill:var(--ink)}.fc-sub{font-size:11px;fill:var(--muted)}
+.fc-num{fill:var(--navy)}.fc-numtext{font-size:11.5px;font-weight:700;fill:#fff}
+.fc-yes{font-size:11.5px;font-weight:700;fill:var(--green)}.fc-note{font-size:11px;fill:var(--amber);font-weight:600}
+.fc-fail{fill:var(--red-soft);stroke:#e3a5a5}.fc-failtext{font-size:11px;fill:var(--red);font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px}
+.step-card{background:#fff;border:1px solid var(--line);border-top:4px solid var(--teal);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.step-card.confirm{border-top-color:var(--amber)}.step-card.action{border-top-color:var(--violet)}
+.step-top{display:flex;gap:10px;align-items:flex-start;margin-bottom:6px}
+.step-num{width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.records{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}.records li{border-top:1px solid var(--line);padding-top:8px}
+.checks{display:flex;flex-direction:column;gap:1px;margin-top:3px;font-size:12px;color:var(--green)}
+.readback{background:var(--teal-soft);border:1px solid #bfe3e3;border-radius:var(--radius);padding:12px 18px;max-width:900px}
+.readback p{margin:4px 0 0;font-size:15.5px;line-height:1.55}

@@ -1144,28 +1144,129 @@ async def settings_save(request: Request, token: str = Form(''), key: str = Form
 FLOWS_DIR = flow_engine.FLOWS_DIR
 
 
-def flow_diagram_data(flow):
-    """The flow as boxes and arrows plus its fields table (the `flow_diagram` macro in templates/_flows.html)."""
+def _wrap(text, width):
+    """Up to two lines of about `width` characters, for SVG text (no automatic wrapping there)."""
+    words, lines = str(text).split(), ['']
+    for word in words:
+        if len(lines[-1]) + len(word) + 1 > width and lines[-1]:
+            if len(lines) == 2:
+                lines[-1] = lines[-1].rstrip() + '…'
+                break
+            lines.append('')
+        lines[-1] = (lines[-1] + ' ' + word).strip()
+    return lines
+
+
+# Sample values for the example read-back, by kind of field (the flow's own read-back template is used).
+SAMPLE_VALUES = {'caller_name': 'Sam Taylor', 'hospital': 'Royal Adelaide Hospital', 'bed_id': '7G13101',
+                 'callback_number': '+61400123456',
+                 'problem_spoken': "your screen is black and pressing the orange button didn't bring it back",
+                 'issue_summary': 'Black screen on the LSPC15mf; one press of the orange button did not help'}
+
+
+def _field_checks(spec):
+    """What the system checks for a field, in plain words (flows.clean_value)."""
+    checks = []
+    if spec['type'] == 'au_phone':
+        checks.append('must be an Australian mobile or landline number')
+    elif spec['type'] == 'boolean':
+        checks.append('yes or no')
+    elif spec.get('say') == 'characters':
+        checks.append('must look like a bed number or Device ID; read out one character at a time')
+    if spec.get('spoken'):
+        checks.append('written as one sentence to the caller ("your screen…"), never "the caller"')
+    return checks
+
+
+def flow_chart(flow):
+    """Geometry for the flowchart SVG (the `flow_view` macro): start, each step, the end, with the
+    read-back's "no" loop and the action's failure branch."""
+    node_w, node_h, gap, top = 148, 74, 30, 34
+    nodes, x = [], 10
+    nodes.append({'x': x, 'w': 118, 'kind': 'start', 'lines': ['Start'], 'sub': ['the caller needs it'], 'number': ''})
+    x += 118 + gap
+    fields = flow['fields']
+    for number, step in enumerate(flow['steps'], 1):
+        if step['kind'] == 'collect':
+            sub = ', '.join([fields[f]['label'] for f in step.get('fields', []) if not fields[f].get('spoken')]
+                            + ([' or '.join(fields[f]['label'] for f in step['one_of'])] if step.get('one_of') else []))
+        elif step['kind'] == 'confirm':
+            sub = 'caller says yes or no'
+        else:
+            sub = 'done by the system'
+        nodes.append({'x': x, 'w': node_w, 'kind': step['kind'], 'number': number,
+                      'lines': _wrap(step['title'], 20), 'sub': _wrap(sub, 28)[:1]})
+        x += node_w + gap
+    nodes.append({'x': x, 'w': 118, 'kind': 'end', 'lines': ['Done'], 'sub': ['caller told the result'], 'number': ''})
+    width = x + 118 + 10
+    arrows = [{'x1': a['x'] + a['w'], 'x2': b['x'] - 4, 'y': top + node_h / 2,
+               'label': 'yes' if a['kind'] == 'confirm' else ''} for a, b in zip(nodes, nodes[1:])]
+    confirm = next((n for n in nodes if n['kind'] == 'confirm'), None)
+    action = next((n for n in nodes if n['kind'] == 'action'), None)
+    loop = None
+    if confirm:
+        cx, bottom = confirm['x'] + confirm['w'] / 2, top + node_h
+        loop = {'path': f'M{cx + 22},{bottom} C{cx + 46},{bottom + 46} {cx - 46},{bottom + 46} {cx - 22},{bottom + 6}',
+                'label_x': cx, 'label_y': bottom + 58, 'label': ['no: fix a detail,', 'read back again']}
+    fail = None
+    if action:
+        cx = action['x'] + action['w'] / 2
+        fail = {'x': cx, 'y1': top + node_h, 'y2': top + node_h + 34, 'box_x': cx - 80, 'box_y': top + node_h + 36,
+                'lines': ["can't log it: apologise,", "don't try again"]}
+    return {'width': width, 'height': top + node_h + 92, 'top': top, 'node_h': node_h, 'nodes': nodes,
+            'arrows': arrows, 'loop': loop, 'fail': fail}
+
+
+def flow_view_data(flow):
+    """Everything the Flows page shows for one flow (the `flow_view` macro in templates/_flows.html):
+    a summary, the flowchart, a plain-English card per step, an example read-back and the technical
+    details (field names, the agent's instructions, the Mermaid text)."""
     fields = flow['fields']
     steps = []
     for number, step in enumerate(flow['steps'], 1):
+        card = {'number': number, 'kind': step['kind'], 'title': step['title'], 'instruction': step['instruction'],
+                'records': [], 'notes': []}
         if step['kind'] == 'collect':
-            need = [fields[f]['label'] for f in step.get('fields', [])]
+            card['kind_text'] = 'Collects details'
+            names = list(step.get('fields', [])) + list(step.get('also', []))
+            for name in names:
+                spec = fields[name]
+                card['records'].append({'label': spec['label'], 'about': spec.get('ask', ''),
+                                        'optional': name in step.get('also', []) or spec.get('optional'),
+                                        'checks': _field_checks(spec)})
             if step.get('one_of'):
-                need.append(' or '.join(fields[f]['label'] for f in step['one_of']))
-            extra = [fields[f]['label'] for f in step.get('also', [])]
-            detail = ('Needs: ' + ', '.join(need)) + ((' · optional: ' + ', '.join(extra)) if extra else '')
-            kind = 'collect · each value checked in code'
+                labels = [fields[f]['label'] for f in step['one_of']]
+                card['records'].append({'label': ' or '.join(labels), 'optional': False,
+                                        'about': ' — or — '.join(fields[f].get('ask', '') for f in step['one_of']),
+                                        'checks': _field_checks(fields[step['one_of'][0]])})
+            card['notes'].append('Each detail is checked as it is recorded, and card numbers are always refused; '
+                                 'a detail that fails a check is asked for again.')
         elif step['kind'] == 'confirm':
-            detail = 'System writes the read-back; the caller must say yes in a later turn. "No" → correct a detail → new read-back.'
-            kind = 'confirm'
+            card['kind_text'] = 'Checks with the caller'
+            card['notes'] += ['The system writes the read-back from the details, word for word (see the example below).',
+                              'The caller must answer in a later turn: the assistant can\'t say yes for them.',
+                              '"No" → the assistant asks what to change, records it, and reads everything back again.']
         else:
-            detail = f'System runs {step["action"]} only after the yes. The AI cannot run it directly.'
-            kind = 'action'
-        steps.append({'kind': step['kind'], 'number': number, 'kind_text': kind, 'title': step['title'], 'detail': detail,
-                      'instruction': step['instruction']})
-    return {'title': flow['title'], 'use_when': flow['use_when'], 'on_success': flow['on_success'], 'on_failure': flow['on_failure'],
-            'steps': steps, 'mermaid': flow_engine.mermaid(flow),
+            card['kind_text'] = 'Done by the system'
+            card['notes'] += ['Runs only after the caller has said yes to the read-back.',
+                              'The assistant can\'t run it directly, and at most one ticket is logged per call.']
+        steps.append(card)
+    session = {'caller_turns': 1, 'flow': {'id': flow['id'], 'confirmed': False, 'readback': None, 'readback_turn': None,
+                                           'result': None, 'values': {}}}
+    for name, spec in fields.items():
+        if name in SAMPLE_VALUES:
+            session['flow']['values'][name] = SAMPLE_VALUES[name]
+        elif spec['type'] != 'boolean' and not spec.get('optional'):
+            session['flow']['values'][name] = f'[{spec["label"].lower()}]'
+    try:
+        example = flow_engine.FlowEngine(session, {flow['id']: flow}, {})._readback()
+    except (KeyError, ValueError, IndexError):
+        example = None
+    required = [spec['label'] for spec in fields.values() if not spec.get('optional') and not spec.get('spoken')]
+    required += [' or '.join(fields[f]['label'] for f in step['one_of']) for step in flow['steps'] if step.get('one_of')]
+    return {'title': flow['title'], 'use_when': flow['use_when'], 'on_success': flow['on_success'],
+            'on_failure': flow['on_failure'], 'collects': required, 'steps': steps, 'chart': flow_chart(flow),
+            'example': example, 'mermaid': flow_engine.mermaid(flow),
             'fields': [{'name': name, 'label': spec['label'], 'type': spec['type'], 'optional': spec.get('optional'),
                         'ask': spec.get('ask', '')} for name, spec in fields.items()]}
 
@@ -1181,7 +1282,7 @@ async def flows_page(saved: str = ''):
         defs = flow_engine.load_flows(FLOWS_DIR)
     except flow_engine.FlowError as error:
         return view('pages/flows.html', 'Flows', '/flows', error=str(error))
-    flows = [{'title': flow['title'], 'id': flow['id'], 'version': flow.get('version', '1.0'), 'diagram': flow_diagram_data(flow),
+    flows = [{'title': flow['title'], 'id': flow['id'], 'version': flow.get('version', '1.0'), 'view': flow_view_data(flow),
               'history': list(reversed(flow.get('change_history', [])))} for flow in defs.values()]
     return view('pages/flows.html', 'Flows', '/flows', error=None, flows=flows, saved=saved, editing=EDITING,
                 flows_on=read_config().get('flows', 'on') != 'off')
@@ -1253,7 +1354,7 @@ async def flow_preview(value: str, request: Request):
             return flow_edit_view(value, current, current, role, note, str(error), raw_json=str(form.get('json', '')))
         return flow_edit_view(value, current, new, role, note, str(error))
     return view('pages/flow_check.html', f'Check {value}', '/flows', flow_title=current['title'], change=change, role=role,
-                note=note, value=value, version=current.get('version', '1.0'), diagram=flow_diagram_data(change['new']),
+                note=note, value=value, version=current.get('version', '1.0'), view=flow_view_data(change['new']),
                 proposed_json=flow_edit.dumps({k: v for k, v in new.items() if k not in ('version', 'change_history')}))
 
 

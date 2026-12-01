@@ -1,12 +1,56 @@
-{#- The flow pieces: the diagram with its fields table (dashboard.flow_diagram_data) and the edit form
+{#- The flow pieces: a flow drawn for people (dashboard.flow_view_data) and the edit form
     (dashboard.flow_form_data). -#}
 
-{%- macro flow_diagram(d) -%}
-<div class="grid2"><div class="flow"><div class="fstep end"><b>{{ d['title'] }}</b><div class="muted">starts when: {{ d['use_when'] }}</div></div>
-{%- for s in d['steps'] %}<div class="arrow">↓</div><div class="fstep {{ s['kind'] }}"><div class="kind">{{ s['number'] }} · {{ s['kind_text'] }}</div><b>{{ s['title'] }}</b><div class="muted">{{ s['detail'] }}</div><div style="margin-top:4px">{{ s['instruction'] }}</div></div>{% endfor -%}
-<div class="arrow">↓</div><div class="fstep end"><div class="muted">Success: {{ d['on_success'] }}<br>Failure: {{ d['on_failure'] }}</div></div></div><div><table><tr><th>Field</th><th>Name</th><th>Type</th><th></th><th>Asked as</th></tr>
-{%- for f in d['fields'] %}<tr><td>{{ f['label'] }}</td><td><code>{{ f['name'] }}</code></td><td>{{ f['type'] }}</td><td>{{ 'optional' if f['optional'] else 'required' }}</td><td class='muted'>{{ f['ask'] }}</td></tr>{% endfor -%}
-</table><details><summary>Mermaid diagram (for documents)</summary><pre>{{ d['mermaid'] }}</pre></details></div></div>
+{#- The flowchart: start → each step → done, the read-back's "no" loop and the action's failure branch. -#}
+{%- macro flow_chart(c) -%}
+<div class="flowchart"><svg viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Flowchart of the steps">
+<defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a93a5"/></marker>
+<marker id="arrowhead-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b23a3a"/></marker></defs>
+{%- for a in c.arrows %}<line x1="{{ a.x1 }}" y1="{{ a.y }}" x2="{{ a.x2 }}" y2="{{ a.y }}" stroke="#8a93a5" stroke-width="2" marker-end="url(#arrowhead)"/>
+{%- if a.label %}<text x="{{ (a.x1 + a.x2) / 2 }}" y="{{ a.y - 8 }}" text-anchor="middle" class="fc-yes">{{ a.label }}</text>{% endif %}{% endfor -%}
+{%- for n in c.nodes %}<g class="fc-node fc-{{ n.kind }}"><rect x="{{ n.x }}" y="{{ c.top }}" width="{{ n.w }}" height="{{ c.node_h }}" rx="12"/>
+{%- if n.number %}<circle cx="{{ n.x + 16 }}" cy="{{ c.top }}" r="11" class="fc-num"/><text x="{{ n.x + 16 }}" y="{{ c.top + 4 }}" text-anchor="middle" class="fc-numtext">{{ n.number }}</text>{% endif -%}
+{%- set first = c.top + (30 if n.lines|length > 1 else 36) -%}
+{%- for line in n.lines %}<text x="{{ n.x + n.w / 2 }}" y="{{ first + loop.index0 * 16 }}" text-anchor="middle" class="fc-title">{{ line }}</text>{% endfor -%}
+{%- for line in n.get('sub', []) %}<text x="{{ n.x + n.w / 2 }}" y="{{ first + n.lines|length * 16 + 2 }}" text-anchor="middle" class="fc-sub">{{ line }}</text>{% endfor -%}
+</g>{% endfor -%}
+{%- if c.loop %}<path d="{{ c.loop.path }}" fill="none" stroke="#b26b00" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowhead)"/>
+{%- for line in c.loop.label %}<text x="{{ c.loop.label_x }}" y="{{ c.loop.label_y + loop.index0 * 14 }}" text-anchor="middle" class="fc-note">{{ line }}</text>{% endfor %}{% endif -%}
+{%- if c.fail %}<line x1="{{ c.fail.x }}" y1="{{ c.fail.y1 }}" x2="{{ c.fail.x }}" y2="{{ c.fail.y2 }}" stroke="#b23a3a" stroke-width="2" marker-end="url(#arrowhead-red)"/>
+<rect x="{{ c.fail.box_x }}" y="{{ c.fail.box_y }}" width="160" height="40" rx="8" class="fc-fail"/>
+{%- for line in c.fail.lines %}<text x="{{ c.fail.x }}" y="{{ c.fail.box_y + 16 + loop.index0 * 14 }}" text-anchor="middle" class="fc-failtext">{{ line }}</text>{% endfor %}{% endif -%}
+</svg></div>
+{%- endmacro -%}
+
+{#- One flow for people: summary, flowchart, a card per step, the example read-back, technical details. -#}
+{%- macro flow_view(v) -%}
+<div class="flow-summary">
+  <div><div class="k">Starts when</div><div>{{ v['use_when'] }}</div></div>
+  <div><div class="k">Collects</div><div>{% for label in v['collects'] %}<span class="pill grey">{{ label }}</span> {% endfor %}</div></div>
+  <div><div class="k">Then</div><div>{{ v['on_success'] }}</div><div class="muted small" style="margin-top:4px">If it can't be done: {{ v['on_failure'] }}</div></div>
+</div>
+{{ flow_chart(v['chart']) }}
+<h3 style="margin-top:22px">Step by step</h3>
+<div class="steps">
+{%- for s in v['steps'] %}<div class="step-card {{ s['kind'] }}"><div class="step-top"><span class="step-num">{{ s['number'] }}</span><div><b>{{ s['title'] }}</b><div class="muted small">{{ s['kind_text'] }}</div></div></div>
+{%- if s['records'] %}<ul class="records">{% for r in s['records'] %}<li><b>{{ r['label'] }}</b>{% if r['optional'] %} <span class="pill grey">optional</span>{% endif %}
+  <div class="muted small">{{ r['about'] }}</div>
+  {%- if r['checks'] %}<div class="checks">{% for c in r['checks'] %}<span>✓ {{ c }}</span>{% endfor %}</div>{% endif %}</li>{% endfor %}</ul>{% endif -%}
+{%- for note in s['notes'] %}<p class="small" style="margin:6px 0 0">{{ note }}</p>{% endfor -%}
+</div>{% endfor -%}
+</div>
+{%- if v['example'] %}<h3 style="margin-top:22px">What the caller hears at the read-back</h3>
+<div class="readback"><span class="muted small">Example with made-up details</span><p>“{{ v['example'] }}”</p></div>{% endif %}
+<details><summary>Technical details</summary>
+  <p class="muted small" style="margin-top:0">Field names as the system stores them, and the exact instruction the assistant gets at each step.</p>
+  <table><tr><th>Field</th><th>Stored as</th><th>Type</th><th></th><th>Recorded as</th></tr>
+  {%- for f in v['fields'] %}<tr><td>{{ f['label'] }}</td><td><code>{{ f['name'] }}</code></td><td>{{ f['type'] }}</td><td>{{ 'optional' if f['optional'] else 'required' }}</td><td class="muted">{{ f['ask'] }}</td></tr>{% endfor -%}
+  </table>
+  <table style="margin-top:12px"><tr><th>Step</th><th>Instruction to the assistant</th></tr>
+  {%- for s in v['steps'] %}<tr><td>{{ s['number'] }}. {{ s['title'] }}</td><td class="muted">{{ s['instruction'] }}</td></tr>{% endfor -%}
+  </table>
+  <p class="small" style="margin:12px 0 4px"><b>Mermaid diagram</b> (paste into documents)</p><pre>{{ v['mermaid'] }}</pre>
+</details>
 {%- endmacro -%}
 
 {%- macro area(name, value, rows) -%}

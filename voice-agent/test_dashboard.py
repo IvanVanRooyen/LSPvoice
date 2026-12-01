@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import auth
 import configure
 import dashboard
+import flows
 import harness
 import issues
 import pilot_log
@@ -239,6 +240,20 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(dashboard.setting_risk('tickets', 'live', 'dry_run'))
         self.assertIsNone(dashboard.setting_risk('tickets', '', 'dry_run'))  # default is already dry_run
         self.assertTrue(dashboard.setting_risk('transcripts', 'on', 'off'))
+
+    def test_flows_page_explains_the_flow_for_people(self):
+        page = self.client.get('/flows').text
+        self.assertIn('class="flowchart"', page)
+        for text in ('no: fix a detail,', 'can&#39;t log it: apologise,', 'Understand the problem', 'Checks with the caller',
+                     'Done by the system', 'must be an Australian mobile or landline number', 'Bed or Device ID'):
+            self.assertIn(text, page)
+        self.assertIn("Just to confirm: you&#39;re Sam Taylor at Royal Adelaide Hospital, bed 7 G 1 3 1 0 1", page)
+        # Field names and the assistant's instructions are only under Technical details.
+        technical = page.index('<summary>Technical details</summary>')
+        self.assertGreater(page.index('<code>callback_number</code>'), technical)
+        view = dashboard.flow_view_data(flows.load_flows()['log_ticket'])
+        self.assertIn('Bed or Device ID', view['collects'])
+        self.assertEqual([n['kind'] for n in view['chart']['nodes']], ['start', 'collect', 'collect', 'collect', 'confirm', 'action', 'end'])
 
     def test_knowledge_list_cuts_descriptions_whole(self):
         import shutil
