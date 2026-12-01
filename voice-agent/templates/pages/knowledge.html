@@ -1,13 +1,31 @@
-{#- The knowledge library: whether calls would accept it, and each source's version, delivery and fingerprint. -#}
+{#- The knowledge library: whether calls would accept it, the sources grouped by how the assistant uses them,
+    and the registry details (IDs, readiness codes, fingerprints) under Technical details. -#}
 {% extends "base.html" %}
 {%- block main -%}
-<h1>Knowledge</h1><p>{% if core is not none %}<span class="pill ok">All pilot sources verified</span> core text {{ core }} of {{ core_limit }} characters{% else %}<span class="pill bad">Calls would be refused: {{ error }}</span>{% endif %}</p><p class="muted">core = in every request · guide = fetched by ID once the screen is identified ·
-    search = searched when needed. Open a source to read it or edit it: the dashboard checks the change, keeps the previous
-    version, updates the registry (version, fingerprint, approval) and the agent uses it from its next reply.</p>
-    <table><tr><th>Source</th><th>Version</th><th>Delivery</th><th>Readiness</th><th>Fingerprint</th><th>Bytes</th><th>Use when</th></tr>
-{%- for s in sources %}<tr class="{{ '' if s['mode'] else 'muted' }}"><td><a href="/knowledge/{{ s['id'] }}"><b>{{ s['id'] }}</b></a><div class="muted">{{ s['name'] }}</div></td>
-          <td>{{ s['version'] }}</td><td>{% if s['mode'] %}<span class="pill info">{{ s['mode'] }}</span>{% else %}<span class="pill grey">not used</span>{% endif %}</td>
-          <td>{{ s['readiness'] }}</td><td>{% if s['ok'] %}<span class="pill ok">matches</span>{% else %}<span class="pill bad">changed</span>{% endif %}</td>
-          <td>{{ s['size'] }}</td><td class="muted">{{ s['about'] }}</td></tr>{% endfor -%}
-</table>
+<div class="page-head"><div><h1>Knowledge</h1>
+<p>The reviewed documents the assistant answers from: prices, buying, and step-by-step guides for each screen. It may only
+give steps and facts from these. Open one to read it{% if can('admin') %} or edit it{% endif %}.</p></div>
+<div>{% if core is not none %}<span class="pill ok">✓ All sources verified</span>{% else %}<span class="pill bad">Calls would be refused</span>{% endif %}</div></div>
+{%- if core is none %}<div class="notice" style="background:var(--red-soft);border-color:#efc2c2">The knowledge library doesn't load, so calls would be refused: {{ error }}</div>
+{%- else %}<div class="card meter-card"><div><b>Space for "always known" documents</b><div class="muted small">{{ core }} of {{ core_limit }} characters used</div></div>
+<div class="meter"><span style="width:{{ core_pct }}%"></span></div><div class="muted small">{{ core_pct }}%</div></div>{% endif %}
+{%- for g in groups %}
+<h2>{{ g['name'] }}</h2><p class="lead" style="margin:-4px 0 10px">{{ g['about'] }}</p>
+<div class="doclist{{ ' unused' if not g['mode'] else '' }}">
+{%- for s in g['sources'] %}<a class="doc" href="/knowledge/{{ s['id'] }}"><div class="t">{{ s['name'] or s['id'] }}</div>
+  <div class="d">{{ s['about'] }}</div>
+  <div class="d foot">{% if s['ok'] %}<span class="pill ok">✓ verified</span>{% else %}<span class="pill bad">changed: not verified</span>{% endif %}
+    version {{ s['version'] }} · {{ s['readiness_text'] }} · <span class="kb-id">{{ s['id'] }}</span></div></a>{% endfor -%}
+</div>
+{%- endfor %}
+<details style="margin-top:26px"><summary>Technical details</summary>
+<p class="muted small" style="margin-top:0">The registry entry behind each document. The ID (KB-…) is the fixed key the assistant
+  uses to open a guide and the tests use to name their sources; the fingerprint proves the text is the reviewed version.
+  Editing in the dashboard keeps the previous version, updates the version, fingerprint and approval, and the assistant uses it
+  from its next reply.</p>
+<table><tr><th>ID</th><th>Version</th><th>Used as</th><th>Readiness</th><th>Fingerprint</th><th>Bytes</th></tr>
+{%- for s in sources %}<tr><td><a href="/knowledge/{{ s['id'] }}"><code>{{ s['id'] }}</code></a></td><td>{{ s['version'] }}</td>
+  <td>{{ s['mode'] or 'not used' }}</td><td><code>{{ s['readiness'] }}</code></td>
+  <td>{% if s['ok'] %}<span class="pill ok">matches</span>{% else %}<span class="pill bad">changed</span>{% endif %}</td><td>{{ s['size'] }}</td></tr>{% endfor -%}
+</table></details>
 {%- endblock %}

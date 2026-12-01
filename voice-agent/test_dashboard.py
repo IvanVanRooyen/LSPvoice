@@ -265,7 +265,7 @@ class DashboardTests(unittest.TestCase):
         (lib / 'registry.json').write_text(json.dumps(registry), encoding='utf-8')
         with patch.object(dashboard, 'LIBRARY', lib):
             page = self.client.get('/knowledge').text
-        self.assertIn('x' * 157 + ' &amp; </td>', page)  # 160 characters, then escaped
+        self.assertIn('x' * 157 + ' &amp; </div>', page)  # 160 characters, then escaped
         self.assertNotIn('&am<', page)
 
     def test_knowledge_edit_preview_and_save(self):
@@ -276,7 +276,7 @@ class DashboardTests(unittest.TestCase):
         with patch.object(dashboard, 'LIBRARY', lib):
             self.assertIn('href="/knowledge/KB-PRICES"', self.client.get('/knowledge').text)
             view = self.client.get('/knowledge/KB-PRICES').text
-            self.assertIn('fingerprint matches', view); self.assertIn('/knowledge/KB-PRICES/edit', view)
+            self.assertIn('✓ verified', view); self.assertIn('/knowledge/KB-PRICES/edit', view)
             form = self.client.get('/knowledge/KB-PRICES/edit').text
             version = re.search(r'name="version" value="([^"]+)"', form).group(1)
             text = (lib / 'content' / 'prices-and-concessions.md').read_text(encoding='utf-8') + 'Test line <b>.\n'

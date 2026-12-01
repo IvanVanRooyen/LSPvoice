@@ -214,6 +214,20 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(self.client.get('/settings').status_code, 200)
         self.assertEqual(self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'}).status_code, 403)
 
+    def test_knowledge_page_groups_sources_and_hides_admin_actions(self):
+        for role, admin in [('reader', False), ('admin', True)]:
+            self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))
+            page = self.client.get('/knowledge').text
+            for text in ('Always known to the assistant', 'Screen guides', 'Not used by the assistant',
+                         'LSPC15mf 15.6-inch bedside terminal', '<span class="kb-id">KB-TERMINAL-LSPC15MF</span>'):
+                self.assertIn(text, page, role)
+            self.assertGreater(page.index('<code>development_ready</code>'), page.index('<summary>Technical details</summary>'))
+            source = self.client.get('/knowledge/KB-PRICES').text
+            self.assertIn('<title>LSPcare entertainment prices', source)  # the name, not the ID
+            self.assertEqual('/knowledge/KB-PRICES/edit' in source, admin and dashboard.EDITING, role)
+            if not admin:
+                self.assertNotIn('action="/tests/run"', source)  # running tests is admin-only
+
     def test_technical_documents_are_for_admins_only(self):
         for role, admin in [('reader', False), ('reviewer', False), ('admin', True)]:
             self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))

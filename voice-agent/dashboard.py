@@ -1385,12 +1385,22 @@ async def flow_save(value: str, request: Request):
     return RedirectResponse(f'/flows?saved={value}', status_code=303)
 
 
+# How the assistant uses each source, in plain words (knowledge.DELIVERY), and the registry's readiness codes.
+DELIVERY_GROUPS = [('core', 'Always known to the assistant', 'Included in every reply, so the assistant can answer at once.'),
+                   ('guide', 'Screen guides', 'Opened once the assistant knows which screen the caller has; until then it sees only the "use when" text.'),
+                   ('search', 'Looked up when needed', 'Searched for the sections that answer the question.'),
+                   (None, 'Not used by the assistant', 'Kept for reference or review; the assistant never sees these.')]
+READINESS_TEXT = {'development_ready': 'approved for testing', 'reference_only': 'reference only', 'retired': 'retired'}
+TEMPLATES.globals.update(READINESS_TEXT=READINESS_TEXT, DELIVERY_TEXT={g[0]: g[1] for g in DELIVERY_GROUPS})
+
+
 @app.get('/knowledge')
 async def knowledge_page():
     registry = json.loads((LIBRARY / 'registry.json').read_text(encoding='utf-8'))
-    core, error = None, None
+    core, error, core_pct = None, None, 0
     try:
-        core = f'{len(Library(LIBRARY).system_text()):,}'
+        chars = len(Library(LIBRARY).system_text())
+        core, core_pct = f'{chars:,}', min(100, round(100 * chars / CORE_LIMIT))
     except Exception as problem:
         error = str(problem)
     sources = []
@@ -1401,9 +1411,12 @@ async def knowledge_page():
                         'ok': path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == item.get('content_sha256'),
                         'size': f'{path.stat().st_size if path.exists() else 0:,}',
                         # cut before escaping (the template escapes), so a cut never splits an entity like &amp;
-                        'about': item.get('description', '')[:160]})
+                        'about': item.get('description', '')[:160],
+                        'readiness_text': READINESS_TEXT.get(item['readiness'], item['readiness'].replace('_', ' '))})
+    groups = [{'mode': mode, 'name': name, 'about': about, 'sources': [s for s in sources if s['mode'] == mode]}
+              for mode, name, about in DELIVERY_GROUPS]
     return view('pages/knowledge.html', 'Knowledge', '/knowledge', core=core, error=error, core_limit=f'{CORE_LIMIT:,}',
-                sources=sources)
+                core_pct=core_pct, sources=sources, groups=[g for g in groups if g['sources']])
 
 
 def source_id(value):
@@ -1440,8 +1453,8 @@ async def knowledge_source(value: str, saved: str = ''):
     mode = DELIVERY.get(item['id'])
     checks, scenarios = related_checks(item['id'])
     archive = sorted((LIBRARY / 'content' / 'archive').glob(f'{path.stem}-v*.md')) if path else []
-    return view('pages/knowledge_source.html', item['id'], '/knowledge', item=item, mode=mode, ok=ok, saved=saved,
-                can_edit=bool(path and EDITING), prose=Markup(markdown(text)) if text else None, checks=checks,
+    return view('pages/knowledge_source.html', item.get('name') or item['id'], '/knowledge', item=item, mode=mode, ok=ok,
+                saved=saved, can_edit=bool(path and EDITING and auth.role_allows(_current_user.get()[1], 'admin')), prose=Markup(markdown(text)) if text else None, checks=checks,
                 scenarios=scenarios, history=list(reversed(item.get('change_history', []))), archive=[p.name for p in archive])
 
 

@@ -4,8 +4,9 @@
 <div class="toolbar"><a href="/knowledge">← Knowledge</a><span style="flex:1"></span>
       {% if can_edit %}<a class="btn" href="/knowledge/{{ item['id'] }}/edit">Edit</a>{% endif %}</div>
     <h1>{{ item.get('name', item['id']) }}</h1>
-    <p class="muted"><code>{{ item['id'] }}</code> · version {{ item['version'] }} · {% if mode %}<span class="pill info">{{ mode }}</span>{% else %}<span class="pill grey">not used by the agent</span>{% endif %}
-      · {{ item['readiness'] }} · {% if ok %}<span class="pill ok">fingerprint matches</span>{% else %}<span class="pill bad">fingerprint does not match: calls are refused</span>{% endif %}</p>
+    <p class="muted">{% if ok %}<span class="pill ok">✓ verified</span>{% else %}<span class="pill bad">changed since review: calls are refused</span>{% endif %}
+      <span class="pill grey">{{ DELIVERY_TEXT.get(mode, 'Not used by the assistant') }}</span> version {{ item['version'] }} ·
+      {{ READINESS_TEXT.get(item['readiness'], item['readiness']) }} · <span class="kb-id">{{ item['id'] }}</span></p>
     {% if saved %}<div class="notice">Saved as version <b>{{ item['version'] }}</b>. The agent uses it from its next reply. Run the related tests below, then commit the change (knowledge/ is part of the repository).</div>{% endif %}
     <div class="grid2" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start">
       <div class="prose">{% if prose %}{{ prose }}{% else %}<p class="muted">No Markdown content.</p>{% endif %}</div>
@@ -15,7 +16,7 @@
         <div class="card" style="margin-top:12px"><b>Tests that cover it</b>
           {% if scenarios %}<ul>{% for s in scenarios[:12] %}<li><code>{{ s['id'] }}</code> {{ s['title'] }}</li>{% endfor %}</ul>{% else %}<p class="muted">No scenario names this source.</p>{% endif %}
           {% if checks %}<p class="muted">Knowledge checks: {{ checks|map(attribute='check_id')|join(', ') }}</p>{% endif -%}
-          {%- if scenarios %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ scenarios[:12]|map(attribute='id')|join(',') }}"><button>Run the {{ [scenarios|length, 12]|min }} related scenario{{ 's' if scenarios|length != 1 else '' }}</button></form>{% endif %}</div>
+          {%- if scenarios and can('admin') %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ scenarios[:12]|map(attribute='id')|join(',') }}"><button>Run the {{ [scenarios|length, 12]|min }} related scenario{{ 's' if scenarios|length != 1 else '' }}</button></form>{% endif %}</div>
         <div class="card" style="margin-top:12px"><b>History</b>
 {%- if history %}<ul>{% for h in history %}<li><b>v{{ h['version'] }}</b> {{ h['date'] }} · {{ h['approved_by'] }}: {{ h['note'] }}</li>{% endfor %}</ul>{% else %}<p class="muted">No dashboard edits yet.</p>{% endif %}
           {% if archive %}<p class="muted">Earlier versions kept in content/archive: {{ archive|join(', ') }}</p>{% endif %}</div></div></div>

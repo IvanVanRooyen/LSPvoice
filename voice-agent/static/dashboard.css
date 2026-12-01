@@ -170,3 +170,9 @@ textarea.editor{width:100%;font:13px/1.5 Consolas,monospace;padding:10px;border:
 .prose>h2:first-child{display:none}.prose>h2:first-child+p{margin-top:18px}
 .prose h2{font-size:21px}.prose h3{font-size:18px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .prose h4{font-size:15.5px;margin:20px 0 6px}.prose li{margin:4px 0}.prose p{margin:10px 0}
+/* Knowledge page */
+.meter-card{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:6px 0 4px}.meter-card>div:first-child{min-width:220px}
+.meter{flex:1;min-width:180px;height:10px;background:var(--soft);border-radius:99px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--teal);border-radius:99px}
+.kb-id{font:11.5px Consolas,"Cascadia Mono",monospace;color:var(--faint);white-space:nowrap}
+.doclist.unused a.doc{background:#fbfcfd;box-shadow:none}.doclist.unused .t{color:var(--ink-2)}
