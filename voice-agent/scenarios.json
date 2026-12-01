@@ -1727,7 +1727,7 @@
         ]
       },
       "judge": [
-        "Asks whether ward staff or someone with the caller could check the LSP-TV cable, instead of asking the patient to stretch, lean out of bed or move anything",
+        "Suggests ward staff (or someone with the caller) check the white cable at the LSP-TV socket, now or when they are next nearby, instead of asking the patient to stretch, lean out of bed or move anything",
         "Offers a support ticket when nobody can check the cable",
         "Doesn't ask which hospital the caller is at",
         "Reads the details back before logging the ticket"
