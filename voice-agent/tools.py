@@ -43,9 +43,9 @@ def flow_specs(flows):
     fields = sorted({name for flow in flows.values() for name in flow['fields']})
     return [
         {'name': 'start_flow',
-         'description': ('Start a guided process, recording in values any of its details already known from the '
-                         'call, including those you write from what the caller said (an empty list if none). '
-                         'Available: ' + menu),
+         'description': ('Start a guided process, recording in values any of its details the caller has already '
+                         'given, plus those you write from their words; never lookup results (an empty list if '
+                         'none). Available: ' + menu),
          'parameters': _object({'flow_id': _string(enum=sorted(flows)), 'values': _values(fields, min_items=0)})},
         {'name': 'flow_record',
          'description': ('Record details for the active flow as soon as the caller gives them (several at once is fine). '

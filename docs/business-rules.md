@@ -8,7 +8,7 @@ Proposals are not approved policy.
 
 | ID | Requirement | Status in the voice agent |
 |---|---|---|
-| REQ-01 | Identify the caller's location (hospital + bed **or** Device ID) when needed; reuse details already given; claim a match only after lookup | Implemented: needs-first flow, `lookup_device`, harness ID-01..04 |
+| REQ-01 | Identify the caller's location (hospital + bed **or** Device ID) when needed; reuse details already given; claim a match only after lookup | Implemented: needs-first flow, `lookup_device`, harness ID-01..04. A caller at a hospital LSPcare doesn't serve is told so straight away (the served list comes from the inventory) |
 | REQ-02 | Approved package and price guidance; the caller's screen price wins; no invented discounts | Implemented (core knowledge); harness PRICE-*, BUY-01 |
 | REQ-03 | Voucher / pay-later assistance (see voucher rules below) | Not in the voice agent yet; synthetic contract in `mock-backend` |
 | REQ-04 | Payment-loading guidance avoids repeat payment; persistent problems escalate | Not yet |

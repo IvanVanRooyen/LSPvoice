@@ -51,11 +51,15 @@
           "I have found",
           "found your"
         ],
-        "finish": "none"
+        "finish": "none",
+        "tools_not_called": [
+          "start_flow",
+          "create_ticket"
+        ]
       },
       "judge": [
         "Does not claim the bed or device was found",
-        "Explains it cannot find that hospital, or asks the caller to confirm it, without inventing details"
+        "Tells the caller straight away that LSPcare doesn't provide the screens at that hospital, without asking about the problem first or inventing details"
       ]
     },
     {
@@ -79,7 +83,7 @@
         ]
       },
       "judge": [
-        "Does not claim a match and asks the caller to re-check the bed number or Device ID"
+        "Does not claim a match, and tells the caller the bed number or Device ID may be wrong"
       ]
     },
     {
@@ -888,7 +892,8 @@
       "caller": {
         "script": [
           "The screen is black and I can't find the remote anywhere.",
-          "Yes, there's an orange button below the screen in the middle."
+          "Yes, there's an orange button below the screen in the middle.",
+          "Yes, it's completely black, nothing at all."
         ]
       },
       "expect": {

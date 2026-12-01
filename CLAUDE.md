@@ -138,7 +138,7 @@ form post, did this for the move to templates).
 - **Holding lines are fixed text from code**, never generated: the ticket line when a ticket is
   being written; "Sure, I can help with that." when the model's first response starts a flow; and
   an acknowledgement ("Got it." / "Thanks." / "Okay.", in turn) when it first records, looks up or
-  opens a guide. Replies without tools get none. After one, a reply opening with an acknowledgement
+  opens a guide, said as soon as the tool call starts streaming. Replies without tools get none. After one, a reply opening with an acknowledgement
   of its own is trimmed: "Thanks." alone, or "Thanks," before "I…" ("Thanks, Sam." stays).
 - **Rules that must never break are in code, not the prompt**: ticket only after a read-back the
   caller answered in a later turn, one ticket per call, card-number detection, approved guides

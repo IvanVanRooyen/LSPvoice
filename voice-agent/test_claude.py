@@ -37,6 +37,8 @@ class FakeStream:
     def __aiter__(self): return self.events()
     async def events(self):
         if self.text: yield SimpleNamespace(type='text', text=self.text)
+        for block in self.content:  # like the API: a tool call's start is streamed before its input
+            if block.type == 'tool_use': yield SimpleNamespace(type='content_block_start', content_block=block)
     async def get_final_message(self):
         return SimpleNamespace(stop_reason=self.stop_reason, content=self.content, stop_details=None)
 

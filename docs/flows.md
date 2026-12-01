@@ -143,6 +143,20 @@ agent just said, so an answer made only of the agent's words can vanish with no 
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
 
+### Full regression on bede4c2 (1 Dec) and fixes
+
+52 of 58 scenarios passed (US$1.75 with reruns); the judge never contradicted itself. Fixes:
+
+- **Urgent lost (NA-04).** The rule to mark a paid-but-not-working ticket urgent was only in the
+  flow's first step, which `start_flow` with details now skips. It is in the system prompt.
+- **A lookup result recorded and read back** (a 30-character Device ID). "Details already known
+  from the call" included lookup results; `start_flow` now takes what the caller said, plus the
+  problem sentences the agent writes, never lookup results.
+- **Ticket starts were the slowest turns** (2.8-3.0 s, 4.75 s): the holding line waited for the whole
+  `start_flow` call. It is now said when the tool call starts streaming.
+- **A hospital LSPcare doesn't serve (ID-02)** is said straight away; the served list in the system
+  prompt comes from the inventory. ID-03 and HW-08 had out-of-date expectations and were updated.
+
 ### Harness run on 81349ac (1 Dec): free text as a bed number
 
 In RESUBMIT-01 the caller couldn't read the bed name, and the model recorded bed_id "unknown - caller

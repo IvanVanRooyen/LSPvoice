@@ -30,6 +30,10 @@ class StaticInventoryTests(unittest.TestCase):
     def write(self):
         self.path.write_text(json.dumps(self.data), encoding='utf-8')
 
+    def test_hospital_names_listed(self):
+        self.assertEqual(self.store.hospitals(), [('Royal Adelaide Hospital', 'RAH'), ('Royal North Shore Hospital', 'RNS')])
+        self.assertEqual(StaticInventory(Path(self.temp.name) / 'missing.json').hospitals(), [])
+
     def test_same_source_ids_and_bed_names_remain_isolated(self):
         self.assertEqual(self.store.lookup('Royal Adelaide', '101'), None)
         a = self.store.lookup('Royal Adelaide Hospital', '101')

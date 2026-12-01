@@ -288,6 +288,15 @@ class ToolTests(unittest.TestCase):
 
 
 class CallBehaviourTests(unittest.TestCase):
+    def test_served_hospitals_in_the_prompt(self):
+        # Full-regression run of 1 Dec (ID-02): a caller from a hospital LSPcare doesn't serve is told at once.
+        with patch.object(app.inventory, 'hospitals', return_value=[('Royal Adelaide Hospital', 'RAH')]):
+            prompt = app.system_prompt(CLAUDE_CFG)
+        self.assertIn('only at: Royal Adelaide Hospital (RAH).', prompt)
+        self.assertIn("doesn't\nprovide the screens there", prompt)
+        with patch.object(app.inventory, 'hospitals', return_value=[]):  # no inventory: no list to give
+            self.assertNotIn('LSPcare provides the bedside screens only at', app.system_prompt(CLAUDE_CFG))
+
     def test_echo_and_interruption_settings_in_twiml(self):
         from fastapi.testclient import TestClient
         from xml.etree.ElementTree import fromstring
@@ -521,6 +530,24 @@ class HoldingLineTests(unittest.TestCase):
         self.assertEqual(session['flow']['values']['problem_spoken'], 'your screen is black')
         result = json.loads(fake.requests[3]['messages'][-1]['content'][0]['content'])
         self.assertTrue(result['started']); self.assertEqual(result['step'], 'location')
+
+    def test_holding_line_said_while_the_tool_call_streams(self):
+        # Full-regression run of 1 Dec: ticket starts were the slowest turns (up to 4.75 s) because the
+        # line waited for the whole start_flow call, details and all.
+        from types import SimpleNamespace as NS
+        heard, during = [], []
+        start = tool_use('start_flow', {'flow_id': 'log_ticket', 'values': []}, 'toolu_s')
+        class SlowToolCall(FakeStream):
+            async def events(self):
+                yield NS(type='content_block_start', content_block=start)
+                during.append(''.join(heard))  # the input is still streaming at this point
+        async def on_text(delta): heard.append(delta)
+        fake = FakeClient([SlowToolCall(content=[start]), FakeStream('Which hospital are you at?')])
+        with patch.object(claude_reply.anthropic, 'AsyncAnthropic', return_value=fake), patch('sys.stderr', io.StringIO()):
+            convo = app.build_conversation({**CLAUDE_CFG, 'tickets': 'dry_run'}, 'CA-t', {}, on_text)
+            run(convo.respond('Can someone fix it?'))
+        self.assertEqual(during, [conversation.START_LINE])
+        self.assertEqual(''.join(heard), f'{conversation.START_LINE} Which hospital are you at?')  # said once
 
     def test_acknowledgement_word_not_repeated(self):
         # Call 3631: "Got it. Thanks, I've found that bed at Royal Adelaide."

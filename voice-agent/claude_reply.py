@@ -82,7 +82,7 @@ def as_heard(content, heard):
 
 
 async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=None, exchange=None, note=None,
-                on_round_end=None, heard=None):
+                on_round_end=None, heard=None, on_tool_start=None):
     """Return ('text', spoken) or ('finish', reason).
 
     history holds earlier turns: text turns, the tool calls and results of earlier turns, and the
@@ -98,6 +98,8 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
     on_round_end(tool_names) is awaited after each response, before any tool runs, so the caller can
     decide whether text held back from that round is spoken (an answer) or dropped (narration).
     Words said together with finish_call only are the goodbye, not narration.
+    on_tool_start(name) is awaited as soon as a tool call starts streaming, before its input has
+    arrived, so a holding line needn't wait for a long call (start_flow carrying every detail).
     heard() (optional) returns what the caller has heard so far this turn; with it, each tool round
     goes back to the model as heard (as_heard), so its view of the turn matches the caller's.
     """
@@ -123,6 +125,9 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
                             said_this_round += event.text
                             spoken += event.text
                             await on_text(event.text)
+                        elif (event.type == 'content_block_start' and on_tool_start
+                              and getattr(event.content_block, 'type', None) == 'tool_use'):
+                            await on_tool_start(event.content_block.name)
                     message = await stream.get_final_message()
                 if on_usage and getattr(message, 'usage', None) is not None:
                     on_usage(getattr(message, 'model', None) or options['model'], message.usage)

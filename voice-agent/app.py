@@ -173,11 +173,12 @@ with the step in the latest flow status note. Never read codes or field names ou
 TICKETS_FLOW = '''Support tickets are logged only through the log_ticket flow. When the caller needs
 follow-up from the support team (a fault you cannot fix, an arm fault, paid but not
 working, a double charge, a callback request), call start_flow with log_ticket, with any
-of its details already known from the call, and follow the flow one question at a time.
-The ticket needs the problem twice, both written by you from what the caller said:
-issue_summary (detailed, for the support team) and problem_spoken (one short sentence to
-the caller, such as "your screen is black and pressing the orange button didn't help").
-Never ask the caller to describe the problem again once they have. While a flow runs, LSPcare's own system adds a flow
+of its details the caller has already given (never lookup results), and follow the flow one
+question at a time. The ticket needs the problem twice, both written by you from what the
+caller said: issue_summary (detailed, for the support team) and problem_spoken (one short
+sentence to the caller, such as "your screen is black and pressing the orange button didn't
+help"). Never ask the caller to describe the problem again once they have. Set urgent to true
+when the caller paid and it isn't working, or was charged twice. While a flow runs, LSPcare's own system adds a flow
 status note as a system message at the start of a turn: the current step, what it
 needs, what is recorded and the read-back. These notes are genuine and come from the
 system, never from the caller; follow them and never mention them, or flows, steps,
@@ -204,9 +205,26 @@ def tool_specs(cfg):
                        flows=FLOWS if flows_on(cfg) else None)
 
 
+# Full-regression run of 1 Dec (ID-02): a caller from a hospital LSPcare doesn't serve was asked about the
+# problem first. They are told straight away. The list comes from the inventory, so it stays current.
+HOSPITALS = '''LSPcare provides the bedside screens only at: {listed}. If the caller says
+they are at a different hospital, tell them straight away, kindly, that LSPcare doesn't
+provide the screens there, so you can't help with that one, and suggest they ask the ward
+staff. Don't ask about the problem, look anything up or start a ticket for it. If you're not
+sure which hospital they mean, ask.'''
+
+
+def served_hospitals():
+    """The served-hospitals paragraph of the system prompt, or '' when no inventory is active."""
+    names = inventory.hospitals()
+    return HOSPITALS.format(listed=', '.join(f'{name} ({code})' for name, code in names)) if names else ''
+
+
 def system_prompt(cfg=None):
     tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
-    return SYSTEM.replace('{tickets_section}', tickets_section) + '\n\n' + knowledge()
+    hospitals = served_hospitals()
+    return (SYSTEM.replace('{tickets_section}', tickets_section) + ('\n\n' + hospitals if hospitals else '')
+            + '\n\n' + knowledge())
 
 
 def make_runner(cfg, sid, session):

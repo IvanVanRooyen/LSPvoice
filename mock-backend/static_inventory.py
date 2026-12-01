@@ -68,7 +68,7 @@ class StaticInventory:
                             'device_type': row.get('device_type') or None}
                     beds[bed] = safe
                     devices[device] = safe
-                sites[code] = {'beds': beds, 'devices': devices, 'wards': len(wards)}
+                sites[code] = {'beds': beds, 'devices': devices, 'wards': len(wards), 'name': site['site_name']}
                 for alias in [code, site['site_name'], *site.get('aliases', [])]:
                     key = hospital_alias(alias)
                     if not key or (key in aliases and aliases[key] != code):
@@ -109,6 +109,15 @@ class StaticInventory:
             if match is None:
                 return dict(response, lookup_reason='identifier_required')
             return dict(response, **match, device_found=True, lookup_reason='matched')
+
+    def hospitals(self):
+        """(name, code) of each hospital in the inventory, or [] when no inventory is active."""
+        with self.lock:
+            try:
+                self._load()
+            except InventoryError:
+                return []
+            return [(site['name'], code) for code, site in sorted(self.sites.items())]
 
     def summary(self):
         with self.lock:

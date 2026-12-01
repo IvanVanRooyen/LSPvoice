@@ -159,6 +159,15 @@ class Conversation:
             self._acked = True
         self._rounds += 1
 
+    async def _tool_start(self, name):
+        """A tool call has started streaming: say the holding line now, not once the whole call has
+        arrived (full-regression run of 1 Dec: ticket starts were the slowest turns, up to 4.75 s)."""
+        if self._rounds == 0 and not self.partial:
+            line = self._holding_line([name])
+            if line:
+                await self.hold(line)
+                self._acked = True
+
     def _holding_line(self, tool_names):
         names = set(tool_names)
         if 'start_flow' in names:
@@ -223,7 +232,7 @@ class Conversation:
             kind, value = await claude_reply.reply(self.cfg, system, self.history, specs, self._tool,
                                                    self._speak, on_usage=self.on_usage, exchange=exchange,
                                                    note=turn_system, on_round_end=self._round_end,
-                                                   heard=lambda: self.partial)
+                                                   heard=lambda: self.partial, on_tool_start=self._tool_start)
         else:
             kind, value = await self._openai(system, specs, turn_system)
             if turn_system:
