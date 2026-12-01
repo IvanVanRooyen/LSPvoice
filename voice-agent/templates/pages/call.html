@@ -5,7 +5,7 @@
 <div class="toolbar"><a href="/calls">← All calls</a><span style="flex:1"></span>
       {% if newer %}<a class="btn ghost" href="{{ newer }}">← Newer</a>{% endif %}{% if older %}<a class="btn ghost" href="{{ older }}">Older →</a>{% endif %}
       <a class="btn ghost" href="{{ url }}/raw" title="The saved event log, for debugging">Raw data</a></div>
-    <h1>Call {{ info['reference'] or info['file'] }} {% if live %}<a class="pill bad" href="/live">● live now</a>{% endif %}</h1>
+    <h1>Call {{ info['reference'] or ('on ' ~ (info['at']|when)) }} {% if live %}<a class="pill bad" href="/live">● live now</a>{% endif %}</h1>
     <p class="muted">{{ info['at']|when }} · caller …{{ info['caller'] or '???' }} · ended: {{ info['ended'] or ('in progress' if live else 'caller hung up') }} · {{ call_status(status) }}</p>
     {% if made %}<div class="notice">Added scenario <b>{{ made }}</b> to scenarios.json (tagged draft). Edit its expectations, then run it from Tests.</div>{% endif %}{{ stats(figures) }}
     <div class="grid2" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">

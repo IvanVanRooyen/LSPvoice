@@ -1,4 +1,4 @@
-{#- The start page: pilot status, counts, agent settings, next steps, trends and the latest calls. -#}
+{#- The start page: what needs attention, today's activity, trends, the latest calls and the agent's settings. -#}
 {% extends "base.html" %}
 {%- from "_parts.html" import calls_table -%}
 {%- block main -%}
@@ -14,36 +14,52 @@
 {%- for hit in s.hits %}<rect x="{{ hit.x }}" y="{{ s.top }}" width="{{ s.step }}" height="{{ s.bottom - s.top }}" fill="transparent" class="hit" data-tip="{{ hit.tip }}"><title>{{ hit.tip }}</title></rect>{% endfor -%}
 </svg>{% endif -%}
 {%- endmacro -%}
-<h1>Overview</h1><p class="muted">Pilot {% if status %}<span class="pill ok">● answering calls</span> <span class="muted">tickets: {{ status.get('tickets') }} · inventory: {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}</span>
-{%- else %}<span class="pill bad">● not running</span> <span class="muted">start it with run.ps1 on a PC, or <code>docker compose up -d</code> on the server</span>{% endif %}</p>
-{%- if live %}<div class="notice">● A call is in progress. <a href="/live"><b>Watch it live</b></a></div>{% endif %}
-    <div class="cards">
-      <div class="card"><div class="big">{{ today_calls }}</div><div class="lbl">calls today · {{ saved }} saved</div></div>
-      <div class="card"><div class="big" style="color:var(--red)">{{ reports }}</div><div class="lbl">problems reported by voice</div></div>
-      <a class="card" href="/issues" style="text-decoration:none;color:inherit"><div class="big" style="color:var(--amber)">{{ new_issues }}</div>
-        <div class="lbl">new issues to triage · {{ open_issues }} open</div></a>
-      <div class="card"><div class="big">{{ unreviewed }}</div><div class="lbl">calls not yet reviewed</div></div>
-      <div class="card"><div class="big">{{ '%s/%s'|format(last['passed'], last['total']) if last else '–' }}</div><div class="lbl">last test run{{ ' · ' ~ last['name'][:8] if last else '' }}</div></div>
-    </div>
-    <div class="grid2"><div class="card"><b>Agent</b><p class="muted">
-{%- if options %}{{ options['model'] }} · effort {{ options['output_config']['effort'] }} · thinking {{ options.get('thinking', {}).get('type', 'adaptive') }}
-{%- else %}{{ cfg.get('model') }}{% endif %}<br>voice {{ cfg.get('voice') }} · transcripts {{ cfg.get('transcripts', 'off') }}
-      · call reference {{ cfg.get('call_reference', 'on') }} · staff reports {{ cfg.get('staff_feedback', 'on') }}</p><a href="/settings">Change settings</a></div>
-    <div class="card"><b>Next steps</b><p class="muted">{{ 'Review the new calls. ' if unreviewed else '' }}{{ 'Triage the %s new issues. '|format(new_issues) if new_issues else '' }}
-      Confirm each real problem, link a test scenario, fix it, then run the tests to verify.</p>
-      <a class="btn" style="background:var(--amber)" href="/issues">Triage issues</a>
-      <form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button>Review new calls</button></form>
-      <a class="btn" style="background:var(--navy)" href="/tests">Run tests</a></div></div>
-    <div class="toolbar" style="margin-top:22px"><h2 style="margin:0">Trends</h2><span style="flex:1"></span>
+<div class="page-head"><div><h1>Overview</h1>
+<p>How the phone assistant is doing, and what needs your attention.</p></div>
+<div>{% if status %}<span class="pill ok">● Answering calls</span> <span class="pill grey">tickets: {{ 'test only' if status.get('tickets') == 'dry_run' else status.get('tickets') }}</span>
+{%- else %}<span class="pill bad">● Not answering calls</span>{% endif %}</div></div>
+{%- if not status %}<div class="notice">The phone service isn't running. Start it with <code>run.ps1</code> on a PC, or <code>docker compose up -d</code> on the server.</div>{% endif %}
+{%- if live %}<div class="notice live">● A call is in progress. <a href="/live">Watch it live</a></div>{% endif %}
+
+<div class="section-head"><h2>Needs attention</h2></div>
+{%- if not new_issues and not unreviewed and not reports %}<div class="caught-up">✓ All caught up: no new issues, reports or unreviewed calls.</div>{% endif %}
+<div class="attention">
+  <a class="card tone-{{ 'warn' if new_issues else 'ok' }}" href="/issues"><div class="big">{{ new_issues }}</div>
+    <div class="lbl">new {{ 'issue' if new_issues == 1 else 'issues' }} to triage</div><div class="lbl">{{ open_issues }} open</div>
+    <div class="act"><span class="btn {{ 'amber' if new_issues else 'ghost' }}">Triage issues</span></div></a>
+  <div class="card tone-{{ 'info' if unreviewed else 'ok' }}"><div class="big">{{ unreviewed }}</div>
+    <div class="lbl">{{ 'call' if unreviewed == 1 else 'calls' }} not yet reviewed</div><div class="lbl">the review marks each call against the agent's rules</div>
+    <div class="act">{% if can('admin') %}<form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button{{ ' class="ghost"'|safe if not unreviewed else '' }}>Review new calls</button></form>
+    {%- else %}<a class="btn ghost" href="/reviews">See reviews</a>{% endif %}</div></div>
+  <a class="card tone-{{ 'bad' if reports else 'ok' }}" href="/reports"><div class="big">{{ reports }}</div>
+    <div class="lbl">{{ 'problem' if reports == 1 else 'problems' }} reported by voice</div><div class="lbl">testers saying "I want to report a problem"</div>
+    <div class="act"><span class="btn ghost">See reports</span></div></a>
+  <a class="card tone-{{ 'ok' if last and last['passed'] == last['total'] else ('warn' if last else 'none') }}" href="/tests">
+    <div class="big">{{ '%s/%s'|format(last['passed'], last['total']) if last else '–' }}</div>
+    <div class="lbl">scenarios passed in the last test run</div><div class="lbl">{{ last['name'][:8] if last else 'no test run yet' }}</div>
+    <div class="act"><span class="btn ghost">See tests</span></div></a>
+</div>
+
+<div class="section-head"><h2>Trends</h2><span class="spacer"></span>
 {%- for n in trend_days %}<a class="btn {{ '' if n == days else 'ghost' }}" href="/?days={{ n }}">{{ n }} days</a>{% endfor -%}
 </div>
-    <div class="trends">
+<p class="lead" style="margin-top:-4px">{{ today_calls }} {{ 'call' if today_calls == 1 else 'calls' }} today · {{ saved }} saved in total</p>
+<div class="trends">
 {%- for c in charts %}<div class="card trend"><div class="lbl">{{ c['title'] }}</div><div class="big">{{ c['value'] }}</div><div class="lbl">{{ c['note'] }}</div>{{ spark(c['chart']) }}</div>{% endfor -%}
 </div>
-    <details><summary>Daily figures as a table</summary><table><tr><th>Day</th><th>Calls</th><th>Avg first word</th><th>AI cost per call</th></tr>
-    {% for d in daily %}<tr><td>{{ d['day'] }}</td><td>{{ d['calls'] }}</td><td>{{ d['first'] }}</td><td>{{ '–' if d['cost'] is none else 'US$%.3f'|format(d['cost']) }}</td></tr>
+<details><summary>Daily figures as a table</summary><table><tr><th>Day</th><th>Calls</th><th>Avg first word</th><th>AI cost per call</th></tr>
+{% for d in daily %}<tr><td>{{ d['day'] }}</td><td>{{ d['calls'] }}</td><td>{{ d['first'] }}</td><td>{{ '–' if d['cost'] is none else 'US$%.3f'|format(d['cost']) }}</td></tr>
 {%- else %}<tr><td colspan="4" class="muted">No calls in this period.</td></tr>{% endfor %}</table></details>
-    <div id="tip" class="tip" hidden></div>
-    <script src="{{ asset('overview.js') }}"></script>
-    <h2>Latest calls</h2>{{ calls_table(latest, headers) }}
+<div id="tip" class="tip" hidden></div>
+<script src="{{ asset('overview.js') }}"></script>
+
+<div class="section-head"><h2>Latest calls</h2><span class="spacer"></span><a class="btn ghost" href="/calls">All calls</a></div>
+{{ calls_table(latest, headers) }}
+
+<details><summary>How the agent is set up</summary><p class="muted" style="margin:0">
+{%- if options %}Model {{ options['model'] }} · effort {{ options['output_config']['effort'] }} · thinking {{ options.get('thinking', {}).get('type', 'adaptive') }}
+{%- else %}{{ cfg.get('model') }}{% endif %}<br>Voice {{ cfg.get('voice') }} · transcripts {{ cfg.get('transcripts', 'off') }}
+  · call reference {{ cfg.get('call_reference', 'on') }} · staff reports {{ cfg.get('staff_feedback', 'on') }}
+{%- if status %} · inventory {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}{% endif %}</p>
+{%- if can('admin') %}<p style="margin:8px 0 0"><a href="/settings">Change settings</a></p>{% endif %}</details>
 {%- endblock %}

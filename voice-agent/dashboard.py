@@ -183,6 +183,8 @@ NAV = [('Monitor', [('/', 'Overview'), ('/live', 'Live call'), ('/calls', 'Calls
        ('Improve', [('/issues', 'Issues'), ('/tests', 'Tests'), ('/flows', 'Flows'), ('/knowledge', 'Knowledge')]),
        ('Reference', [('/docs', 'Documentation')]),
        ('Configure', [('/settings', 'Settings'), ('/admin', 'Admin', 'admin')])]
+NAV_ICONS = {'/': 'home', '/live': 'live', '/calls': 'phone', '/reports': 'flag', '/reviews': 'check', '/issues': 'alert',
+             '/tests': 'play', '/flows': 'flow', '/knowledge': 'book', '/docs': 'doc', '/settings': 'sliders', '/admin': 'shield'}
 
 # Set by the auth middleware for each request; read by `shell()` to render the user badge and filter nav.
 _current_user = contextvars.ContextVar('dashboard_current_user', default=('', ''))  # (login, role)
@@ -203,7 +205,7 @@ def shell(title, active):
     login, role = _current_user.get()
     nav = []
     for group, items in NAV:
-        shown = [{'href': item[0], 'name': item[1], 'on': item[0] == active,
+        shown = [{'href': item[0], 'name': item[1], 'on': item[0] == active, 'icon': NAV_ICONS.get(item[0], 'doc'),
                   'live': live and item[0] == '/live', 'count': waiting if item[0] == '/issues' else 0}
                  for item in items if len(item) == 2 or auth.role_allows(role, item[2])]
         if shown:
@@ -227,6 +229,8 @@ def when_text(iso):
 # In templates: {{ token_field() }} and {{ x|when }} (Jinja escapes, so these return plain text or Markup).
 TEMPLATES.globals['token_field'] = lambda: Markup(token_field())
 TEMPLATES.filters['when'] = when_text
+# In templates: {% if can('reviewer') %} hides what the signed-in role may not use (the routes check too).
+TEMPLATES.globals['can'] = lambda role: auth.role_allows(_current_user.get()[1], role)
 
 
 def markdown(text):

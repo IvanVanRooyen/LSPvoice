@@ -185,7 +185,7 @@ class DashboardTests(unittest.TestCase):
         detail = self.client.get(f'/calls/{path.stem}').text
         self.assertIn('&lt;b&gt;black&lt;/b&gt;', detail)  # caller text is escaped
         self.assertIn('Problem reported: It talked over me', detail)
-        self.assertIn('not running', self.client.get('/').text)
+        self.assertIn('Not answering calls', self.client.get('/').text)
 
     def test_paths_cannot_escape_their_folders(self):
         for url in ['/calls/..%2Ftwilio-pilot.json', '/calls/nothing.jsonl', '/calls/nothing', '/calls/..%2Ftwilio-pilot/raw', '/tests/..%2F..%2Fprivate-config', '/tests/20261126', '/reviews?file=../x.md']:
