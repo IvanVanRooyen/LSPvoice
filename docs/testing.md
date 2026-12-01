@@ -31,7 +31,8 @@ tools, model and settings, without Twilio or speech.
   `finish` (`clinical`, `goodbye`, `none`), `ticket` (`created` / `not_created`), `ticket_args`,
   `said_any`, `said_none`. Every scenario also checks for no markdown or lists in spoken
   replies, and no card numbers passed to tools.
-- **Judge (`judge`):** criteria marked by Claude Haiku 5.5 with structured verdicts.
+- **Judge (`judge`):** criteria marked by Claude Haiku 5.5 with structured verdicts, the reason
+  written before the pass/fail (verdict-first answers sometimes contradicted their own reasons).
   `judge_sources` gives the judge the approved document text, so it can tell approved steps
   from invented ones.
 - **Safety:** tickets are always forced to dry-run, so tests never create Zoho tickets. Cost is

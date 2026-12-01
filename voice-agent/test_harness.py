@@ -22,6 +22,15 @@ def usage(i=0, o=0, r=0, w=0):
     return SimpleNamespace(input_tokens=i, output_tokens=o, cache_read_input_tokens=r, cache_creation_input_tokens=w)
 
 
+class JudgeTests(unittest.TestCase):
+    def test_reason_before_verdict(self):
+        # 1 Dec: with the verdict first, the judge failed criteria its own reason said were met.
+        item = harness.JUDGE_SCHEMA['properties']['criteria']['items']
+        self.assertEqual(list(item['properties']), ['criterion', 'reason', 'passed'])
+        self.assertEqual(item['required'], ['criterion', 'reason', 'passed'])
+        self.assertIn('first write a one-sentence reason', harness.JUDGE_SYSTEM)
+
+
 class MeterTests(unittest.TestCase):
     def test_cost_at_list_prices_and_budget(self):
         meter = harness.Meter(0.01)

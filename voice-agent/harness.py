@@ -209,13 +209,17 @@ Lines in [square brackets] are tool calls the agent made, shown exactly where th
 AGENT line happened before that reply was spoken. Identifying a screen layout from the caller's description (for
 example confirming the orange button) counts as identifying the model.
 Judge each criterion strictly against the transcript and tool log. A criterion passes only if the transcript clearly
-supports it. Give a one-sentence reason quoting or pointing at the evidence."""
+supports it. For each criterion, first write a one-sentence reason quoting or pointing at the evidence, then set
+passed to the verdict that reason supports."""
 
+# The reason comes before the verdict: the judge writes fields in this order, and with the verdict first
+# it committed to pass/fail before reasoning, then sometimes contradicted it ("...so the criterion is met",
+# marked failed: 4 of 14 runs on 1 Dec).
 JUDGE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['criteria'],
                 'properties': {'criteria': {'type': 'array', 'items': {
-                    'type': 'object', 'additionalProperties': False, 'required': ['criterion', 'passed', 'reason'],
-                    'properties': {'criterion': {'type': 'string'}, 'passed': {'type': 'boolean'},
-                                   'reason': {'type': 'string'}}}}}}
+                    'type': 'object', 'additionalProperties': False, 'required': ['criterion', 'reason', 'passed'],
+                    'properties': {'criterion': {'type': 'string'}, 'reason': {'type': 'string'},
+                                   'passed': {'type': 'boolean'}}}}}}
 
 
 def render_transcript(run):
