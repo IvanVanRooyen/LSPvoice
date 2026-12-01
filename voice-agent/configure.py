@@ -34,7 +34,25 @@ SETTINGS = {
     'voice': None, 'ttsProvider': {'ElevenLabs', 'Google', 'Amazon'}, 'language': None, 'hints': None,
     'echoPromptFiltering': {'true', 'false'}, 'welcomeGreetingInterruptible': {'none', 'dtmf', 'speech', 'any'},
     'interruptSensitivity': {'high', 'medium', 'low'}, 'ignoreBackchannel': {'true', 'false'},
+    'turnDetection': {'true', 'false'}, 'speechTimeout': None, 'turnMinSilence': None, 'eotThreshold': None,
 }
+
+
+# Twilio ConversationRelay's documented ranges: a value outside them would make the call fail to start.
+RANGES = {'speechTimeout': (600, 5000, int, {'auto'}), 'turnMinSilence': (100, 2000, int, set()),
+          'eotThreshold': (0.5, 0.9, float, set())}
+
+
+def check_range(key, value):
+    low, high, kind, words = RANGES[key]
+    if value in words:
+        return
+    try:
+        number = kind(value)
+    except ValueError:
+        number = None
+    if number is None or not low <= number <= high:
+        raise ValueError(f'{key} must be ' + ' or '.join([*sorted(words), f'a number from {low} to {high}']))
 
 
 def apply_setting(config, pair):
@@ -45,6 +63,8 @@ def apply_setting(config, pair):
     allowed = SETTINGS[key]
     if allowed is not None and value not in allowed:
         raise ValueError(f'{key} must be one of: ' + ', '.join(sorted(allowed)))
+    if key in RANGES:
+        check_range(key, value)
     config[key] = value
     print(f'{key} set to {value!r}.')
 

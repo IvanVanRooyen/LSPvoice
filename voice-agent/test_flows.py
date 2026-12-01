@@ -382,9 +382,18 @@ class CallBehaviourTests(unittest.TestCase):
             self.assertEqual((relay.get('echoPromptFiltering'), relay.get('welcomeGreetingInterruptible'),
                               relay.get('interruptSensitivity'), relay.get('ignoreBackchannel')), ('false', 'none', 'medium', 'true'))
             self.assertEqual(relay.get('events'), 'speaker-events tokens-played')
+            # Turn detection on; the timing values are Twilio's defaults until set (CEO call 7938: half-sentences).
+            self.assertEqual(relay.get('turnDetection'), 'true')
+            self.assertIsNone(relay.get('speechTimeout')); self.assertIsNone(relay.get('eotThreshold'))
             cfg['interruptSensitivity'] = 'low'
+            import configure
+            configure.apply_setting(cfg, 'speechTimeout=2500'); configure.apply_setting(cfg, 'eotThreshold=0.85')
             relay = fromstring(post('CA' + '2' * 32).text).find('Connect/ConversationRelay')
             self.assertEqual(relay.get('interruptSensitivity'), 'low')
+            self.assertEqual((relay.get('speechTimeout'), relay.get('eotThreshold')), ('2500', '0.85'))
+            for bad in ('speechTimeout=100', 'speechTimeout=soon', 'turnMinSilence=5000', 'eotThreshold=0.95'):
+                with self.assertRaises(ValueError, msg=bad):
+                    configure.apply_setting({}, bad)  # outside Twilio's ranges: a call would fail to start
         app.sessions.clear()
 
     def test_question_before_a_tool_is_asked_once(self):

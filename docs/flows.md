@@ -187,6 +187,15 @@ status note arrives at the start of the next turn). The system prompt now says t
 recorded twice, both written by the agent from the caller's words, and never asked for again.
 Scenario `TIX-03` repeats the call.
 
+### Turn detection (2 Dec)
+
+In call 7938 a pause mid-sentence ended the caller's turn about 7 times in 23 ("No. You don't get"),
+so the agent answered half-sentences and was talked over, and once answered the same words twice.
+Twilio's turn detection (`turnDetection="true"`) is now on: its model decides when the caller has
+finished, rather than a silence timer alone. The timing values `speechTimeout` (600-5000 ms or auto),
+`turnMinSilence` (100-2000 ms) and `eotThreshold` (0.5-0.9) stay at Twilio's defaults unless set on the
+Settings page; values outside Twilio's ranges are refused, as they would stop calls connecting.
+
 ### CEO test call 7938 and the RNS check run (1 Dec)
 
 The CEO's call (on the version before the RNS changes) was refused a ticket after about 8 turns: he

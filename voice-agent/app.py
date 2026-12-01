@@ -65,6 +65,12 @@ VOICE_DEFAULTS = {'language': 'en-AU', 'ttsProvider': 'ElevenLabs', 'voice': '56
                   'welcomeGreetingInterruptible': 'none',  # the short greeting always plays in full
                   'interruptSensitivity': 'medium',        # 'high' (default) is the easiest to trigger
                   'ignoreBackchannel': 'true',             # "yeah", "uh-huh" don't cut the agent off
+                  # When the caller has finished: Twilio's turn model, not only a silence timer. In the CEO's test
+                  # call (7938) a pause mid-sentence ended the turn about 7 times in 23 ("No. You don't get"),
+                  # so the agent answered half-sentences and was talked over. The three timing values below
+                  # are Twilio's defaults unless set (Settings, Voice and speech); ranges checked in configure.py.
+                  'turnDetection': 'true',
+                  'speechTimeout': None, 'turnMinSilence': None, 'eotThreshold': None,
                   # Who is speaking and what has been played, logged in the transcript (shapes undocumented).
                   'events': 'speaker-events tokens-played'}
 SYSTEM = '''You are LSPcare's virtual support assistant, an AI, answering a staff-test line.

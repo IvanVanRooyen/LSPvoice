@@ -1023,6 +1023,15 @@ SETTING_INFO = {
     'welcomeGreetingInterruptible': ('Voice and speech', 'Greeting can be interrupted by', 'none = the greeting always plays in full.', None),
     'interruptSensitivity': ('Voice and speech', 'Interrupt sensitivity', 'How easily caller speech cuts the agent off; high is the easiest.', None),
     'ignoreBackchannel': ('Voice and speech', 'Ignore "yeah", "uh-huh"', 'Short acknowledgements do not cut the agent off.', None),
+    'turnDetection': ('Voice and speech', 'Turn detection', "true = Twilio's model decides when the caller has finished "
+                      'speaking, so a pause mid-sentence does not end their turn; false = a silence timer only.', 'true'),
+    'speechTimeout': ('Voice and speech', 'Silence that ends a turn', 'Milliseconds of silence after which the caller has '
+                      'finished, 600 to 5000, or auto. Must be at least 300 more than the minimum pause below.',
+                      "Twilio's default (2000 with turn detection)"),
+    'turnMinSilence': ('Voice and speech', 'Minimum pause before a turn can end', 'Milliseconds, 100 to 2000; only '
+                       'with turn detection on.', "Twilio's default (300)"),
+    'eotThreshold': ('Voice and speech', 'How sure the turn model must be', '0.5 to 0.9: higher waits longer before '
+                     'deciding the caller has finished.', "Twilio's default (0.8)"),
     'transcripts': ('Staff pilot', 'Save transcripts', 'Save calls for the Live call, Calls, Reviews and Issues pages.', 'off'),
     'call_reference': ('Staff pilot', 'Call reference', 'Speak a 4-digit call reference at the end of each call.', 'on'),
     'staff_feedback': ('Staff pilot', 'Voice problem reports', 'Let testers say "I want to report a problem" during a call.', 'on'),
