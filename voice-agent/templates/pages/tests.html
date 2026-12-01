@@ -2,6 +2,7 @@
 {% extends "base.html" %}
 {%- block main -%}
 <h1>Tests</h1><p class="muted">The conversation harness runs scenarios through the same engine as the phone. Tickets are always dry-run.</p>
+{%- if can('owner') %}
     <div class="card"><b>Run tests</b><form method="post" action="/tests/run" style="margin-top:8px">{{ token_field() }}
       <select name="selection"><option value="all">All {{ scenarios|length }} scenarios</option>
         {% for t in tags %}<option value="tag:{{ t }}">Tag: {{ t }}</option>{% endfor %}</select>
@@ -10,6 +11,7 @@
       thinking <select name="thinking"><option value="">current setting</option><option value="between_tools">off</option><option value="adaptive">adaptive</option></select>
       budget US$ <select name="budget"><option>0.25</option><option selected>0.50</option><option>1.00</option></select>
       <button>Start</button></form></div>
+{%- endif %}
     <h2>Past runs</h2>
 {%- if runs %}<form method="get" action="/tests/compare"><div class="toolbar"><span class="muted">Pick a run before and after a change:</span>
       <button class="secondary" {{ 'disabled' if runs|length < 2 else '' }}>Compare runs</button></div>

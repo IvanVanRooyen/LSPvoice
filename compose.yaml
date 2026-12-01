@@ -54,13 +54,12 @@ services:
       TZ: ${TZ:-Australia/Adelaide}
       LSPCARE_AGENT_HEALTH: http://agent:8101/health
       LSPCARE_EDITING: "off"   # knowledge/flows/scenarios are part of the image: edit on a PC, commit, rebuild
-      # Sign-in (see .env.example). Three static logins, one per role. The dashboard reads these on
-      # startup; a password change needs `docker compose up -d dashboard` to apply.
+      # Sign-in (see .env.example): one login:role:password entry per account, roles owner, admin
+      # and viewer. The dashboard reads these on startup; an account or password change needs
+      # `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --no-deps dashboard` to apply.
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env (head -c 32 /dev/urandom | base64)}
-      DASHBOARD_PASSWORD_ADMIN: ${DASHBOARD_PASSWORD_ADMIN:?set DASHBOARD_PASSWORD_ADMIN in .env}
-      DASHBOARD_PASSWORD_REVIEWER: ${DASHBOARD_PASSWORD_REVIEWER:?set DASHBOARD_PASSWORD_REVIEWER in .env}
-      DASHBOARD_PASSWORD_READER: ${DASHBOARD_PASSWORD_READER:?set DASHBOARD_PASSWORD_READER in .env}
+      DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env (login:role:password, comma-separated)}
     # Published on the server's loopback only. Reach it through SSH or a reverse proxy in front.
     ports: ["127.0.0.1:8102:8102"]
     healthcheck:

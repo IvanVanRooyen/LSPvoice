@@ -5,15 +5,16 @@ being fixed. This page explains each page and the words used on them.
 
 ## Who can do what
 
-You sign in with one of three roles.
+You sign in with your own login, or a shared viewer login. Each login has one of three roles; your
+name and role show at the bottom of the sidebar.
 
 | Role | Can |
 |---|---|
-| **Reader** | See everything on the dashboard except the technical documents. |
-| **Reviewer** | Everything a reader can, plus triage issues: confirm or dismiss them, add issues, and turn a call into a test. |
-| **Admin** | Everything, including running reviews and tests, changing settings, editing flows and knowledge, and the technical documents. |
+| **Viewer** | See everything on the dashboard except the technical documents. |
+| **Admin** | Everything a viewer can, plus triage issues (confirm or dismiss them, add issues), review a single call, and turn a call into a test. |
+| **Owner** | Everything, including running reviews and tests, changing settings, editing flows and knowledge, the technical documents, and the Accounts page. |
 
-Buttons you can't use are hidden.
+Buttons and forms you can't use are hidden; settings show their current value instead.
 
 ## The pages
 
@@ -45,8 +46,10 @@ Buttons you can't use are hidden.
 
 - **Documentation:** this guide, the testing guide, what the assistant can and can't do, and the
   test scenarios.
-- **Settings:** the assistant's settings, such as test or live tickets (admins only can change
+- **Settings:** the assistant's settings, such as test or live tickets (only owners can change
   them).
+- **Accounts** (owners only): the logins and their roles, signing everyone out, and a log of
+  sign-ins and changes.
 
 ## Words used on the dashboard
 

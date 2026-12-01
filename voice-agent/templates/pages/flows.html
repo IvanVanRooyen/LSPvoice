@@ -12,7 +12,7 @@
 {%- if saved %}<div class="notice">Saved <b>{{ saved }}</b>. {{ restart_note }} Then run the flow tests and commit <code>voice-agent/flows/</code>.</div>{% endif -%}
 {%- for flow in flows %}<section class="flow-block">
 <div class="section-head"><h2>{{ flow['title'] }}</h2><span class="pill grey">version {{ flow['version'] }}</span><span class="spacer"></span>
-{%- if editing and can('admin') %}<a class="btn ghost" href="/flows/{{ flow['id'] }}/edit">Edit wording</a>{% endif %}</div>
+{%- if editing and can('owner') %}<a class="btn ghost" href="/flows/{{ flow['id'] }}/edit">Edit wording</a>{% endif %}</div>
 {{ flow_view(flow['view']) }}
 {%- if flow['history'] %}<details><summary>Change history</summary><ul>{% for h in flow['history'] %}<li><b>v{{ h['version'] }}</b> {{ h['date'] }} · {{ h['approved_by'] }}: {{ h['note'] }}</li>{% endfor %}</ul></details>{% endif -%}
 </section>

@@ -17,11 +17,13 @@
 {%- if linked %}<p style="margin-bottom:4px"><b>Tracked issues</b></p><ul style="margin-top:0;padding-left:18px">
 {%- for i in linked %}<li><a href="/issues/{{ i['id'] }}">{{ i['id'] }}</a> {{ status_pill(i['status']) }} {{ i['title'] }}</li>{% endfor -%}
 </ul>{% endif %}
-      <form class="inline" method="post" action="{{ url }}/review">{{ token_field() }}<button class="secondary">{{ 'Review again' if reviewed else 'Review this call' }} (≈1¢)</button></form></div>
+      {%- if can('admin') %}<form class="inline" method="post" action="{{ url }}/review">{{ token_field() }}<button class="secondary">{{ 'Review again' if reviewed else 'Review this call' }} (≈1¢)</button></form>{% endif %}</div>
+{%- if can('admin') %}
     <div class="card" style="margin-top:12px"><b>Turn into a test</b><p class="muted">Adds a draft scenario that replays the caller's lines{{ ', with the reported problem as a judge criterion' if info['reports'] else '' }}.</p>
       {% if (info['reference'] or info['caller']) and editing %}<form class="inline" method="post" action="{{ url }}/scenario">{{ token_field() }}<button>Make test scenario</button></form>
 {%- elif not editing %}<p class="muted">Editing is off on this server.</p>
 {%- else %}<p class="muted">This call was recorded before call references, so it cannot be converted automatically.</p>{% endif %}</div>
+{%- endif %}
     <div class="card" style="margin-top:12px"><b>Agent version</b><p class="muted" style="margin-bottom:0">
 {%- if v %}{{ v.get('code') }} · {{ v.get('model') }} · effort {{ v.get('effort') }} · thinking {{ v.get('thinking') }} · prompt {{ v.get('prompt') }} · knowledge {{ v.get('knowledge') }}
 {%- else %}recorded before version stamps were added{% endif -%}

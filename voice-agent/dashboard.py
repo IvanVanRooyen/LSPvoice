@@ -4,7 +4,8 @@ knowledge, documentation and settings.
     python dashboard.py            opens http://127.0.0.1:8102 in your browser
 
 The dashboard accepts only the Host headers listed in `DASHBOARD_HOSTS`, requires a signed
-session cookie (login from `/login`, three roles: admin, reviewer, reader) and keeps the
+session cookie (login from `/login`, accounts in `DASHBOARD_ACCOUNTS`, roles owner, admin and
+viewer: see auth.py) and keeps the
 per-form token that each action verifies. It never shows credentials. Transcripts, reports and
 reviews come from the private folder.
 """
@@ -99,8 +100,8 @@ async def host_and_session(request, call_next):
     cookie_value = request.cookies.get(auth.SESSION_COOKIE, '')
     login = auth.read_cookie(auth_cfg, cookie_value, auth.current_generation()) if cookie_value else None
     request.state.login = login or ''
-    request.state.role = login or ''  # login name doubles as role name
-    token = _current_user.set((login or '', login or ''))
+    request.state.role = auth_cfg.role_of(login)  # owner, admin or viewer, from DASHBOARD_ACCOUNTS
+    token = _current_user.set((request.state.login, request.state.role))
     try:
         if request.url.path in PUBLIC_PATHS or request.url.path.startswith('/static/'):
             return await call_next(request)
@@ -182,7 +183,7 @@ import contextvars
 NAV = [('Monitor', [('/', 'Overview'), ('/live', 'Live call'), ('/calls', 'Calls'), ('/reports', 'Reports'), ('/reviews', 'Reviews')]),
        ('Improve', [('/issues', 'Issues'), ('/tests', 'Tests'), ('/flows', 'Flows'), ('/knowledge', 'Knowledge')]),
        ('Reference', [('/docs', 'Documentation')]),
-       ('Configure', [('/settings', 'Settings'), ('/admin', 'Admin', 'admin')])]
+       ('Configure', [('/settings', 'Settings'), ('/admin', 'Accounts', 'owner')])]
 NAV_ICONS = {'/': 'home', '/live': 'live', '/calls': 'phone', '/reports': 'flag', '/reviews': 'check', '/issues': 'alert',
              '/tests': 'play', '/flows': 'flow', '/knowledge': 'book', '/docs': 'doc', '/settings': 'sliders', '/admin': 'shield'}
 
@@ -210,7 +211,7 @@ def shell(title, active):
                  for item in items if len(item) == 2 or auth.role_allows(role, item[2])]
         if shown:
             nav.append({'name': group, 'links': shown})
-    user = {'login': login, 'role': role} if login else None
+    user = {'login': login, 'role': auth.ROLE_LABELS.get(role, role)} if login else None
     return {'title': title, 'nav': nav, 'user': user}
 
 
@@ -229,7 +230,8 @@ def when_text(iso):
 # In templates: {{ token_field() }} and {{ x|when }} (Jinja escapes, so these return plain text or Markup).
 TEMPLATES.globals['token_field'] = lambda: Markup(token_field())
 TEMPLATES.filters['when'] = when_text
-# In templates: {% if can('reviewer') %} hides what the signed-in role may not use (the routes check too).
+# In templates: {% if can('admin') %} hides what the signed-in role may not use (the routes check too).
+# Roles, lowest first: viewer, admin, owner (auth.ROLES).
 TEMPLATES.globals['can'] = lambda role: auth.role_allows(_current_user.get()[1], role)
 
 
@@ -826,7 +828,7 @@ async def call_detail(name: str, made: str = ''):
                 figures=call_stats(info), conversation=transcript_parts(info['records']), editing=EDITING)
 
 
-@app.post('/calls/{name}/scenario', dependencies=[auth.requires('reviewer')])
+@app.post('/calls/{name}/scenario', dependencies=[auth.requires('admin')])
 async def call_to_scenario(name: str, token: str = Form('')):
     check_token(token)
     require_editing()
@@ -843,7 +845,7 @@ async def call_to_scenario(name: str, token: str = Form('')):
     return RedirectResponse(f'{call_url(path.name)}?made={scenario["id"]}', status_code=303)
 
 
-@app.post('/calls/{name}/review', dependencies=[auth.requires('reviewer')])
+@app.post('/calls/{name}/review', dependencies=[auth.requires('admin')])
 async def call_review(name: str, token: str = Form('')):
     check_token(token)
     path = call_path(name)
@@ -874,7 +876,7 @@ async def reviews_page(file: str = ''):
     return view('pages/reviews.html', 'Reviews', '/reviews', reports=reports[:30], review=review_html)
 
 
-@app.post('/reviews/run', dependencies=[auth.requires('admin')])
+@app.post('/reviews/run', dependencies=[auth.requires('owner')])
 async def reviews_run(request: Request, token: str = Form('')):
     check_token(token)
     auth.audit('review_run', login=request.state.login, ip=auth.client_ip(request))
@@ -941,7 +943,7 @@ async def tests_compare(a: str = '', b: str = ''):
                 warnings=warnings, rerun=rerun, first_delta=delta_data(ta['first_ms'], tb['first_ms'], ' s', 2, scale=0.001))
 
 
-@app.post('/tests/run', dependencies=[auth.requires('admin')])
+@app.post('/tests/run', dependencies=[auth.requires('owner')])
 async def tests_run(request: Request, token: str = Form(''), selection: str = Form('all'), only: str = Form(''),
                     repeat: str = Form('1'), thinking: str = Form(''), budget: str = Form('0.50')):
     check_token(token)
@@ -1103,7 +1105,7 @@ async def settings_page(saved: str = ''):
                 history=history, saved=SETTING_INFO.get(saved, ('', saved))[1] if saved else '')
 
 
-@app.post('/settings', dependencies=[auth.requires('admin')])
+@app.post('/settings', dependencies=[auth.requires('owner')])
 async def settings_save(request: Request, token: str = Form(''), key: str = Form(...), value: str = Form(''), confirm: str = Form('')):
     check_token(token)
     if key not in configure.SETTINGS:
@@ -1325,14 +1327,14 @@ def proposed_flow(current, form):
     return flow_edit.from_form(current, form), None
 
 
-@app.get('/flows/{value}/edit', dependencies=[auth.requires('admin')])
+@app.get('/flows/{value}/edit', dependencies=[auth.requires('owner')])
 async def flow_edit_page(value: str):
     require_editing()
     current = flow_id_checked(value)
     return flow_edit_view(value, current, current)
 
 
-@app.post('/flows/{value}/preview', dependencies=[auth.requires('admin')])
+@app.post('/flows/{value}/preview', dependencies=[auth.requires('owner')])
 async def flow_preview(value: str, request: Request):
     form = dict((await request.form()).items())
     check_token(form.get('token'))
@@ -1358,7 +1360,7 @@ async def flow_preview(value: str, request: Request):
                 proposed_json=flow_edit.dumps({k: v for k, v in new.items() if k not in ('version', 'change_history')}))
 
 
-@app.post('/flows/{value}/back', dependencies=[auth.requires('admin')])
+@app.post('/flows/{value}/back', dependencies=[auth.requires('owner')])
 async def flow_back(value: str, request: Request):
     form = dict((await request.form()).items())
     check_token(form.get('token'))
@@ -1371,7 +1373,7 @@ async def flow_back(value: str, request: Request):
     return flow_edit_view(value, current, proposed, form.get('role', ''), form.get('note', ''))
 
 
-@app.post('/flows/{value}/save', dependencies=[auth.requires('admin')])
+@app.post('/flows/{value}/save', dependencies=[auth.requires('owner')])
 async def flow_save(value: str, request: Request):
     form = dict((await request.form()).items())
     check_token(form.get('token'))
@@ -1454,7 +1456,7 @@ async def knowledge_source(value: str, saved: str = ''):
     checks, scenarios = related_checks(item['id'])
     archive = sorted((LIBRARY / 'content' / 'archive').glob(f'{path.stem}-v*.md')) if path else []
     return view('pages/knowledge_source.html', item.get('name') or item['id'], '/knowledge', item=item, mode=mode, ok=ok,
-                saved=saved, can_edit=bool(path and EDITING and auth.role_allows(_current_user.get()[1], 'admin')), prose=Markup(markdown(text)) if text else None, checks=checks,
+                saved=saved, can_edit=bool(path and EDITING and auth.role_allows(_current_user.get()[1], 'owner')), prose=Markup(markdown(text)) if text else None, checks=checks,
                 scenarios=scenarios, history=list(reversed(item.get('change_history', []))), archive=[p.name for p in archive])
 
 
@@ -1473,7 +1475,7 @@ def knowledge_edit_view(item, *form_args, **form_kwargs):
                 form=knowledge_form_data(item, *form_args, **form_kwargs))
 
 
-@app.get('/knowledge/{value}/edit', dependencies=[auth.requires('admin')])
+@app.get('/knowledge/{value}/edit', dependencies=[auth.requires('owner')])
 async def knowledge_edit_page(value: str):
     require_editing()
     item = knowledge_item(value)
@@ -1481,7 +1483,7 @@ async def knowledge_edit_page(value: str):
     return knowledge_edit_view(item, path.read_text(encoding='utf-8'), item.get('description', ''))
 
 
-@app.post('/knowledge/{value}/preview', dependencies=[auth.requires('admin')])
+@app.post('/knowledge/{value}/preview', dependencies=[auth.requires('owner')])
 async def knowledge_preview(value: str, token: str = Form(''), version: str = Form(''), text: str = Form(''),
                             description: str = Form(''), role: str = Form(''), note: str = Form('')):
     check_token(token)
@@ -1503,7 +1505,7 @@ async def knowledge_preview(value: str, token: str = Form(''), version: str = Fo
                 role=role, note=note, text=text, description=description, preview=Markup(markdown(change['new_text'])))
 
 
-@app.post('/knowledge/{value}/back', dependencies=[auth.requires('admin')])
+@app.post('/knowledge/{value}/back', dependencies=[auth.requires('owner')])
 async def knowledge_back(value: str, token: str = Form(''), text: str = Form(''), description: str = Form(''),
                          role: str = Form(''), note: str = Form('')):
     check_token(token)
@@ -1512,7 +1514,7 @@ async def knowledge_back(value: str, token: str = Form(''), text: str = Form('')
     return knowledge_edit_view(item, text, description, role, note)
 
 
-@app.post('/knowledge/{value}/save', dependencies=[auth.requires('admin')])
+@app.post('/knowledge/{value}/save', dependencies=[auth.requires('owner')])
 async def knowledge_save(value: str, token: str = Form(''), version: str = Form(''), text: str = Form(''),
                          description: str = Form(''), role: str = Form(''), note: str = Form('')):
     check_token(token)
@@ -1584,7 +1586,7 @@ async def issues_page(status: str = 'active', q: str = '', category: str = '', s
                 statuses=list(issue_store.STATUSES.items()), common=common, rows=issue_rows(rows, scenario_results()))
 
 
-@app.post('/issues/bulk', dependencies=[auth.requires('reviewer')])
+@app.post('/issues/bulk', dependencies=[auth.requires('admin')])
 async def issues_bulk(token: str = Form(''), ids: list[str] = Form([]), status: str = Form(''), note: str = Form(''),
                       back: str = Form('active')):
     check_token(token)
@@ -1598,7 +1600,7 @@ async def issues_bulk(token: str = Form(''), ids: list[str] = Form([]), status: 
     return RedirectResponse(f'/issues?status={target}', status_code=303)
 
 
-@app.post('/issues/new', dependencies=[auth.requires('reviewer')])
+@app.post('/issues/new', dependencies=[auth.requires('admin')])
 async def issues_new(token: str = Form(''), title: str = Form(''), detail: str = Form(''), reference: str = Form(''),
                      category: str = Form('unsorted')):
     check_token(token)
@@ -1650,7 +1652,7 @@ async def issue_page(value: str, saved: str = ''):
                 can_make=bool(issue.get('call_file') and not issue['scenario'] and EDITING))
 
 
-@app.post('/issues/{value}', dependencies=[auth.requires('reviewer')])
+@app.post('/issues/{value}', dependencies=[auth.requires('admin')])
 async def issue_save(value: str, token: str = Form(''), status: str = Form(''), category: str = Form(''),
                      scenario: str = Form(''), note: str = Form('')):
     check_token(token)
@@ -1665,7 +1667,7 @@ async def issue_save(value: str, token: str = Form(''), status: str = Form(''), 
     return RedirectResponse(f'/issues/{value}?saved=1', status_code=303)
 
 
-@app.post('/issues/{value}/scenario', dependencies=[auth.requires('reviewer')])
+@app.post('/issues/{value}/scenario', dependencies=[auth.requires('admin')])
 async def issue_scenario(value: str, token: str = Form('')):
     check_token(token)
     require_editing()
@@ -1690,7 +1692,7 @@ async def issue_scenario(value: str, token: str = Form('')):
     return RedirectResponse(f'/issues/{value}?saved=1', status_code=303)
 
 
-@app.post('/issues/{value}/test', dependencies=[auth.requires('admin')])
+@app.post('/issues/{value}/test', dependencies=[auth.requires('owner')])
 async def issue_test(value: str, token: str = Form('')):
     check_token(token)
     issue = issue_store.get(issue_store.load(), issue_id(value))
@@ -1746,7 +1748,7 @@ STAFF_DOC_NAMES = {n for _, names in STAFF_DOCS for n in names}
 
 def doc_allowed(name):
     """Staff documents for every role; the technical documents for admins only."""
-    return name in STAFF_DOC_NAMES or auth.role_allows(_current_user.get()[1], 'admin')
+    return name in STAFF_DOC_NAMES or auth.role_allows(_current_user.get()[1], 'owner')
 
 
 EXPECT_TEXT = {'tools_called': 'Must use', 'tools_not_called': 'Must not use', 'said_any': 'Must say one of',
@@ -1898,7 +1900,7 @@ async def scenarios_page(tag: str = '', q: str = ''):
                 tags=tags, shown=cards, total=len(scenarios))
 
 
-@app.get('/admin', dependencies=[auth.requires('admin')])
+@app.get('/admin', dependencies=[auth.requires('owner')])
 async def admin_page(request: Request):
     audit_entries = auth.recent_audit(200)
     generation = auth.current_generation()
@@ -1907,10 +1909,12 @@ async def admin_page(request: Request):
         detail = {k: v for k, v in entry.items() if k not in ('at', 'login', 'ip', 'action')}
         entries.append({'at': entry.get('at', ''), 'login': entry.get('login', ''), 'action': entry.get('action', ''),
                         'detail': json.dumps(detail, ensure_ascii=False) if detail else '', 'ip': entry.get('ip', '')})
-    return view('pages/admin.html', 'Admin', '/admin', generation=generation, entries=entries)
+    accounts = [{'login': login, 'role': auth.ROLE_LABELS[a['role']]}
+                for login, a in sorted(auth.read_config().accounts.items(), key=lambda x: (-auth.ROLE_RANK[x[1]['role']], x[0]))]
+    return view('pages/admin.html', 'Accounts', '/admin', generation=generation, entries=entries, accounts=accounts)
 
 
-@app.post('/admin/invalidate-sessions', dependencies=[auth.requires('admin')])
+@app.post('/admin/invalidate-sessions', dependencies=[auth.requires('owner')])
 async def admin_invalidate(request: Request, token: str = Form('')):
     check_token(token)
     previous = auth.current_generation()

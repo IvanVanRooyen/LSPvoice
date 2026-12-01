@@ -4,7 +4,7 @@
 {%- block main -%}
 <div class="page-head"><div><h1>Knowledge</h1>
 <p>The reviewed documents the assistant answers from: prices, buying, and step-by-step guides for each screen. It may only
-give steps and facts from these. Open one to read it{% if can('admin') %} or edit it{% endif %}.</p></div>
+give steps and facts from these. Open one to read it{% if can('owner') %} or edit it{% endif %}.</p></div>
 <div>{% if core is not none %}<span class="pill ok">✓ All sources verified</span>{% else %}<span class="pill bad">Calls would be refused</span>{% endif %}</div></div>
 {%- if core is none %}<div class="notice" style="background:var(--red-soft);border-color:#efc2c2">The knowledge library doesn't load, so calls would be refused: {{ error }}</div>
 {%- else %}<div class="card meter-card"><div><b>Space for "always known" documents</b><div class="muted small">{{ core }} of {{ core_limit }} characters used</div></div>

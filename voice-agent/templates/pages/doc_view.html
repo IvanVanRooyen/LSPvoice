@@ -3,7 +3,7 @@
 {%- block main -%}
 <div class="toolbar"><a href="/docs">← Documentation</a><span style="flex:1"></span><a class="btn ghost" href="/docs/file/{{ name }}" target="_blank">Open in new tab</a>
 {%- if html_version %} <a class="btn ghost" href="/docs/view/{{ html_version }}">HTML version</a>{% endif -%}
-</div><h1>{{ title }}</h1><p class="muted">{% if can('admin') %}{{ path }} · {% endif %}updated {{ changed }}</p>
+</div><h1>{{ title }}</h1><p class="muted">{% if can('owner') %}{{ path }} · {% endif %}updated {{ changed }}</p>
 {%- if kind == 'md' -%}
 <div class="prose">{{ prose }}</div>
 {%- elif kind == 'csv' -%}

@@ -29,7 +29,7 @@
     <div class="act"><span class="btn {{ 'amber' if new_issues else 'ghost' }}">Triage issues</span></div></a>
   <div class="card tone-{{ 'info' if unreviewed else 'ok' }}"><div class="big">{{ unreviewed }}</div>
     <div class="lbl">{{ 'call' if unreviewed == 1 else 'calls' }} not yet reviewed</div><div class="lbl">the review marks each call against the agent's rules</div>
-    <div class="act">{% if can('admin') %}<form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button{{ ' class="ghost"'|safe if not unreviewed else '' }}>Review new calls</button></form>
+    <div class="act">{% if can('owner') %}<form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button{{ ' class="ghost"'|safe if not unreviewed else '' }}>Review new calls</button></form>
     {%- else %}<a class="btn ghost" href="/reviews">See reviews</a>{% endif %}</div></div>
   <a class="card tone-{{ 'bad' if reports else 'ok' }}" href="/reports"><div class="big">{{ reports }}</div>
     <div class="lbl">{{ 'problem' if reports == 1 else 'problems' }} reported by voice</div><div class="lbl">testers saying "I want to report a problem"</div>
@@ -61,5 +61,5 @@
 {%- else %}{{ cfg.get('model') }}{% endif %}<br>Voice {{ cfg.get('voice') }} · transcripts {{ cfg.get('transcripts', 'off') }}
   · call reference {{ cfg.get('call_reference', 'on') }} · staff reports {{ cfg.get('staff_feedback', 'on') }}
 {%- if status %} · inventory {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}{% endif %}</p>
-{%- if can('admin') %}<p style="margin:8px 0 0"><a href="/settings">Change settings</a></p>{% endif %}</details>
+{%- if can('owner') %}<p style="margin:8px 0 0"><a href="/settings">Change settings</a></p>{% endif %}</details>
 {%- endblock %}

@@ -1,9 +1,14 @@
 """Session authentication, role enforcement and audit logging for the dashboard.
 
-Three static logins (`admin`, `reviewer`, `reader`) with passwords in environment variables
-(`DASHBOARD_PASSWORD_ADMIN`, `DASHBOARD_PASSWORD_REVIEWER`, `DASHBOARD_PASSWORD_READER`). The
-session cookie is signed with `DASHBOARD_SESSION_SECRET` and carries a generation number read
-from a file in the private folder: bumping the file (admin action) invalidates every live cookie.
+Accounts come from `DASHBOARD_ACCOUNTS`: comma-separated `login:role:password` entries, for example
+`alex:owner:<password>,sam:admin:<password>,viewer:viewer:<password>`. Each login is a person or a
+shared login; its role is one of three levels:
+  owner   everything: settings, test runs and reviews (they cost money), editing, sign everyone out
+  admin   everything a viewer can, plus triage issues, review a single call, make test scenarios
+  viewer  read every page except the technical documents
+Account names live only in `.env` on the server, never in the repository. The session cookie is
+signed with `DASHBOARD_SESSION_SECRET` and carries a generation number read from a file in the
+private folder: bumping the file (an owner action) invalidates every live cookie.
 Host headers are checked against `DASHBOARD_HOSTS` (comma-separated, exact match).
 
 The audit log and the generation file live in the private folder with the other owner-only
@@ -15,6 +20,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
@@ -23,8 +29,11 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException, Request
 
-ROLES = ('admin', 'reviewer', 'reader')
-ROLE_RANK = {'reader': 0, 'reviewer': 1, 'admin': 2}
+ROLES = ('owner', 'admin', 'viewer')
+ROLE_RANK = {'viewer': 0, 'admin': 1, 'owner': 2}
+ROLE_LABELS = {'owner': 'Owner', 'admin': 'Admin', 'viewer': 'Viewer'}
+LOGIN_PATTERN = re.compile(r'[a-z0-9][a-z0-9._-]{0,31}')
+LEGACY_PASSWORD_VARS = ('DASHBOARD_PASSWORD_ADMIN', 'DASHBOARD_PASSWORD_REVIEWER', 'DASHBOARD_PASSWORD_READER')
 
 SESSION_COOKIE = 'lspvoice_session'
 SESSION_SECONDS = 8 * 3600
@@ -43,10 +52,40 @@ LOGIN_ATTEMPTS: dict = {}
 
 
 class AuthConfig:
-    def __init__(self, secret: bytes, passwords: dict, allowed_hosts: set):
+    def __init__(self, secret: bytes, accounts: dict, allowed_hosts: set):
         self.secret = secret
-        self.passwords = passwords
+        self.accounts = accounts  # login -> {'role': ..., 'password': ...}
         self.allowed_hosts = allowed_hosts
+
+    def role_of(self, login: str) -> str:
+        """The account's role, or '' for a login that doesn't exist (for example one removed from .env)."""
+        account = self.accounts.get(login or '')
+        return account['role'] if account else ''
+
+
+def parse_accounts(value: str) -> dict:
+    """`login:role:password,...` -> {login: {'role', 'password'}}. Raises ValueError with what is wrong."""
+    accounts = {}
+    for entry in (part.strip() for part in value.split(',')):
+        if not entry:
+            continue
+        login, _, rest = entry.partition(':')
+        role, _, password = rest.partition(':')
+        login, role = login.strip().lower(), role.strip().lower()
+        if not LOGIN_PATTERN.fullmatch(login):
+            raise ValueError(f'DASHBOARD_ACCOUNTS: "{login}" is not a valid login (lowercase letters, digits, . _ -)')
+        if role not in ROLES:
+            raise ValueError(f'DASHBOARD_ACCOUNTS: {login} has role "{role}"; use one of {", ".join(ROLES)}')
+        if not password:
+            raise ValueError(f'DASHBOARD_ACCOUNTS: {login} has no password')
+        if login in accounts:
+            raise ValueError(f'DASHBOARD_ACCOUNTS: {login} is listed twice')
+        accounts[login] = {'role': role, 'password': password}
+    if not accounts:
+        raise ValueError('DASHBOARD_ACCOUNTS must list at least one login:role:password')
+    if not any(a['role'] == 'owner' for a in accounts.values()):
+        raise ValueError('DASHBOARD_ACCOUNTS needs at least one owner account')
+    return accounts
 
 
 def read_config() -> AuthConfig:
@@ -54,14 +93,16 @@ def read_config() -> AuthConfig:
     secret = os.environ.get('DASHBOARD_SESSION_SECRET', '').encode('utf-8')
     if len(secret) < 16:
         raise ValueError('DASHBOARD_SESSION_SECRET must be at least 16 bytes')
-    passwords = {role: os.environ.get(f'DASHBOARD_PASSWORD_{role.upper()}', '') for role in ROLES}
-    for role, pw in passwords.items():
-        if not pw:
-            raise ValueError(f'DASHBOARD_PASSWORD_{role.upper()} must be set')
+    value = os.environ.get('DASHBOARD_ACCOUNTS', '')
+    if not value.strip():
+        legacy = [name for name in LEGACY_PASSWORD_VARS if os.environ.get(name)]
+        raise ValueError('DASHBOARD_ACCOUNTS must be set (login:role:password, comma-separated; roles owner, admin, viewer)'
+                         + (f'; {", ".join(legacy)} are no longer used' if legacy else ''))
+    accounts = parse_accounts(value)
     hosts = {h.strip() for h in os.environ.get('DASHBOARD_HOSTS', '').split(',') if h.strip()}
     if not hosts:
         raise ValueError('DASHBOARD_HOSTS must be set (comma-separated list of allowed Host headers)')
-    return AuthConfig(secret=secret, passwords=passwords, allowed_hosts=hosts)
+    return AuthConfig(secret=secret, accounts=accounts, allowed_hosts=hosts)
 
 
 # ---- Session cookie: base64url(payload JSON) + "." + base64url(HMAC-SHA256) -----------------
@@ -106,7 +147,7 @@ def read_cookie(cfg: AuthConfig, value: str, generation: int, now: Optional[floa
     if int(data.get('exp', 0)) <= now:
         return None
     login = data.get('login')
-    if login not in ROLES:
+    if not isinstance(login, str) or login not in cfg.accounts:  # e.g. an account since removed from .env
         return None
     return login
 
@@ -114,7 +155,7 @@ def read_cookie(cfg: AuthConfig, value: str, generation: int, now: Optional[floa
 # ---- Password check ------------------------------------------------------------------------
 
 def check_password(cfg: AuthConfig, login: str, password: str) -> bool:
-    expected = cfg.passwords.get(login, '')
+    expected = (cfg.accounts.get(login) or {}).get('password', '')
     if not expected or not password:
         return False
     return secrets.compare_digest(password.encode('utf-8'), expected.encode('utf-8'))
@@ -232,5 +273,5 @@ def requires(role: str):
     async def dep(request: Request):
         current = getattr(request.state, 'role', '')
         if not role_allows(current, role):
-            raise HTTPException(403, f'This action needs the {role} role.')
+            raise HTTPException(403, f'This action needs the {ROLE_LABELS.get(role, role)} role.')
     return Depends(dep)

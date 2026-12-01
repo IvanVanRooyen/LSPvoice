@@ -1,4 +1,4 @@
-{#- The documentation index: documents for everyone, then (admins only) the technical documents and recent test runs. -#}
+{#- The documentation index: documents for everyone, then (owners only) the technical documents and recent test runs. -#}
 {% extends "base.html" %}
 {%- block main -%}
 {%- macro card(c) -%}
@@ -10,7 +10,7 @@
 <h2>{{ section['name'] }}</h2><div class="doclist">{% for c in section['cards'] %}{{ card(c) }}{% endfor %}</div>
 {%- endfor -%}
 {%- if technical -%}
-<details class="technical-docs"><summary>Technical documents <span class="pill grey">admins only</span></summary>
+<details class="technical-docs"><summary>Technical documents <span class="pill grey">owners only</span></summary>
 <p class="muted small" style="margin-top:0">How the system is built, run and tested, from the repository's <code>docs/</code> folder. Other roles don't see these.</p>
 {%- for section in technical -%}
 <h3 style="margin:14px 0 8px">{{ section['name'] }}</h3><div class="doclist">{% for c in section['cards'] %}{{ card(c) }}{% endfor %}</div>

@@ -16,7 +16,7 @@
 {%- if issue['status'] != 'dismissed' %}<div class="card"><b>Next steps</b><ol style="margin:6px 0 0;padding-left:20px">
 {%- for text, done in steps %}<li style="{{ 'color:var(--muted);text-decoration:line-through' if done else '' }}">{{ text }}</li>{% endfor -%}
 </ol></div>{% endif -%}
-<div class="card" style="margin-top:12px"><b>Update</b>
+{%- if can('admin') %}<div class="card" style="margin-top:12px"><b>Update</b>
       <form method="post" action="/issues/{{ issue['id'] }}" style="display:grid;gap:8px;margin-top:8px">{{ token_field() }}
         <label>Status <select name="status">{% for s, label in statuses %}<option value="{{ s }}" {{ 'selected' if s == issue['status'] else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <label>Category <select name="category">{% for c in categories %}<option {{ 'selected' if c == issue['category'] else '' }}>{{ c }}</option>{% endfor %}</select></label>
@@ -26,6 +26,6 @@
         <button>Save</button></form>
       <div class="toolbar" style="margin-top:8px">
 {%- if can_make %}<form class="inline" method="post" action="/issues/{{ issue['id'] }}/scenario">{{ token_field() }}<button class="ghost">Make a scenario from this call</button></form>{% endif -%}
-{%- if issue['scenario'] %}<form class="inline" method="post" action="/issues/{{ issue['id'] }}/test">{{ token_field() }}<button>Run {{ issue['scenario'] }} now (≈2¢)</button></form>{% endif -%}
-</div></div></div></div>
+{%- if issue['scenario'] and can('owner') %}<form class="inline" method="post" action="/issues/{{ issue['id'] }}/test">{{ token_field() }}<button>Run {{ issue['scenario'] }} now (≈2¢)</button></form>{% endif -%}
+</div></div>{% endif %}</div></div>
 {%- endblock %}

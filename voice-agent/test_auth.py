@@ -22,9 +22,8 @@ import test_pilot
 import transcripts
 
 TEST_ENV = {'DASHBOARD_SESSION_SECRET': 'x' * 32,
-            'DASHBOARD_PASSWORD_ADMIN': 'admin-pw',
-            'DASHBOARD_PASSWORD_REVIEWER': 'reviewer-pw',
-            'DASHBOARD_PASSWORD_READER': 'reader-pw',
+            # One login per role, named after it, plus a named account (sam) whose login is not a role.
+            'DASHBOARD_ACCOUNTS': 'owner:owner:owner-pw,admin:admin:admin-pw,viewer:viewer:viewer-pw,sam:admin:sam-pw',
             'DASHBOARD_HOSTS': '127.0.0.1:8102,localhost:8102,testserver'}
 
 
@@ -33,7 +32,9 @@ class ConfigTests(unittest.TestCase):
         with patch.dict(os.environ, TEST_ENV):
             cfg = auth.read_config()
         self.assertEqual(cfg.secret, b'x' * 32)
-        self.assertEqual(cfg.passwords['admin'], 'admin-pw')
+        self.assertEqual(cfg.accounts['owner'], {'role': 'owner', 'password': 'owner-pw'})
+        self.assertEqual(cfg.role_of('sam'), 'admin')  # a named account: the login is not the role
+        self.assertEqual(cfg.role_of('nobody'), '')
         self.assertIn('127.0.0.1:8102', cfg.allowed_hosts)
 
     def test_missing_secret(self):
@@ -42,12 +43,24 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 auth.read_config()
 
-    def test_missing_password(self):
-        env = {**TEST_ENV, 'DASHBOARD_PASSWORD_READER': ''}
-        with patch.dict(os.environ, env, clear=False):
-            del os.environ['DASHBOARD_PASSWORD_READER']
-            with self.assertRaises(ValueError):
+    def test_missing_accounts_names_the_old_variables(self):
+        env = {k: v for k, v in TEST_ENV.items() if k != 'DASHBOARD_ACCOUNTS'}
+        with patch.dict(os.environ, {**env, 'DASHBOARD_PASSWORD_ADMIN': 'old'}, clear=True):
+            with self.assertRaises(ValueError) as caught:
                 auth.read_config()
+        self.assertIn('DASHBOARD_ACCOUNTS must be set', str(caught.exception))
+        self.assertIn('DASHBOARD_PASSWORD_ADMIN', str(caught.exception))  # tells an old .env what changed
+
+    def test_accounts_parsing(self):
+        accounts = auth.parse_accounts(' Alex:Owner:p:with:colons , sam:admin:x ,')
+        self.assertEqual(accounts, {'alex': {'role': 'owner', 'password': 'p:with:colons'},
+                                    'sam': {'role': 'admin', 'password': 'x'}})
+        for value, problem in [('alex:owner:', 'no password'), ('alex:reviewer:x', 'has role'),
+                               ('alex:owner:x,alex:viewer:y', 'twice'), ('Al ex:owner:x', 'not a valid login'),
+                               ('sam:admin:x', 'at least one owner'), (' , ', 'at least one')]:
+            with self.assertRaises(ValueError, msg=value) as caught:
+                auth.parse_accounts(value)
+            self.assertIn(problem, str(caught.exception), value)
 
     def test_missing_hosts(self):
         env = {**TEST_ENV, 'DASHBOARD_HOSTS': ''}
@@ -62,29 +75,37 @@ class CookieTests(unittest.TestCase):
         self.cfg = auth.read_config()
 
     def test_round_trip(self):
-        cookie = auth.sign_cookie(self.cfg, 'admin', generation=3)
-        self.assertEqual(auth.read_cookie(self.cfg, cookie, generation=3), 'admin')
+        cookie = auth.sign_cookie(self.cfg, 'owner', generation=3)
+        self.assertEqual(auth.read_cookie(self.cfg, cookie, generation=3), 'owner')
 
     def test_wrong_generation(self):
-        cookie = auth.sign_cookie(self.cfg, 'admin', generation=3)
+        cookie = auth.sign_cookie(self.cfg, 'owner', generation=3)
         self.assertIsNone(auth.read_cookie(self.cfg, cookie, generation=4))
 
     def test_expired(self):
         now = int(time.time()) - auth.SESSION_SECONDS - 10
-        cookie = auth.sign_cookie(self.cfg, 'admin', generation=1, now=now)
+        cookie = auth.sign_cookie(self.cfg, 'owner', generation=1, now=now)
         self.assertIsNone(auth.read_cookie(self.cfg, cookie, generation=1))
 
     def test_tampered_payload(self):
-        cookie = auth.sign_cookie(self.cfg, 'reader', generation=1)
+        cookie = auth.sign_cookie(self.cfg, 'viewer', generation=1)
         payload, sig = cookie.split('.')
         # Flip the last character of the payload: the signature no longer matches.
         bad_payload = payload[:-1] + ('a' if payload[-1] != 'a' else 'b')
         self.assertIsNone(auth.read_cookie(self.cfg, bad_payload + '.' + sig, generation=1))
 
     def test_wrong_secret(self):
-        cookie = auth.sign_cookie(self.cfg, 'admin', generation=1)
-        other = auth.AuthConfig(secret=b'y' * 32, passwords=self.cfg.passwords, allowed_hosts=self.cfg.allowed_hosts)
+        cookie = auth.sign_cookie(self.cfg, 'owner', generation=1)
+        other = auth.AuthConfig(secret=b'y' * 32, accounts=self.cfg.accounts, allowed_hosts=self.cfg.allowed_hosts)
         self.assertIsNone(auth.read_cookie(other, cookie, generation=1))
+
+    def test_removed_account(self):
+        # A cookie stays signed after its account is taken out of DASHBOARD_ACCOUNTS; it must stop working.
+        cookie = auth.sign_cookie(self.cfg, 'sam', generation=1)
+        self.assertEqual(auth.read_cookie(self.cfg, cookie, generation=1), 'sam')
+        fewer = auth.AuthConfig(secret=self.cfg.secret, accounts={k: v for k, v in self.cfg.accounts.items() if k != 'sam'},
+                                allowed_hosts=self.cfg.allowed_hosts)
+        self.assertIsNone(auth.read_cookie(fewer, cookie, generation=1))
 
     def test_malformed_cookie(self):
         self.assertIsNone(auth.read_cookie(self.cfg, '', generation=1))
@@ -130,8 +151,8 @@ class AuditTests(unittest.TestCase):
     def test_append_and_tail(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(auth, 'AUDIT_LOG', Path(tmp) / 'audit.jsonl'):
-                auth.audit('login_ok', login='admin', ip='1.2.3.4', detail='x')
-                auth.audit('setting_change', login='admin', ip='1.2.3.4', key='effort', from_value='low', to_value='medium')
+                auth.audit('login_ok', login='owner', ip='1.2.3.4', detail='x')
+                auth.audit('setting_change', login='owner', ip='1.2.3.4', key='effort', from_value='low', to_value='medium')
                 entries = auth.recent_audit(10)
                 self.assertEqual(len(entries), 2)
                 self.assertEqual(entries[0]['action'], 'login_ok')
@@ -141,14 +162,14 @@ class AuditTests(unittest.TestCase):
 
 class RoleCheckTests(unittest.TestCase):
     def test_hierarchy(self):
-        self.assertTrue(auth.role_allows('admin', 'reader'))
-        self.assertTrue(auth.role_allows('admin', 'reviewer'))
-        self.assertTrue(auth.role_allows('admin', 'admin'))
-        self.assertTrue(auth.role_allows('reviewer', 'reader'))
-        self.assertFalse(auth.role_allows('reviewer', 'admin'))
-        self.assertFalse(auth.role_allows('reader', 'reviewer'))
-        self.assertFalse(auth.role_allows('', 'reader'))
-        self.assertFalse(auth.role_allows('admin', 'bogus'))
+        self.assertTrue(auth.role_allows('owner', 'viewer'))
+        self.assertTrue(auth.role_allows('owner', 'admin'))
+        self.assertTrue(auth.role_allows('owner', 'owner'))
+        self.assertTrue(auth.role_allows('admin', 'viewer'))
+        self.assertFalse(auth.role_allows('admin', 'owner'))
+        self.assertFalse(auth.role_allows('viewer', 'admin'))
+        self.assertFalse(auth.role_allows('', 'viewer'))
+        self.assertFalse(auth.role_allows('owner', 'bogus'))
 
 
 class EndToEndTests(unittest.TestCase):
@@ -187,7 +208,7 @@ class EndToEndTests(unittest.TestCase):
         return self.client.post('/auth/login', data={'login': login, 'password': password, 'next': '/'}, follow_redirects=False)
 
     def test_sign_in_sets_cookie_and_redirects(self):
-        response = self._login('admin', 'admin-pw')
+        response = self._login('owner', 'owner-pw')
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers['location'], '/')
         self.assertIn(auth.SESSION_COOKIE, response.cookies)
@@ -195,7 +216,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(home.status_code, 200)
 
     def test_wrong_password_returns_401(self):
-        response = self._login('admin', 'nope')
+        response = self._login('owner', 'nope')
         self.assertEqual(response.status_code, 401)
         self.assertNotIn(auth.SESSION_COOKIE, response.cookies)
 
@@ -208,14 +229,14 @@ class EndToEndTests(unittest.TestCase):
         response = self.client.post('/settings', data={'key': 'effort', 'value': 'medium'})
         self.assertEqual(response.status_code, 401)
 
-    def test_reader_cannot_change_settings(self):
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'reader', auth.current_generation()))
-        # Reader can see settings but not change them.
+    def test_viewer_cannot_change_settings(self):
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'viewer', auth.current_generation()))
+        # A viewer can see settings but not change them.
         self.assertEqual(self.client.get('/settings').status_code, 200)
         self.assertEqual(self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'}).status_code, 403)
 
     def test_knowledge_page_groups_sources_and_hides_admin_actions(self):
-        for role, admin in [('reader', False), ('admin', True)]:
+        for role, admin in [('viewer', False), ('owner', True)]:
             self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))
             page = self.client.get('/knowledge').text
             for text in ('Always known to the assistant', 'Screen guides', 'Not used by the assistant',
@@ -226,10 +247,10 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn('<title>LSPcare entertainment prices', source)  # the name, not the ID
             self.assertEqual('/knowledge/KB-PRICES/edit' in source, admin and dashboard.EDITING, role)
             if not admin:
-                self.assertNotIn('action="/tests/run"', source)  # running tests is admin-only
+                self.assertNotIn('action="/tests/run"', source)  # running tests is owner-only
 
     def test_technical_documents_are_for_admins_only(self):
-        for role, admin in [('reader', False), ('reviewer', False), ('admin', True)]:
+        for role, admin in [('viewer', False), ('admin', False), ('owner', True)]:
             self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))
             page = self.client.get('/docs').text
             self.assertIn('/docs/view/assistant-capabilities.md', page, role)
@@ -240,36 +261,36 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual(self.client.get('/docs/file/technical-reference.pdf').status_code, 200 if admin else 404, role)
 
     def test_overview_shows_only_the_actions_the_role_may_use(self):
-        for role, shown in [('reader', False), ('reviewer', False), ('admin', True)]:
+        for role, shown in [('viewer', False), ('admin', False), ('owner', True)]:
             self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), role, auth.current_generation()))
             page = self.client.get('/').text
-            self.assertEqual('action="/reviews/run"' in page, shown, role)  # running a review is admin-only
+            self.assertEqual('action="/reviews/run"' in page, shown, role)  # running a review is owner-only
             self.assertEqual('href="/settings">Change settings' in page, shown, role)
 
-    def test_reviewer_can_review_and_cannot_change_settings(self):
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'reviewer', auth.current_generation()))
+    def test_admin_can_triage_and_cannot_change_settings(self):
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'admin', auth.current_generation()))
         self.assertEqual(self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'}).status_code, 403)
         self.assertEqual(self.client.post('/reviews/run', data={'token': dashboard.TOKEN}).status_code, 403)
         self.assertEqual(self.client.post('/tests/run', data={'token': dashboard.TOKEN}).status_code, 403)
-        # Reviewer can mark issues and post reviews. We don't care about the exact 200/400 here,
+        # An admin can mark issues and post reviews. We don't care about the exact 200/400 here,
         # only that it isn't 403 from the role check.
         for url in ['/issues/new']:
             response = self.client.post(url, data={'token': dashboard.TOKEN, 'title': 'x'})
             self.assertNotEqual(response.status_code, 403, url)
 
-    def test_reader_cannot_see_admin_page(self):
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'reader', auth.current_generation()))
+    def test_viewer_cannot_see_accounts_page(self):
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'viewer', auth.current_generation()))
         self.assertEqual(self.client.get('/admin').status_code, 403)
 
-    def test_admin_page_shows_logins_and_audit(self):
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'admin', auth.current_generation()))
+    def test_accounts_page_shows_logins_and_audit(self):
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(auth.read_config(), 'owner', auth.current_generation()))
         page_text = self.client.get('/admin').text
-        self.assertIn('admin', page_text); self.assertIn('reviewer', page_text); self.assertIn('reader', page_text)
+        self.assertIn('owner', page_text); self.assertIn('admin', page_text); self.assertIn('viewer', page_text)
         self.assertIn('Sign everyone out', page_text)
 
     def test_invalidate_sessions_signs_everyone_out(self):
         cfg = auth.read_config()
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(cfg, 'admin', auth.current_generation()))
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(cfg, 'owner', auth.current_generation()))
         before = auth.current_generation()
         response = self.client.post('/admin/invalidate-sessions', data={'token': dashboard.TOKEN}, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
@@ -277,13 +298,13 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(auth.current_generation(), before + 1)
         # The old cookie no longer works: next GET redirects to /login. TestClient keeps the cookie, but
         # the generation has changed so the server treats it as invalid.
-        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(cfg, 'admin', before))
+        self.client.cookies.set(auth.SESSION_COOKIE, auth.sign_cookie(cfg, 'owner', before))
         follow = self.client.get('/', follow_redirects=False)
         self.assertEqual(follow.status_code, 303)
         self.assertTrue(follow.headers['location'].startswith('/login'))
 
     def test_logout_clears_cookie(self):
-        self._login('admin', 'admin-pw')
+        self._login('owner', 'owner-pw')
         response = self.client.post('/auth/logout', follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers['location'], '/login')
@@ -292,7 +313,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn(auth.SESSION_COOKIE, set_cookie)
 
     def test_audit_records_sign_in_and_setting_change(self):
-        self._login('admin', 'admin-pw')
+        self._login('owner', 'owner-pw')
         self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'}, follow_redirects=False)
         entries = auth.recent_audit(50)
         actions = [e['action'] for e in entries]
@@ -306,7 +327,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn('Sign in', response.text)
 
     def test_next_restricted_to_same_site(self):
-        response = self.client.post('/auth/login', data={'login': 'admin', 'password': 'admin-pw', 'next': 'https://evil/x'},
+        response = self.client.post('/auth/login', data={'login': 'owner', 'password': 'owner-pw', 'next': 'https://evil/x'},
                                     follow_redirects=False)
         self.assertEqual(response.status_code, 303); self.assertEqual(response.headers['location'], '/')
 

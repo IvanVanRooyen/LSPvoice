@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 {%- block main -%}
 <h1>Reviews</h1><p class="muted">The judge marks each new call against the agent's rules (about 1 cent per call, capped).</p>
-    <form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button>Review new calls</button></form>
+    {%- if can('owner') %}<form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button>Review new calls</button></form>{% endif %}
     <div style="display:grid;grid-template-columns:180px 1fr;gap:18px;margin-top:14px"><div><b>Past reviews</b><ul>
 {%- for p in reports -%}
 <li><a href="/reviews?file={{ p.name }}">{{ p.stem[:8] }} {{ p.stem[9:11] }}:{{ p.stem[11:13] }}</a></li>

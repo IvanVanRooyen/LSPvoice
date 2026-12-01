@@ -1,14 +1,17 @@
-{#- Admin only: the logins, signing everyone out, and the audit log. -#}
+{#- Owner only: the accounts, signing everyone out, and the audit log. -#}
 {% extends "base.html" %}
 {%- block main -%}
-<h1>Admin</h1>
+<h1>Accounts</h1>
     <h2>Logins</h2>
     <table><tr><th>Username</th><th>Role</th></tr>
-      <tr><td>admin</td><td>admin</td></tr>
-      <tr><td>reviewer</td><td>reviewer</td></tr>
-      <tr><td>reader</td><td>reader</td></tr>
+{%- for a in accounts %}
+      <tr><td>{{ a['login'] }}</td><td>{{ a['role'] }}</td></tr>
+{%- endfor %}
     </table>
-    <p class="muted">Passwords are stored in <code>.env</code> on the server, owner-only.</p>
+    <p class="muted">Viewer: reads every page except the technical documents. Admin: also triages issues, reviews a
+    single call and makes test scenarios. Owner: everything, including settings, test runs and reviews, and this page.</p>
+    <p class="muted">Accounts and passwords are set in <code>DASHBOARD_ACCOUNTS</code> in <code>.env</code> on the server
+    (<code>login:role:password</code>, comma-separated); restart the dashboard after a change.</p>
     <h2>Sessions</h2>
     <p>Current session generation: <code>{{ generation }}</code>. All live cookies carry this number;
     bumping it signs everyone out, including you.</p>

@@ -12,14 +12,14 @@
 {%- for s in rows %}<tr id="{{ s['key'] }}"><td style="width:42%"><b>{{ s['label'] }}</b> {% if s['state'] == 'unset' %}<span class="pill grey">default</span>{% elif s['state'] == 'changed' %}<span class="pill info">changed</span>{% else %}<span class="pill grey">default value</span>{% endif %} {% if s['care'] %}<span class="pill warn">needs care</span>{% endif %}
           <div class="muted">{{ s['about'] }}</div><div class="muted" style="font-size:11.5px"><code>{{ s['key'] }}</code> · default {{ s['default'] or '–' }}
           {% if s['changed_at'] %} · last changed {{ s['changed_at']|when }}{% endif %}</div></td>
-          <td><form method="post" action="/settings" class="toolbar" style="margin:0">{{ token_field() }}<input type="hidden" name="key" value="{{ s['key'] }}">
-          {{ field(s) }}<button>Save</button></form></td></tr>{% endfor %}</table>
+          <td>{% if can('owner') %}<form method="post" action="/settings" class="toolbar" style="margin:0">{{ token_field() }}<input type="hidden" name="key" value="{{ s['key'] }}">
+          {{ field(s) }}<button>Save</button></form>{% else %}<code>{{ s['current'] or s['default'] or '–' }}</code>{% endif %}</td></tr>{% endfor %}</table>
 {%- endfor %}
     <h2>Change history</h2>
 {%- if history %}<table><tr><th>When</th><th>Setting</th><th>Change</th><th></th></tr>
 {%- for x in history %}<tr><td>{{ x['at']|when }}</td><td>{{ x['label'] }}</td>
         <td><code>{{ x['old'] or 'default' }}</code> → <code>{{ x['new'] or 'default' }}</code></td>
-        <td>{% if x['undo'] %}<form method="post" action="/settings" class="inline">{{ token_field() }}<input type="hidden" name="key" value="{{ x['key'] }}">
+        <td>{% if x['undo'] and can('owner') %}<form method="post" action="/settings" class="inline">{{ token_field() }}<input type="hidden" name="key" value="{{ x['key'] }}">
           <input type="hidden" name="value" value="{{ x['old'] }}"><button class="ghost">Undo</button></form>{% endif %}</td></tr>{% endfor -%}
 </table>
 {%- else %}<p class="muted">No changes made from the dashboard yet.</p>{% endif %}

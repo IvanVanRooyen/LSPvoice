@@ -39,7 +39,7 @@
 </p></div>{% endif -%}
 {%- for w in warnings %}<div class="notice">{{ w }}</div>{% endfor %}
     <div class="toolbar" style="margin-top:14px"><h2 style="margin:0">By scenario</h2><span style="flex:1"></span>
-{%- if rerun %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ rerun|join(',') }}"><input type="hidden" name="repeat" value="2"><input type="hidden" name="budget" value="0.50"><button>Re-run the {{ rerun|length }} failing scenario{{ 's' if rerun|length != 1 else '' }} twice</button></form>{% endif -%}
+{%- if rerun and can('owner') %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ rerun|join(',') }}"><input type="hidden" name="repeat" value="2"><input type="hidden" name="budget" value="0.50"><button>Re-run the {{ rerun|length }} failing scenario{{ 's' if rerun|length != 1 else '' }} twice</button></form>{% endif -%}
 </div>
     <table><tr><th>Change</th><th>ID</th><th>Scenario</th><th>Before</th><th>After</th><th>First word (after, change)</th><th>Cost (after, change)</th></tr>
     {% for r in rows -%}

@@ -16,7 +16,7 @@
         <div class="card" style="margin-top:12px"><b>Tests that cover it</b>
           {% if scenarios %}<ul>{% for s in scenarios[:12] %}<li><code>{{ s['id'] }}</code> {{ s['title'] }}</li>{% endfor %}</ul>{% else %}<p class="muted">No scenario names this source.</p>{% endif %}
           {% if checks %}<p class="muted">Knowledge checks: {{ checks|map(attribute='check_id')|join(', ') }}</p>{% endif -%}
-          {%- if scenarios and can('admin') %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ scenarios[:12]|map(attribute='id')|join(',') }}"><button>Run the {{ [scenarios|length, 12]|min }} related scenario{{ 's' if scenarios|length != 1 else '' }}</button></form>{% endif %}</div>
+          {%- if scenarios and can('owner') %}<form method="post" action="/tests/run" class="inline">{{ token_field() }}<input type="hidden" name="only" value="{{ scenarios[:12]|map(attribute='id')|join(',') }}"><button>Run the {{ [scenarios|length, 12]|min }} related scenario{{ 's' if scenarios|length != 1 else '' }}</button></form>{% endif %}</div>
         <div class="card" style="margin-top:12px"><b>History</b>
 {%- if history %}<ul>{% for h in history %}<li><b>v{{ h['version'] }}</b> {{ h['date'] }} · {{ h['approved_by'] }}: {{ h['note'] }}</li>{% endfor %}</ul>{% else %}<p class="muted">No dashboard edits yet.</p>{% endif %}
           {% if archive %}<p class="muted">Earlier versions kept in content/archive: {{ archive|join(', ') }}</p>{% endif %}</div></div></div>

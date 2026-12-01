@@ -25,9 +25,8 @@ import transcripts
 
 # Fixed secret and passwords for the test environment; real values live in .env on the server.
 TEST_ENV = {'DASHBOARD_SESSION_SECRET': 'x' * 32,
-            'DASHBOARD_PASSWORD_ADMIN': 'admin-pw',
-            'DASHBOARD_PASSWORD_REVIEWER': 'reviewer-pw',
-            'DASHBOARD_PASSWORD_READER': 'reader-pw',
+            # One login per role, named after it, plus a named account (sam) whose login is not a role.
+            'DASHBOARD_ACCOUNTS': 'owner:owner:owner-pw,admin:admin:admin-pw,viewer:viewer:viewer-pw,sam:admin:sam-pw',
             'DASHBOARD_HOSTS': '127.0.0.1:8102,localhost:8102,testserver'}
 
 
@@ -64,7 +63,7 @@ class DashboardTests(unittest.TestCase):
         for p in self.patches:
             p.start(); self.addCleanup(p.stop)
         self.client = TestClient(dashboard.app, base_url='http://127.0.0.1:8102')
-        sign_in(self.client, 'admin')
+        sign_in(self.client, 'owner')
         self.root = root
 
     def make_call(self, open_call=False):
@@ -150,7 +149,7 @@ class DashboardTests(unittest.TestCase):
         # A listed Host still requires a signed-in session.
         other = TestClient(dashboard.app, base_url='http://localhost:8102')
         self.assertEqual(other.get('/knowledge', follow_redirects=False).status_code, 303)
-        sign_in(other, 'admin')
+        sign_in(other, 'owner')
         self.assertEqual(other.get('/knowledge').status_code, 200)
 
     def test_stylesheets_and_scripts_are_public_versioned_files(self):
@@ -543,6 +542,31 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('<ol>\n<li>one</li>', html); self.assertIn('href="/docs/view/flows.md"', html)
         self.assertNotIn('javascript:', html.replace('bad', '')); self.assertIn('<i>it</i>', html)
         self.assertIn('<td>&lt;i&gt;</td>', html)
+
+    def test_each_role_sees_only_the_actions_it_may_use(self):
+        """Viewer, admin (a named account, sam) and owner: a form for an action the role can't use is
+        hidden, not shown only to fail with 403. The routes check the role as well."""
+        path = self.make_call()
+        issues.add('Example issue')
+        owner_only = ['action="/reviews/run"', 'action="/tests/run"', 'action="/settings"']
+        admin_and_up = ['action="/issues/bulk"', 'action="/issues/new"', 'name="ids"', 'Review this call', 'Turn into a test']
+        for login, label in [('viewer', 'Viewer'), ('sam', 'Admin'), ('owner', 'Owner')]:
+            sign_in(self.client, login)
+            pages = ''.join(self.client.get(url).text for url in ['/reviews', '/tests', '/settings', '/issues', f'/calls/{path.stem}'])
+            for marker in owner_only:
+                self.assertEqual(marker in pages, login == 'owner', (login, marker))
+            for marker in admin_and_up:
+                self.assertEqual(marker in pages, login != 'viewer', (login, marker))
+            self.assertIn(f'<b>{login}</b><span>{label}</span>', self.client.get('/').text)  # the sidebar badge
+            self.assertEqual(self.client.get('/admin').status_code, 200 if login == 'owner' else 403, login)
+        accounts = self.client.get('/admin').text  # still signed in as the owner
+        self.assertIn('<h1>Accounts</h1>', accounts)
+        self.assertIn('<tr><td>sam</td><td>Admin</td></tr>', accounts)
+        self.assertNotIn('sam-pw', accounts)  # passwords are never shown
+        sign_in(self.client, 'sam')
+        refused = self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'})
+        self.assertEqual(refused.status_code, 403)
+        self.assertIn('needs the Owner role', refused.text)
 
 
 if __name__ == '__main__':
