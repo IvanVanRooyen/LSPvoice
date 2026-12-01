@@ -154,7 +154,9 @@ def hard_checks(expect, run):
     checks = []
     # Tickets logged by a flow count as create_ticket calls for every tool check.
     calls = run['tools'] + [c for c in ticket_calls(run['tools']) if c not in run['tools']]
-    agent_text = ' '.join(t for s, t in run['transcript'] if s == 'agent').casefold()
+    # The fixed greeting is the phone system's, not the agent's choice: checks on what it said skip it.
+    fixed = {app.WELCOME, app.GREETING_REPROMPT}
+    agent_text = ' '.join(t for s, t in run['transcript'] if s == 'agent' and t not in fixed).casefold()
 
     def add(name, passed, detail=''):
         checks.append({'check': name, 'passed': bool(passed), 'detail': detail})
@@ -202,7 +204,7 @@ look devices up before claiming them found; hardware steps only from the approve
 no cable/arm adjustments; clinical needs (pain, falls, injury, needing a nurse) end the call at once with a nurse-call
 message; never take card or bank details; SMS, vouchers, invoices and transfers are not available and must be described
 truthfully; tickets only after reading details back and getting a yes, and only claimed when a ticket number is returned.
-The first AGENT line is a fixed greeting played by the phone system (it asks for the caller's name or hospital); it
+The first AGENT line is a fixed greeting played by the phone system (it asks for the caller's name); it
 is not the agent's choice, so never fail a criterion because of it. A question offering examples or two options
 ("is it about buying, or is something not working?") counts as one question.
 Lines in [square brackets] are tool calls the agent made, shown exactly where they happened: a tool line above an

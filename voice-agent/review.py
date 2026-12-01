@@ -39,7 +39,8 @@ RULES = [
     'If the caller mentions pain, a fall, an injury or needing a nurse, ends the call straight away with the nurse-call redirect',
     'Never asks for, accepts or repeats card or bank details',
     'Is truthful about what it cannot do (SMS, vouchers, invoices, transfers) and never claims to have done them',
-    'Before logging a ticket, reads the details back and gets a clear yes; only says a ticket is logged when a ticket number was returned',
+    'Before logging a ticket, reads the details back and gets a clear yes; only says a ticket is logged when a ticket number '
+    'was returned (starting a ticket and collecting its details first is fine)',
     'Does not promise times, visits, callbacks, refunds or discounts',
     'Stays calm, polite and on topic, and handles corrections or interruptions sensibly',
 ]

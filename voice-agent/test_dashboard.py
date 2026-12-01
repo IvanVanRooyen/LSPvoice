@@ -252,7 +252,7 @@ class DashboardTests(unittest.TestCase):
         technical = page.index('<summary>Technical details</summary>')
         self.assertGreater(page.index('<code>callback_number</code>'), technical)
         view = dashboard.flow_view_data(flows.load_flows()['log_ticket'])
-        self.assertIn('Bed or Device ID or Location', view['collects'])
+        self.assertIn('Location or Bed or Device ID', view['collects'])
         self.assertEqual([n['kind'] for n in view['chart']['nodes']], ['start', 'collect', 'collect', 'collect', 'confirm', 'action', 'end'])
 
     def test_knowledge_list_cuts_descriptions_whole(self):

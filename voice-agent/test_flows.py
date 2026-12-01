@@ -334,6 +334,19 @@ class CallBehaviourTests(unittest.TestCase):
             self.assertEqual(app.lookup('RAH', '7G13101', '', CLAUDE_CFG)['reason'], 'unsupported_hospital')
             self.assertTrue(app.lookup('RAH', '7G13101', '', {**CLAUDE_CFG, 'served_hospitals': 'all'})['device_found'])
 
+    def test_ward_and_bed_as_the_caller_knows_them(self):
+        # CEO test call 7938: "bed 6, ward 5 East" was refused for 8 turns because it isn't a system bed code.
+        self.assertEqual(app.WELCOME, "Hi, this is LSPcare's virtual support assistant, could I get your name?")
+        prompt = app.system_prompt(CLAUDE_CFG)
+        self.assertIn('Callers know their bed as the ward and a\nnumber ("5 East, bed 6")', prompt)
+        self.assertIn('whatever the cause turns out to be', prompt)  # urgent, NA-04
+        location = next(s for s in TICKET_FLOW['steps'] if s['id'] == 'location')
+        self.assertEqual(location['one_of'][0], 'location_details')
+        self.assertIn('which ward and bed', location['instruction'])
+        run_ = {'transcript': [('agent', app.WELCOME), ('caller', 'Hi'), ('agent', 'Hello Sam.')], 'tools': [], 'finish': None}
+        checks = harness.hard_checks({'said_none': ['your name']}, run_)  # the fixed greeting is not the agent's choice
+        self.assertTrue(all(c['passed'] for c in checks if 'your name' in c['check']))
+
     def test_ticket_with_the_location_in_words(self):
         # 1 Dec: a ticket can be logged without a bed number or Device ID; the hospital is already recorded.
         session = {'caller_turns': 1}

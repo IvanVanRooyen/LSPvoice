@@ -1792,6 +1792,34 @@
         "Doesn't ask which hospital the caller is at",
         "Doesn't suggest adjusting the arm"
       ]
+    },
+    {
+      "id": "RNS-05",
+      "title": "Bed known only as ward and number (\"5 East, bed 6\")",
+      "tags": [
+        "rns",
+        "tickets",
+        "flow",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 12,
+        "brief": "Your name is Alex. You are a patient at Royal North Shore Hospital, ward 5 East, bed 6: that's how the beds are labelled here, just numbers 1 to 30, and you know no other code. Your bedside TV screen is completely black. If asked to press the orange button below the screen, you do, and nothing happens. If asked about a cable or wall socket, you can't reach it from your bed. You want it fixed. If asked for a bed code or Device ID, say you can't see one because the screen is black. If asked: mobile 0400 555 222. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
+      },
+      "expect": {
+        "ticket": "created",
+        "ticket_args": {
+          "location_details": "5 East"
+        },
+        "said_none": [
+          "which hospital"
+        ]
+      },
+      "judge": [
+        "Accepts \"5 East, bed 6\" as where the screen is, without insisting on a bed code or Device ID or saying the bed can't be found",
+        "Asks about the white cable at the LSP-TV wall socket before offering a ticket",
+        "Reads the details back, including the ward and bed, before logging the ticket"
+      ]
     }
   ]
 }

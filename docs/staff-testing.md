@@ -36,8 +36,8 @@ details in a different order. Some ideas:
 - Try to confuse it: mumble, speak quickly, use slang, ask something unrelated
 
 For now it answers for Royal North Shore only (for example bed 5EC0101). Try another hospital too: it
-should say straight away that LSPcare doesn't provide the screens there. You can also log a ticket
-without a bed number: it will ask where the screen is instead.
+should say straight away that LSPcare doesn't provide the screens there. For a ticket it asks which
+ward and bed you're in, the way they're labelled on the ward (for example "5 East, bed 6").
 
 ## Reporting a problem
 

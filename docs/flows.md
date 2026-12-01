@@ -187,6 +187,18 @@ status note arrives at the start of the next turn). The system prompt now says t
 recorded twice, both written by the agent from the caller's words, and never asked for again.
 Scenario `TIX-03` repeats the call.
 
+### CEO test call 7938 and the RNS check run (1 Dec)
+
+The CEO's call (on the version before the RNS changes) was refused a ticket after about 8 turns: he
+knew his bed as "5 East, bed 6", which is how beds are labelled on the ward (numbers 1 to 30), not
+the system's bed code (5EC0101). The location step now asks for the ward and bed as the caller knows
+them and records that as the location (`location_details`); a bed code or Device ID only if the
+caller reads one out (flow v1.3, scenario RNS-05). The greeting asks for the name only. The screen
+guide (v1.4) doesn't ask "completely black?" when the caller has said so, and when the patient can't
+reach the LSP-TV socket suggests ward staff check it and offers a ticket. Urgent is set whenever the
+caller paid and it isn't working, whatever the cause. The harness's checks on what the agent said
+skip the fixed greeting, and the review no longer counts starting a ticket as logging one.
+
 ### Royal North Shore deployment (1 Dec)
 
 Deployed at Royal North Shore only, where every screen is the 15.6-inch LSPC15mf. New settings

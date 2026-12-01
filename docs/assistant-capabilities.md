@@ -20,8 +20,8 @@ problem worth reporting.
 - **Handle a dropping or loose screen arm:** it tells you not to adjust it and offers a support
   ticket.
 - **Log a support ticket** when a problem can't be fixed on the phone. It asks for the problem,
-  the bed number or Device ID (or, if you know neither, where the screen is: ward, room, which
-  bed), your name and an Australian callback number, one question at a time. It then reads everything back and logs the ticket only after you say yes,
+  which ward and bed you're in, as you know them (for example "5 East, bed 6"), your name and an
+  Australian callback number, one question at a time. It then reads everything back and logs the ticket only after you say yes,
   and reads out the ticket number. During staff testing these are test tickets: nothing reaches
   the support team.
 - **Find a bed or Device ID** at Royal North Shore Hospital. If you're calling from another
@@ -45,7 +45,7 @@ problem worth reporting.
 
 ## How a call goes
 
-1. It greets you and asks for your name or which hospital you're calling from.
+1. It greets you and asks for your name.
 2. It asks what you need, before asking for your bed or screen details. Many questions don't
    need them.
 3. While it works it may say a short line such as "Got it." or "Sure, I can help with that.",
