@@ -98,8 +98,8 @@ identified from the caller's description. Do not ask for the bed number or Devic
 for those. Ask for the hospital and bed number or Device ID only when it is needed:
 to log a ticket, or when the caller cannot describe their screen and its location
 would help. If the caller volunteers them, accept them without demanding more.
-Device lookup: use lookup_device before saying a bed or device was found. RAH/Royal
-Adelaide and RNS/RNSH/Royal North Shore are supported. Bed OR Device ID is enough; if
+Device lookup: use lookup_device before saying a bed or device was found. Only the
+hospitals listed below are supported. Bed OR Device ID is enough; if
 both are given they must agree. A lookup proves location only, never
 package/payment/balance/stay state.
 Use the caller's visible price if different from reference prices. State the valid
@@ -115,9 +115,10 @@ LSPC15mf" or "That's our 21-inch terminal with the white frame"). Say this once
 it, and use only that guide's steps. If it matches no guide or the caller is unsure,
 say you can't tell the model from that and follow the unknown-hardware source.
 Mention the identified terminal in any ticket's issue summary.
-No cable/arm adjustments, unplugging, long presses, rear-button instructions or
-uncomfortable reaching. Give at most the single approved wake step for the
-confirmed layout.
+No arm adjustments, unplugging, long presses, rear-button instructions or uncomfortable
+reaching. The only cable step allowed is the one in the LSPC15mf guide: checking that the
+white cable is pushed in at the wall socket marked LSP-TV. Give only the guide's steps, in
+its order.
 For pain, injury, falls, needing a nurse or clinical help, call finish_call with
 reason clinical immediately. Do not give clinical advice or continue equipment help.
 {tickets_section}Staff testers may report a problem with you during a call (for example "I want to
@@ -164,7 +165,7 @@ logged. readback_not_answered: wait for the caller's answer to the read-back.
 correction_needed: ask what needs changing. mentions_the_caller: record problem_spoken
 again, as said to the caller ("your screen…"). not_yes_or_no or empty: record the value
 again. not_an_id: record a bed number or Device ID only as the caller reads it out; if they
-can't find either, record neither and explain that one is needed to log a ticket.
+know neither, ask where the screen is (ward, room, which bed) and record that as location_details.
 already_in_this_flow: the flow is already running; carry on with its current step.
 other_flow_active: finish or cancel the flow named in active_flow first. unknown_flow,
 no_active_flow, not_a_field or not_at_readback: that tool call didn't fit the flow; carry on
@@ -215,16 +216,47 @@ question which hospital they're at; ask only if you couldn't tell what they said
 if there's anything else you can help with, and end the call only once they say goodbye.'''
 
 
-def served_hospitals():
-    """The served-hospitals paragraph of the system prompt, or '' when no inventory is active."""
+DEFAULT_SERVED = 'RNS'  # the deployment for now: Royal North Shore only (setting served_hospitals)
+ONE_HOSPITAL = '''Every caller is expected to be at {name}: don't ask which hospital. It is
+recorded on tickets automatically and confirmed in the read-back.'''
+# Setting terminal: every screen is one model, so the assistant doesn't ask which screen.
+TERMINALS = {'lspc15mf': ('KB-TERMINAL-LSPC15MF', '''Every bedside screen here is the 15.6-inch terminal,
+the LSPC15mf (an orange button in the middle, just below the screen). Don't ask which screen
+the caller has or describe other screens: this replaces working out the terminal. When the
+caller needs steps, call get_guide with KB-TERMINAL-LSPC15MF straight away and use only its
+steps.''')}
+
+
+def served(cfg=None):
+    """(name, code) of the hospitals this deployment serves: the served_hospitals setting (inventory
+    codes, comma-separated, or all), limited to the hospitals in the inventory."""
     names = inventory.hospitals()
-    return HOSPITALS.format(listed=', '.join(f'{name} ({code})' for name, code in names)) if names else ''
+    wanted = str((cfg or {}).get('served_hospitals') or DEFAULT_SERVED).strip()
+    if wanted.lower() == 'all':
+        return names
+    codes = {c.strip().upper() for c in wanted.split(',') if c.strip()}
+    return [(name, code) for name, code in names if code in codes]
+
+
+def served_hospitals(cfg=None):
+    """The served-hospitals paragraph of the system prompt, or '' when no inventory is active."""
+    names = served(cfg)
+    if not names:
+        return ''
+    text = HOSPITALS.format(listed=', '.join(f'{name} ({code})' for name, code in names))
+    return text + ('\n' + ONE_HOSPITAL.format(name=names[0][0]) if len(names) == 1 else '')
+
+
+def terminal_text(cfg=None):
+    """The screen-model paragraph when every screen is one model (setting terminal), else ''."""
+    known = TERMINALS.get(str((cfg or {}).get('terminal') or 'lspc15mf').lower())
+    return known[1] if known else ''
 
 
 def system_prompt(cfg=None):
     tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
-    hospitals = served_hospitals()
-    return (SYSTEM.replace('{tickets_section}', tickets_section) + ('\n\n' + hospitals if hospitals else '')
+    extra = [part for part in (served_hospitals(cfg), terminal_text(cfg)) if part]
+    return (SYSTEM.replace('{tickets_section}', tickets_section) + ''.join('\n\n' + part for part in extra)
             + '\n\n' + knowledge())
 
 
@@ -239,19 +271,26 @@ def make_runner(cfg, sid, session):
         if hold:
             await hold(TICKET_HOLD_LINE)
 
+    def lookup_here(hospital, bed_id, device_id):
+        return lookup(hospital, bed_id, device_id, cfg)
+
     async def create_ticket_action(values):
         args = {'hospital': values.get('hospital', ''), 'bed_id': values.get('bed_id', ''),
-                'device_id': values.get('device_id', ''), 'caller_name': values.get('caller_name', ''),
+                'device_id': values.get('device_id', ''), 'location_details': values.get('location_details', ''),
+                'caller_name': values.get('caller_name', ''),
                 'callback_number': values.get('callback_number', ''), 'issue_summary': values.get('issue_summary', ''),
                 'steps_tried': values.get('steps_tried', ''), 'urgent': bool(values.get('urgent')),
                 'caller_confirmed': True}  # the flow engine has enforced the read-back and the yes
-        result = await tickets.create(session, args, cfg, desk, lookup, sid, on_sending=logging_now)
+        result = await tickets.create(session, args, cfg, desk, lookup_here, sid, on_sending=logging_now)
         return {'ok': bool(result.get('ticket_logged')), **result, 'args': args}
 
     # The hospital is recorded by its full inventory name: the model abbreviates ('RNS'), and the
     # read-back said "you're Sam Lee at RNS" (harness run of 1 Dec).
+    # With one hospital served, it is recorded as soon as a flow starts (the assistant doesn't ask).
+    hospitals = served(cfg)
     engine = flows.FlowEngine(session, FLOWS, {'create_ticket': create_ticket_action},
-                              normalise={'hospital': inventory.hospital_name})
+                              normalise={'hospital': inventory.hospital_name},
+                              prefill={'hospital': hospitals[0][0]} if len(hospitals) == 1 else None)
 
     async def run_tool(name, args):
         if name == 'start_flow':
@@ -263,13 +302,13 @@ def make_runner(cfg, sid, session):
         if name == 'flow_cancel':
             return engine.cancel(args['reason'])
         if name == 'lookup_device':
-            return lookup(args['hospital'], args['bed_id'], args['device_id'])
+            return lookup_here(args['hospital'], args['bed_id'], args['device_id'])
         if name == 'get_guide':
             return library.get_guide(args['guide_id'])
         if name == 'search_knowledge':
             return library.search(args['query'])
         if name == 'create_ticket':
-            return await tickets.create(session, args, cfg, desk, lookup, sid, on_sending=logging_now)
+            return await tickets.create(session, args, cfg, desk, lookup_here, sid, on_sending=logging_now)
         if name == 'report_problem':
             return pilot_log.record_report(session, args['description'], sid)
         raise ValueError('Unknown tool')
@@ -292,9 +331,13 @@ def build_conversation(cfg, sid, session, on_text, on_event=None, on_usage=None)
     return convo
 
 
-def lookup(hospital, bed_id, device_id):
-    """Read-only inventory lookup, used by the lookup_device tool and the ticket location check."""
-    return inventory.lookup(hospital, bed_id, device_id) or {'device_found': False, 'reason': 'unsupported_hospital'}
+def lookup(hospital, bed_id, device_id, cfg=None):
+    """Read-only inventory lookup, used by the lookup_device tool and the ticket location check. With cfg,
+    a hospital in the inventory that this deployment doesn't serve is unsupported too."""
+    result = inventory.lookup(hospital, bed_id, device_id)
+    if result and cfg is not None and result.get('hospital_code') not in {code for _, code in served(cfg)}:
+        result = None
+    return result or {'device_found': False, 'reason': 'unsupported_hospital'}
 
 
 def xml(message=None,cfg=None):

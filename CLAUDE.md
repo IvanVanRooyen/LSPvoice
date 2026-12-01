@@ -80,6 +80,14 @@ export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
   `docker compose exec agent python harness.py --only TIX-01 --repeat 2`. Results go to `/data/runs`.
 - Windows-only pieces (`run.ps1`, `.venv\Scripts\...` in older docs) are for a PC set-up.
 
+## The deployment settings
+
+Two settings say where the agent is deployed (defaults in `app.py`): `served_hospitals` (inventory
+hospital codes, or `all`; now `RNS`) and `terminal` (`lspc15mf` = every screen is that model, so the
+agent doesn't ask; `ask` = it works the screen out). Scenarios written for another set-up name their
+own `settings` in `scenarios.json` (the older identification and Royal Adelaide scenarios run with
+`served_hospitals=all`, `terminal=ask`), so they keep testing that mode.
+
 ## How a call works (where to look)
 
 `app.py` `/voice` returns TwiML with `<ConversationRelay>` → Twilio opens `/relay` (WebSocket) →

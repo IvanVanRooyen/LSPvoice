@@ -187,6 +187,19 @@ status note arrives at the start of the next turn). The system prompt now says t
 recorded twice, both written by the agent from the caller's words, and never asked for again.
 Scenario `TIX-03` repeats the call.
 
+### Royal North Shore deployment (1 Dec)
+
+Deployed at Royal North Shore only, where every screen is the 15.6-inch LSPC15mf. New settings
+`served_hospitals` (RNS) and `terminal` (lspc15mf): other hospitals are told straight away, the
+hospital is recorded when a ticket starts (the assistant doesn't ask), and the assistant doesn't ask
+which screen. The LSPC15mf guide (v1.3) adds the most likely cause of a black screen after the orange
+button: no power, because the white cable has come out of the wall socket marked LSP-TV (the screen
+is powered over that cable). The patient checks it only if they can reach it safely, otherwise ward
+staff or someone with them; the screen can take up to 30 seconds to come back. The system prompt and
+the arm-fault guide allow that one cable check and no other. A ticket can now be logged with the
+location in words (`location_details`) when the caller knows neither the bed number nor the Device ID.
+Scenarios RNS-01..04 cover it; the older identification scenarios run with their own settings.
+
 ### Harness run on a4aa603 (1 Dec) and fix
 
 ID-08 failed once in two runs: the caller gave the hospital instead of answering "Has anyone been

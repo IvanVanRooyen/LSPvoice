@@ -27,6 +27,8 @@ SETTINGS = {
     'call_reference': {'on', 'off'},
     'staff_feedback': {'on', 'off'},
     'flows': {'on', 'off'},
+    'served_hospitals': None,  # inventory hospital codes, comma-separated (RNS), or all
+    'terminal': {'lspc15mf', 'ask'},  # every screen is this model, or work it out from the caller
     'say_voice': None,
     'ticket_subject_prefix': None,
     'voice': None, 'ttsProvider': {'ElevenLabs', 'Google', 'Amazon'}, 'language': None, 'hints': None,

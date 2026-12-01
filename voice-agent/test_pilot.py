@@ -91,13 +91,13 @@ class PilotTests(unittest.TestCase):
                          'real inventory not present at '+str(app.inventory.path))
     def test_read_only_inventory_tool_and_stream(self):
         call=SimpleNamespace(type='function_call',name='lookup_device',call_id='tool-1',
-            arguments=json.dumps({'hospital':'RAH','bed_id':'7G13101','device_id':''}))
+            arguments=json.dumps({'hospital':'RNS','bed_id':'5EC0101','device_id':''}))
         fake=FakeClient([FakeStream(calls=[call]),FakeStream('The device was found; payment status is unknown.')])
         nonce=self.begin()
         with patch.object(conversation,'AsyncOpenAI',return_value=fake):
             with self.ws() as ws:
                 self.setup(ws,nonce)
-                ws.send_json({'type':'prompt','last':True,'voicePrompt':'Royal Adelaide, bed 7G13101.'})
+                ws.send_json({'type':'prompt','last':True,'voicePrompt':'Royal North Shore, bed 5EC0101.'})
                 tokens=[]
                 while True:
                     message=ws.receive_json();self.assertEqual(message['type'],'text')

@@ -33,7 +33,7 @@ ACTION_NAMES = {'create_ticket'}
 # What each action needs collected (required, before the confirm step), matching tickets.problems().
 ACTION_NEEDS = {'create_ticket': {'fields': {'hospital': 'text', 'caller_name': 'text', 'callback_number': 'au_phone',
                                              'issue_summary': 'text'},
-                                  'either': ('bed_id', 'device_id')}}
+                                  'either': ('bed_id', 'device_id', 'location_details')}}
 
 
 class FlowError(ValueError):
@@ -229,11 +229,12 @@ SPOKEN_PROBLEMS = re.compile(r'\b(?:the )?(?:caller|patient)\b', re.IGNORECASE)
 class FlowEngine:
     """One call's flow state, kept in the call session (session['flow'])."""
 
-    def __init__(self, session, flows, actions, normalise=None):
+    def __init__(self, session, flows, actions, normalise=None, prefill=None):
         self.session = session
         self.flows = flows
         self.actions = actions  # name -> async callable(values) -> {'ok': bool, ...}
         self.normalise = normalise or {}  # field -> callable(value) -> better value or None
+        self.prefill = prefill or {}  # field -> value recorded when a flow starts (e.g. the only hospital)
 
     @property
     def state(self):
@@ -338,8 +339,9 @@ class FlowEngine:
             if values:
                 return {**self.record(values), 'started': False, 'reason': 'already_in_this_flow'}
             return self.status(started=False, reason='already_in_this_flow')
-        self.session['flow'] = {'id': flow_id, 'values': {}, 'confirmed': False, 'readback': None,
-                                'readback_turn': None, 'result': None}
+        fields = self.flows[flow_id]['fields']
+        self.session['flow'] = {'id': flow_id, 'values': {k: v for k, v in self.prefill.items() if k in fields},
+                                'confirmed': False, 'readback': None, 'readback_turn': None, 'result': None}
         if values:
             return {**self.record(values), 'started': True}
         return self.status(started=True)

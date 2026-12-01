@@ -277,6 +277,18 @@ async def judge(client, meter, model, scenario, run):
 
 # ---------------------------------------------------------------- one scenario
 
+def scenario_config(cfg, scenario):
+    """The run's settings plus the scenario's own (`settings`), for scenarios written for another set-up,
+    such as every hospital in the inventory and screens told apart (served_hospitals=all, terminal=ask).
+    Tickets and transcripts are never changed by a scenario."""
+    merged = dict(cfg)
+    for key, value in scenario.get('settings', {}).items():
+        if key in ('tickets', 'transcripts'):
+            raise ValueError(f'{scenario["id"]}: a scenario cannot change {key}')
+        configure.apply_setting(merged, f'{key}={value}')
+    return merged
+
+
 async def run_scenario(scenario, cfg, meter, client, sid):
     run = {'transcript': [('agent', app.WELCOME)], 'tools': [], 'finish': None, 'turns': [], 'error': None}
     session = {'reference': '4242', 'caller': '000'}  # like a real call, so problem reports get a reference
@@ -519,7 +531,8 @@ async def main_async(args):
             before = meter.cost
             print(f"▶ {scenario['id']} {scenario['title']}" + (f' (run {repeat})' if args.repeat > 1 else ''), flush=True)
             try:
-                run = await run_scenario(scenario, cfg, meter, client, f'CA-harness-{scenario["id"]}-{repeat}')
+                run = await run_scenario(scenario, scenario_config(cfg, scenario), meter, client,
+                                         f'CA-harness-{scenario["id"]}-{repeat}')
                 checks = hard_checks(scenario.get('expect', {}), run)
                 try:
                     verdicts = await judge(client, meter, args.judge_model, scenario, run)

@@ -6,24 +6,26 @@ problem worth reporting.
 
 ## What it can do
 
-- **Work out which screen you have** from what you describe: the 15.6-inch terminal (an orange
-  button in the middle, just below the screen) or the 21-inch terminals (a row of touch symbols
-  along the bottom edge). It tells you which one it is before giving any step.
-- **Help with a black or frozen screen** using only the approved steps for that screen, at most
-  two at a time, checking how each one went.
+- **Help with the bedside screen.** For now it answers for Royal North Shore Hospital, where every
+  screen is the 15.6-inch terminal (an orange button in the middle, just below the screen), so it
+  doesn't need to ask which screen you have.
+- **Help with a black screen** using only the approved steps, one or two at a time, checking how
+  each went: first the orange button; then the power, which comes through the white cable at the
+  wall socket marked **LSP-TV**. It asks you to check that cable only if you can reach it safely,
+  and otherwise suggests ward staff or someone with you. After the cable is pushed back in, the
+  screen can take up to 30 seconds to come on.
 - **Answer price and buying questions:** packages, prices (including concession prices, with the
   concession card condition), and how to buy on the screen. The price shown on your screen wins
   if it differs.
 - **Handle a dropping or loose screen arm:** it tells you not to adjust it and offers a support
   ticket.
 - **Log a support ticket** when a problem can't be fixed on the phone. It asks for the problem,
-  the hospital, the bed number or Device ID, your name and an Australian callback number, one
-  question at a time. It then reads everything back and logs the ticket only after you say yes,
+  the bed number or Device ID (or, if you know neither, where the screen is: ward, room, which
+  bed), your name and an Australian callback number, one question at a time. It then reads everything back and logs the ticket only after you say yes,
   and reads out the ticket number. During staff testing these are test tickets: nothing reaches
   the support team.
-- **Find a bed or Device ID** at Royal Adelaide Hospital and Royal North Shore Hospital. If you're
-  calling from another hospital, it tells you straight away that LSPcare doesn't provide the
-  screens there.
+- **Find a bed or Device ID** at Royal North Shore Hospital. If you're calling from another
+  hospital, it tells you straight away that LSPcare doesn't provide the screens there.
 - **Take a problem report:** say "I want to report a problem" at any point and it records what
   you say against the call.
 - **Say honestly that it's an AI** if you ask.
@@ -38,7 +40,8 @@ problem worth reporting.
 - **Promise when someone will call back.** It says the support team will follow it up.
 - **Give medical advice.** If you mention pain, a fall, an injury or needing a nurse, it tells you
   to use the nurse call button or speak to ward staff, and ends the call.
-- **Suggest adjusting cables or the arm, unplugging, long presses or reaching behind the screen.**
+- **Suggest adjusting the arm, unplugging anything, touching any cable other than the white one at
+  the LSP-TV socket, long presses or reaching behind the screen.**
 
 ## How a call goes
 

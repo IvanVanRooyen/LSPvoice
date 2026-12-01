@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import auth
 import configure
 import dashboard
+import flow_edit
 import flows
 import harness
 import issues
@@ -246,12 +247,12 @@ class DashboardTests(unittest.TestCase):
         for text in ('no: fix a detail,', 'can&#39;t log it: apologise,', 'Understand the problem', 'Checks with the caller',
                      'Done by the system', 'must be an Australian mobile or landline number', 'Bed or Device ID'):
             self.assertIn(text, page)
-        self.assertIn("Just to confirm: you&#39;re Sam Taylor at Royal Adelaide Hospital, bed 7 G 1 3 1 0 1", page)
+        self.assertIn("Just to confirm: you&#39;re Sam Taylor at Royal North Shore Hospital, bed 5 E C 0 1 0 1", page)
         # Field names and the assistant's instructions are only under Technical details.
         technical = page.index('<summary>Technical details</summary>')
         self.assertGreater(page.index('<code>callback_number</code>'), technical)
         view = dashboard.flow_view_data(flows.load_flows()['log_ticket'])
-        self.assertIn('Bed or Device ID', view['collects'])
+        self.assertIn('Bed or Device ID or Location', view['collects'])
         self.assertEqual([n['kind'] for n in view['chart']['nodes']], ['start', 'collect', 'collect', 'collect', 'confirm', 'action', 'end'])
 
     def test_knowledge_list_cuts_descriptions_whole(self):
@@ -304,7 +305,8 @@ class DashboardTests(unittest.TestCase):
             self.assertIn('/flows/log_ticket/edit', self.client.get('/flows').text)
             form = self.client.get('/flows/log_ticket/edit').text
             self.assertIn('name="step.location.instruction"', form); self.assertIn('Use the JSON below', form)
-            data = {'token': dashboard.TOKEN, 'version': '1.1', 'role': 'Product owner', 'note': 'Clearer wording',
+            data = {'token': dashboard.TOKEN, 'version': flows.load_flows(folder)['log_ticket']['version'],
+                    'role': 'Product owner', 'note': 'Clearer wording',
                     'step.contact.instruction': 'Ask for their name <b>, then a callback number.'}
             self.assertEqual(self.client.post('/flows/log_ticket/preview', data={**data, 'token': 'x'}).status_code, 403)
             preview = self.client.post('/flows/log_ticket/preview', data=data).text
@@ -318,12 +320,12 @@ class DashboardTests(unittest.TestCase):
             self.assertIn('callback_number', refused); self.assertIn('Preview and check', refused)
             broken = self.client.post('/flows/log_ticket/preview', data={**data, 'use_json': '1', 'json': '{not json'}).text
             self.assertIn('The JSON is not valid', broken); self.assertIn('{not json', broken)
-            saved = self.client.post('/flows/log_ticket/save', data={'token': dashboard.TOKEN, 'version': '1.1', 'role': 'Product owner',
+            saved = self.client.post('/flows/log_ticket/save', data={'token': dashboard.TOKEN, 'version': data['version'], 'role': 'Product owner',
                                                                     'note': 'Clearer wording', 'json': html.unescape(proposed)},
                                      follow_redirects=False)
             self.assertEqual(saved.status_code, 303)
             after = self.client.get(saved.headers['location']).text
-            self.assertIn('restart the agent', after); self.assertIn('v1.2', after)
+            self.assertIn('restart the agent', after); self.assertIn('v' + flow_edit.bump(data['version']), after)
             self.assertEqual(flows.load_flows(folder)['log_ticket']['steps'][2]['instruction'], 'Ask for their name <b>, then a callback number.')
             self.assertEqual(self.client.get('/flows/nope/edit').status_code, 404)
             self.assertEqual(self.client.get('/flows/..%2F..%2Fx/edit').status_code, 404)

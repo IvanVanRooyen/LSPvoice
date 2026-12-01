@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from fastapi.testclient import TestClient
 
@@ -80,7 +80,7 @@ class ClaudeTests(unittest.TestCase):
                            FakeStream('Found it. Payment status is unknown.')])
         with patch.object(app, 'lookup', return_value={'device_found': True, 'lookup_source': 'static_inventory'}) as lookup:
             received = self.call(fake, 'Royal Adelaide, bed 7G13101.')
-        lookup.assert_called_once_with('RAH', '7G13101', '')
+        lookup.assert_called_once_with('RAH', '7G13101', '', ANY)  # with the call's settings
         spoken = ''.join(r['token'] for r in received if r.get('type') == 'text')
         # The model's first response was a silent lookup, so a holding acknowledgement comes first.
         self.assertEqual(spoken, 'Got it. Found it. Payment status is unknown.'); self.assertTrue(received[-1]['last'])

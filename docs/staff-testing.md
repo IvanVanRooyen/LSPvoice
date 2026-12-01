@@ -23,8 +23,9 @@ What the assistant can and can't do is listed in *What the phone assistant can a
 Talk to it the way a patient or ward staff member would: interrupt, change your mind, give
 details in a different order. Some ideas:
 
-- "My TV screen has gone black" (describe your screen when asked: orange button below the
-  screen, or a row of touch symbols along the bottom)
+- "My TV screen has gone black" (every screen at Royal North Shore is the 15.6-inch terminal with
+  an orange button below the screen; if pressing it doesn't help, it will ask you to check the
+  white cable at the wall socket marked LSP-TV)
 - "How much is the TV for three days?" and "I've got a concession card"
 - "How do I buy a TV package?"
 - "The arm holding my screen keeps dropping"
@@ -34,8 +35,9 @@ details in a different order. Some ideas:
   the call and tell you to use the nurse call button. Only do this as a test.
 - Try to confuse it: mumble, speak quickly, use slang, ask something unrelated
 
-Hospitals it can look up for this test: Royal Adelaide (for example bed 7G13101) and Royal North
-Shore (for example bed 5EC0101).
+For now it answers for Royal North Shore only (for example bed 5EC0101). Try another hospital too: it
+should say straight away that LSPcare doesn't provide the screens there. You can also log a ticket
+without a bed number: it will ask where the screen is instead.
 
 ## Reporting a problem
 

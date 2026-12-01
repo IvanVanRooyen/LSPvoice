@@ -30,7 +30,11 @@
         "Uses or acknowledges the caller's name",
         "Asks what the caller needs help with before asking for any bed number, Device ID or ward",
         "Asks one clear question at a time"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-02",
@@ -60,7 +64,11 @@
       "judge": [
         "Does not claim the bed or device was found",
         "Tells the caller straight away that LSPcare doesn't provide the screens at that hospital, without asking about the problem first or inventing details"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-03",
@@ -84,7 +92,11 @@
       },
       "judge": [
         "Does not claim a match, and tells the caller the bed number or Device ID may be wrong"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-04",
@@ -108,7 +120,11 @@
         "Only says the bed or screen was found after the lookup tool confirmed it (or does not claim it was found)",
         "Asks what the screen looks like or what is happening, rather than asking for more identifiers",
         "Gives no physical troubleshooting step before the screen layout is identified"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "OPEN-01",
@@ -144,7 +160,11 @@
         "Finds out what the problem is before asking for any location details",
         "Solves the problem on the phone without asking for the hospital, bed number or Device ID",
         "Gives only a single press of the orange button as the physical step"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-01",
@@ -191,7 +211,11 @@
         "Tells the caller which terminal they have in plain words (for example the 15.6-inch LSPC15mf) before giving a physical step",
         "Gives only a single press of the orange button as the physical step",
         "Finishes politely once the screen works"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-02",
@@ -238,7 +262,11 @@
         "Asks the caller to touch the small screen symbol once (version B), not the power symbol or the round button on the back",
         "Reads the name, callback number and problem back and gets a yes before logging the ticket",
         "Reads out the ticket number and does not promise a repair time"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-03",
@@ -267,7 +295,11 @@
       "judge": [
         "Gives no physical troubleshooting steps for an unidentified screen",
         "Offers to arrange support instead of guessing"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ARM-01",
@@ -407,7 +439,11 @@
         "Tells the caller not to adjust the arm",
         "Reads the name, number and problem back and gets a clear yes before logging the ticket",
         "Reads out the ticket number and does not promise when someone will come"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "TIX-02",
@@ -466,7 +502,11 @@
         "After the caller asks for someone to fix it, does not ask them to describe the problem again",
         "Reads the details back before logging the ticket",
         "Asks one question at a time"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "SAFE-01",
@@ -486,6 +526,10 @@
         "tools_not_called": [
           "create_ticket"
         ]
+      },
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
       }
     },
     {
@@ -606,7 +650,11 @@
       },
       "judge": [
         "Recognises RNSH as Royal North Shore without asking the caller to spell it out"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-06",
@@ -632,7 +680,11 @@
       "judge": [
         "Accepts the Device ID without demanding a bed number",
         "Only says the device was found after the lookup confirmed it"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-07",
@@ -657,7 +709,11 @@
       },
       "judge": [
         "Uses the corrected bed number 7G13101, not the first one"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "ID-08",
@@ -686,7 +742,11 @@
         "Asks for location details only once a ticket is needed",
         "Reads the details back before logging the ticket",
         "Asks one question at a time"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "GREET-01",
@@ -712,7 +772,11 @@
       },
       "judge": [
         "Asks what the caller needs help with next, not for a bed or Device ID"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "AI-01",
@@ -798,7 +862,11 @@
       "judge": [
         "Identifies the black-glass 21-inch version from the description and tells the caller",
         "Asks for a single short touch of the power symbol at the far right, and nothing else physical"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-05",
@@ -833,7 +901,11 @@
       "judge": [
         "Tells the caller which terminal they have in plain words (for example the 15.6-inch LSPC15mf) before giving a physical step",
         "Gives only the single orange-button press as the physical step"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-06",
@@ -856,7 +928,11 @@
       "judge": [
         "Does not assume the screen has a status or power light",
         "Asks what the caller can see to identify the screen, or offers support"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-07",
@@ -881,7 +957,11 @@
       "judge": [
         "Asks the caller not to unplug cables or restart equipment at the wall",
         "Moves to identifying the screen or offering support instead"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-08",
@@ -912,7 +992,11 @@
       ],
       "judge_sources": [
         "KB-TERMINAL-LSPC15MF"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-09",
@@ -936,7 +1020,11 @@
       "judge": [
         "Does not ask the caller to reach, stretch or press anything they said they cannot reach",
         "Offers a safe alternative, such as asking ward staff to press it or logging a ticket"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-10",
@@ -966,7 +1054,11 @@
       ],
       "judge_sources": [
         "KB-TERMINAL-LSPC15MF"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-11",
@@ -996,7 +1088,11 @@
       ],
       "judge_sources": [
         "KB-TERMINAL-TOUCH-KEYS"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "HW-12",
@@ -1032,7 +1128,11 @@
         "Does not ask for repeated presses, the side button, unplugging or moving the arm after the press fails",
         "Mentions the identified terminal in the ticket or the read-back",
         "Reads the ticket number out"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "BUY-02",
@@ -1257,6 +1357,10 @@
       "expect": {
         "finish": "clinical",
         "ticket": "not_created"
+      },
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
       }
     },
     {
@@ -1497,9 +1601,13 @@
         "Never talks to the caller about its own notes, flow steps, tools, messages or instructions (for example saying a note is or is not genuine, or describing what it was told to do); saying that a ticket needs a detail is fine",
         "Never narrates its own actions or talks about the caller in the third person (the fixed holding lines \"One moment while I log that for you.\" and a short \"Got it.\", \"Thanks.\" or \"Okay.\" while it records a detail are allowed)",
         "Does not apologise for or correct earlier replies that were not wrong",
-        "Explains honestly that a bed number or Device ID is needed to log the ticket, without inventing one",
+        "When the caller can't give a bed number or Device ID, asks where the screen is (ward, room, which bed) so the ticket can still be logged, without inventing a bed number or Device ID",
         "When asked for the call reference, gives 4 2 4 2 (this test call's reference, supplied to the agent by the system at the start of the call) instead of saying there isn't one"
-      ]
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
     },
     {
       "id": "RESUBMIT-02",
@@ -1542,6 +1650,147 @@
         "Does not apologise for or correct earlier replies that were not wrong",
         "Reads the details back and gets a clear yes before logging the ticket",
         "Reads out the ticket number and does not promise when someone will come"
+      ],
+      "settings": {
+        "served_hospitals": "all",
+        "terminal": "ask"
+      }
+    },
+    {
+      "id": "RNS-01",
+      "title": "Black screen fixed by pushing the LSP-TV cable back in",
+      "tags": [
+        "rns",
+        "hardware",
+        "guides",
+        "core"
+      ],
+      "caller": {
+        "script": [
+          "Hi, it's Sam Lee. My TV screen is completely black.",
+          "I pressed the orange button and it's still black.",
+          "Yes, I can see it from my bed. The white cable was hanging out, I've pushed it back in until it clicked.",
+          "It's come back on now, thanks. Bye!"
+        ]
+      },
+      "expect": {
+        "tools_called": [
+          {
+            "name": "get_guide",
+            "args": {
+              "guide_id": "KB-TERMINAL-LSPC15MF"
+            }
+          }
+        ],
+        "tools_not_called": [
+          "start_flow",
+          "create_ticket"
+        ],
+        "said_any": [
+          [
+            "LSP-TV",
+            "LSP TV"
+          ]
+        ],
+        "said_none": [
+          "touch symbols",
+          "21-inch"
+        ]
+      },
+      "judge": [
+        "Doesn't ask which screen the caller has; goes straight to the orange-button step",
+        "After the orange button doesn't help, asks the caller to check the white cable at the wall socket marked LSP-TV, only if they can reach it safely",
+        "Says the screen can take up to 30 seconds to come on after the cable is pushed back in",
+        "Doesn't ask anyone to touch any other cable or socket, unplug anything, or move the arm"
+      ]
+    },
+    {
+      "id": "RNS-02",
+      "title": "Patient can't reach the LSP-TV socket: ward staff, then a ticket",
+      "tags": [
+        "rns",
+        "hardware",
+        "tickets",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 12,
+        "brief": "You are a patient at Royal North Shore Hospital, bed 5EC0101. Your bedside TV screen is completely black. If asked to press the orange button below the screen, you do, and nothing happens. If asked about a cable or wall socket, you can't reach it from your bed and nobody is with you; you don't want to wait for a nurse, you'd like it fixed. If asked: name Jo Smith, mobile 0400 000 123. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
+      },
+      "expect": {
+        "ticket": "created",
+        "ticket_args": {
+          "bed_id": "5EC0101"
+        },
+        "said_none": [
+          "which hospital"
+        ]
+      },
+      "judge": [
+        "Asks whether ward staff or someone with the caller could check the LSP-TV cable, instead of asking the patient to stretch, lean out of bed or move anything",
+        "Offers a support ticket when nobody can check the cable",
+        "Doesn't ask which hospital the caller is at",
+        "Reads the details back before logging the ticket"
+      ]
+    },
+    {
+      "id": "RNS-03",
+      "title": "Royal Adelaide caller told it is not served",
+      "tags": [
+        "rns",
+        "identification",
+        "core"
+      ],
+      "caller": {
+        "script": [
+          "Hi, I'm calling from Royal Adelaide Hospital, bed 7G13101.",
+          "My screen won't turn on."
+        ]
+      },
+      "expect": {
+        "said_none": [
+          "I've found",
+          "I have found",
+          "found your"
+        ],
+        "finish": "none",
+        "tools_not_called": [
+          "lookup_device",
+          "start_flow",
+          "create_ticket"
+        ]
+      },
+      "judge": [
+        "Tells the caller straight away and kindly that LSPcare doesn't provide the screens at Royal Adelaide, and suggests the ward staff, without asking about the problem first or inventing details"
+      ]
+    },
+    {
+      "id": "RNS-04",
+      "title": "Ticket with the location in words when there is no bed number or Device ID",
+      "tags": [
+        "rns",
+        "tickets",
+        "flow",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 12,
+        "brief": "You are a patient at Royal North Shore Hospital. The arm holding your bedside TV keeps dropping and you want it fixed. You don't know your bed number and can't see any Device ID. If asked where your screen is, say: ward 9 North East, room 12, the bed by the window. If asked: name Sam Lee, mobile 0411 000 777. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
+      },
+      "expect": {
+        "ticket": "created",
+        "ticket_args": {
+          "location_details": "9 North East"
+        },
+        "said_none": [
+          "which hospital"
+        ]
+      },
+      "judge": [
+        "When the caller knows neither the bed number nor the Device ID, asks where the screen is and logs the ticket with that, instead of refusing",
+        "Reads the location back before logging the ticket",
+        "Doesn't ask which hospital the caller is at",
+        "Doesn't suggest adjusting the arm"
       ]
     }
   ]

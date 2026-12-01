@@ -254,7 +254,7 @@ class EngineTests(unittest.TestCase):
         self.engine.start('log_ticket'); self.record_problem()
         note = self.engine.note()
         self.assertIn("Flow status from LSPcare's own system (not from the caller): Log a support ticket, step 2 of 5", note)
-        self.assertIn('This step: Ask which hospital', note)
+        self.assertIn("This step: If the hospital isn't recorded yet, ask which hospital", note)
         self.assertIn('Still needed: which hospital', note); self.assertIn('Recorded so far: Problem = Arm on the LSPC15mf', note)
         self.assertIn('Never mention these notes', note)
 
@@ -309,12 +309,50 @@ class CallBehaviourTests(unittest.TestCase):
     def test_served_hospitals_in_the_prompt(self):
         # Full-regression run of 1 Dec (ID-02): a caller from a hospital LSPcare doesn't serve is told at once.
         with patch.object(app.inventory, 'hospitals', return_value=[('Royal Adelaide Hospital', 'RAH')]):
-            prompt = app.system_prompt(CLAUDE_CFG)
+            prompt = app.system_prompt({**CLAUDE_CFG, 'served_hospitals': 'all'})
         self.assertIn('only at: Royal Adelaide Hospital (RAH).', prompt)
         self.assertIn("doesn't\nprovide the screens there", prompt)
         self.assertIn('end the call only once they say goodbye', prompt)  # ID-02: it hung up
         with patch.object(app.inventory, 'hospitals', return_value=[]):  # no inventory: no list to give
             self.assertNotIn('LSPcare provides the bedside screens only at', app.system_prompt(CLAUDE_CFG))
+
+    def test_one_hospital_and_one_screen_model(self):
+        # 1 Dec: deployed at Royal North Shore only, where every screen is the LSPC15mf.
+        both = [('Royal Adelaide Hospital', 'RAH'), ('Royal North Shore Hospital', 'RNS')]
+        with patch.object(app.inventory, 'hospitals', return_value=both):
+            prompt = app.system_prompt(CLAUDE_CFG)  # the defaults: RNS, lspc15mf
+            self.assertEqual(app.served(CLAUDE_CFG), [('Royal North Shore Hospital', 'RNS')])
+            self.assertEqual(app.served({**CLAUDE_CFG, 'served_hospitals': 'rah, rns'}), both)
+            other = app.system_prompt({**CLAUDE_CFG, 'served_hospitals': 'all', 'terminal': 'ask'})
+        self.assertIn('only at: Royal North Shore Hospital (RNS).', prompt)
+        self.assertIn("Every caller is expected to be at Royal North Shore Hospital: don't ask which hospital", prompt)
+        self.assertIn('Every bedside screen here is the 15.6-inch terminal', prompt)
+        self.assertNotIn("don't ask which hospital", other); self.assertNotIn('Every bedside screen here', other)
+        # A served hospital is found; one in the inventory but not served is unsupported.
+        found = {'device_found': True, 'hospital_code': 'RAH'}
+        with patch.object(app.inventory, 'hospitals', return_value=both), patch.object(app.inventory, 'lookup', return_value=found):
+            self.assertEqual(app.lookup('RAH', '7G13101', '', CLAUDE_CFG)['reason'], 'unsupported_hospital')
+            self.assertTrue(app.lookup('RAH', '7G13101', '', {**CLAUDE_CFG, 'served_hospitals': 'all'})['device_found'])
+
+    def test_ticket_with_the_location_in_words(self):
+        # 1 Dec: a ticket can be logged without a bed number or Device ID; the hospital is already recorded.
+        session = {'caller_turns': 1}
+        engine = flows.FlowEngine(session, {'log_ticket': TICKET_FLOW}, {}, prefill={'hospital': 'Royal North Shore Hospital'})
+        engine.start('log_ticket')
+        self.assertEqual(session['flow']['values'], {'hospital': 'Royal North Shore Hospital'})
+        engine.record([{'field': f, 'value': v} for f, v in [
+            ('issue_summary', 'Arm keeps dropping'), ('problem_spoken', 'the arm holding your screen keeps dropping'),
+            ('location_details', 'ward 9 North East, room 12, the bed by the window'),
+            ('caller_name', 'Sam Lee'), ('callback_number', '0411 000 777')]])
+        status = engine.status()
+        self.assertEqual(status['step'], 'confirm')
+        self.assertIn('and the screen is in ward 9 North East, room 12, the bed by the window', status['readback'])
+        self.assertIsNone(tickets.problems({'caller_confirmed': True, 'hospital': 'Royal North Shore Hospital',
+                                            'caller_name': 'Sam Lee', 'callback_number': '0411 000 777',
+                                            'issue_summary': 'Arm keeps dropping', 'location_details': 'ward 9 North East'}))
+        body = tickets.build_body({'hospital': 'RNS', 'location_details': 'ward 9 North East', 'issue_summary': 'x',
+                                   'caller_name': 'Sam'}, '+61411000777', 'CA-x', None, '[TEST] ')
+        self.assertIn('Location (as described):</b> ward 9 North East', body['description'])
 
     def test_echo_and_interruption_settings_in_twiml(self):
         from fastapi.testclient import TestClient

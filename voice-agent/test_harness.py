@@ -184,6 +184,7 @@ class ScenarioRunTests(unittest.TestCase):
         for s in data['scenarios']:
             self.assertTrue(('script' in s['caller']) ^ ('brief' in s['caller']), s['id'])
             self.assertLessEqual(set(s.get('expect', {})), allowed, s['id'])
+            harness.scenario_config({}, s)  # its own settings (if any) are valid ones
             self.assertLessEqual(set(s.get('judge_sources', [])), registry, s['id'])
             for spec in s.get('expect', {}).get('tools_called', []) + s.get('expect', {}).get('tools_not_called', []):
                 name = spec if isinstance(spec, str) else spec['name']

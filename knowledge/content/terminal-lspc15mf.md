@@ -1,8 +1,6 @@
 # LSPC15mf 15.6-inch bedside terminal (orange button at the bottom centre)
 
-This guide applies only when the caller confirms that their bedside screen has an **orange button in the middle of the frame, just below the screen**. The LSPC15mf is the only LSPcare terminal with that button, so it identifies the model. The hospital bed does not need to be known first.
-
-To check, ask: "Is there an orange button in the middle of the frame, just below the screen?" If the caller says no, isn't sure, or describes something different (for example a row of buttons along the bottom edge, a light or lamp button, or a telephone handset), this guide does not apply. Use the unknown-hardware guidance instead and do not use any step below.
+This guide is for the LSPC15mf, the 15.6-inch terminal with an **orange button in the middle of the frame, just below the screen**. Where every screen at the caller's hospital is this model (the system says so), it applies without asking. Otherwise check first: ask "Is there an orange button in the middle of the frame, just below the screen?" If the caller says no, isn't sure, or describes something different (for example a row of buttons along the bottom edge, a light or lamp button, or a telephone handset), this guide does not apply. Use the unknown-hardware guidance instead and do not use any step below.
 
 ## What this terminal has, and does not have
 
@@ -16,12 +14,17 @@ To check, ask: "Is there an orange button in the middle of the frame, just below
 
 ## Black screen
 
-A short press of either button only switches the screen off, so a black screen may simply have been switched off by a bump or a press.
+A short press of either button only switches the screen off, so a black screen may simply have been switched off by a bump or a press. The next most likely cause is no power: the terminal gets its power through the white data cable from the wall socket marked **LSP-TV**, and that cable can come out of the socket.
 
 1. If the caller needs a nurse or any clinical help, use the nurse-call/ward-staff redirect first and stop here.
 2. Ask: "Is the screen completely black, or can you see anything on it?" If something is showing, this step does not apply. Help with what they can see.
 3. If it is completely black and the caller can reach the screen comfortably, say: "Please press the orange button once. It's in the middle of the frame, just below the screen." Ask them to wait a few seconds.
 4. If the screen comes back on, the problem is solved.
-5. If it stays black, do not ask them to press it again repeatedly, hold the side button, unplug anything, move the arm or check a light. Offer the support process.
+5. If it stays black, check the power. Say: "The screen gets its power through a white cable from the wall socket marked LSP-TV. Can you see that socket, and reach it without leaning out of bed or moving anything?"
+   - If they can: "Please check the white cable is pushed all the way into the LSP-TV socket, until it clicks."
+   - If they can't reach it safely, ask whether a ward staff member or someone with them could check it. Never ask the patient to stretch, lean out of bed, climb or move furniture.
+   - Only the white cable in the LSP-TV socket. Never ask anyone to touch the red power point, any other socket or cable, or to unplug anything.
+6. If the cable was out and has been pushed back in, the screen can take up to 30 seconds to turn on. Ask them to wait about 30 seconds and tell you whether it comes on.
+7. If the cable was already firmly in, nobody can check it, or the screen is still black after 30 seconds, do not ask them to press buttons repeatedly, hold the side button, move the arm or check a light. Offer the support process.
 
-Patients can normally reach the buttons from the bed. If this caller cannot reach the screen comfortably, do not ask them to stretch or move. Offer the support process.
+Patients can normally reach the buttons from the bed. If this caller cannot reach the screen comfortably, do not ask them to stretch or move. Ask whether ward staff or someone with them can help, or offer the support process.

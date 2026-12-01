@@ -1004,6 +1004,12 @@ SETTING_INFO = {
     'effort': ('AI model', 'Effort', 'How hard the model works on each reply. Higher is slower and costs more.', 'low'),
     'thinking': ('AI model', 'Thinking', 'between_tools = no thinking before speaking (fastest); adaptive = may think first (slower).',
                  'between_tools where the model allows it'),
+    'served_hospitals': ('Deployment', 'Hospitals served', 'Hospital codes from the inventory, comma-separated (RNS, RAH), '
+                         'or all. Callers at any other hospital are told straight away; with one hospital it is '
+                         'recorded on tickets without asking.', 'RNS'),
+    'terminal': ('Deployment', 'Bedside screen model', 'lspc15mf = every screen is the 15.6-inch LSPC15mf, so the '
+                 'assistant does not ask which screen; ask = it works the screen out from what the caller describes.',
+                 'lspc15mf'),
     'flows': ('Conversation and tickets', 'Ticket flow', 'on = tickets only through the code-enforced ticket flow; off = direct ticket tool.', 'on'),
     'tickets': ('Conversation and tickets', 'Tickets', 'live = real Zoho Desk tickets; dry_run = saved locally only; off = no tickets.', 'dry_run'),
     'ticket_subject_prefix': ('Conversation and tickets', 'Ticket subject prefix', 'Added to the start of every ticket subject.', '[TEST] '),
@@ -1021,7 +1027,7 @@ SETTING_INFO = {
     'call_reference': ('Staff pilot', 'Call reference', 'Speak a 4-digit call reference at the end of each call.', 'on'),
     'staff_feedback': ('Staff pilot', 'Voice problem reports', 'Let testers say "I want to report a problem" during a call.', 'on'),
 }
-SETTING_GROUPS = ['AI model', 'Conversation and tickets', 'Voice and speech', 'Staff pilot', 'Other']
+SETTING_GROUPS = ['Deployment', 'AI model', 'Conversation and tickets', 'Voice and speech', 'Staff pilot', 'Other']
 
 
 def setting_default(key):
@@ -1160,7 +1166,7 @@ def _wrap(text, width):
 
 
 # Sample values for the example read-back, by kind of field (the flow's own read-back template is used).
-SAMPLE_VALUES = {'caller_name': 'Sam Taylor', 'hospital': 'Royal Adelaide Hospital', 'bed_id': '7G13101',
+SAMPLE_VALUES = {'caller_name': 'Sam Taylor', 'hospital': 'Royal North Shore Hospital', 'bed_id': '5EC0101',
                  'callback_number': '+61400123456',
                  'problem_spoken': "your screen is black and pressing the orange button didn't bring it back",
                  'issue_summary': 'Black screen on the LSPC15mf; one press of the orange button did not help'}

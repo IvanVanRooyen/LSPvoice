@@ -41,7 +41,7 @@ class KnowledgeStageTests(unittest.TestCase):
         text = Library().system_text()
         for source in ('KB-PURCHASE', 'KB-PRICES', 'KB-UNKNOWN-HARDWARE', 'KB-ARM-FAULTS'):
             self.assertIn('SOURCE ' + source, text)
-        self.assertIn('- KB-TERMINAL-LSPC15MF: Use only when the caller confirms an orange button', text)
+        self.assertIn('- KB-TERMINAL-LSPC15MF: The 15.6-inch LSPC15mf terminal (orange button', text)
         self.assertIn('- KB-TERMINAL-TOUCH-KEYS:', text)
         guide = (LIBRARY / 'content/terminal-lspc15mf.md').read_text(encoding='utf-8')
         self.assertNotIn(guide.splitlines()[0], text)  # guide body is not sent until fetched
@@ -50,7 +50,7 @@ class KnowledgeStageTests(unittest.TestCase):
     def test_get_guide_by_exact_id_only(self):
         library = Library()
         found = library.get_guide('KB-TERMINAL-LSPC15MF')
-        self.assertTrue(found['found']); self.assertIn('orange button', found['text']); self.assertEqual(found['version'], '1.2')
+        self.assertTrue(found['found']); self.assertIn('orange button', found['text']); self.assertIn('LSP-TV', found['text'])
         missing = library.get_guide('KB-STAFF-CONTACTS')
         self.assertFalse(missing['found']); self.assertNotIn('text', missing)
         self.assertEqual(library.guide_ids(), ['KB-TERMINAL-LSPC15MF', 'KB-TERMINAL-TOUCH-KEYS'])

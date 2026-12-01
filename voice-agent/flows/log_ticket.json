@@ -31,6 +31,13 @@
       "say": "characters",
       "ask": "the Device ID, only if they don't know the bed"
     },
+    "location_details": {
+      "label": "Location",
+      "type": "text",
+      "max": 200,
+      "optional": true,
+      "ask": "where the screen is, in the caller's words (ward, room, which bed), only when they know neither the bed number nor the Device ID"
+    },
     "callback_number": {
       "label": "Callback number",
       "type": "au_phone",
@@ -88,9 +95,10 @@
       ],
       "one_of": [
         "bed_id",
-        "device_id"
+        "device_id",
+        "location_details"
       ],
-      "instruction": "Ask which hospital, then the bed number (or the Device ID if they don't know the bed). One question at a time."
+      "instruction": "If the hospital isn't recorded yet, ask which hospital. Then ask for the bed number, or the Device ID if they don't know the bed. If they know neither, ask them to describe where the screen is (ward, room, which bed) and record that as the location. One question at a time."
     },
     {
       "id": "contact",
@@ -120,6 +128,7 @@
     "Just to confirm: you're {caller_name} at {hospital}",
     ", bed {bed_id}",
     ", Device ID {device_id}",
+    ", and the screen is in {location_details}",
     ", and the best number to call you back on is {callback_number}.",
     " {problem_spoken}",
     " I've marked it as urgent.{urgent}",
@@ -127,5 +136,14 @@
   ],
   "on_success": "Tell the caller their ticket is logged, read the ticket number out digit by digit, and say the support team will follow it up.",
   "on_failure": "Say honestly that the ticket could not be logged, apologise, and do not try again on this call.",
-  "version": "1.1"
+  "version": "1.2",
+  "change_history": [
+    {
+      "version": "1.2",
+      "from": "1.1",
+      "date": "2026-12-01",
+      "approved_by": "Project lead",
+      "note": "A ticket can be logged with the location in words when the caller knows neither the bed number nor the Device ID; the hospital may already be recorded (one hospital served)."
+    }
+  ]
 }

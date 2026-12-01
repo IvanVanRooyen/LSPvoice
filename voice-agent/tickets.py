@@ -25,8 +25,8 @@ from zoho_desk import ZohoError
 
 DRY_RUN_LOG = private_path('pilot-dry-run-tickets.jsonl')
 MODES = ('dry_run', 'live', 'off')
-FREE_TEXT = ('hospital', 'bed_id', 'device_id', 'caller_name', 'issue_summary', 'steps_tried')
-LIMITS = {'hospital': 80, 'bed_id': 40, 'device_id': 60, 'caller_name': 80,
+FREE_TEXT = ('hospital', 'bed_id', 'device_id', 'location_details', 'caller_name', 'issue_summary', 'steps_tried')
+LIMITS = {'hospital': 80, 'bed_id': 40, 'device_id': 60, 'location_details': 200, 'caller_name': 80,
           'issue_summary': 600, 'steps_tried': 600}
 
 
@@ -67,8 +67,8 @@ def problems(args):
     if any(has_card_number(args.get(k)) for k in FREE_TEXT + ('callback_number',)):
         return 'card_number_detected'
     missing = [k for k in ('hospital', 'caller_name', 'callback_number', 'issue_summary') if not str(args.get(k, '')).strip()]
-    if not (str(args.get('bed_id', '')).strip() or str(args.get('device_id', '')).strip()):
-        missing.append('bed_id or device_id')
+    if not any(str(args.get(k, '')).strip() for k in ('bed_id', 'device_id', 'location_details')):
+        missing.append('bed_id or device_id or location_details')
     if missing:
         return 'missing_details: ' + ', '.join(missing)
     if au_phone(args['callback_number']) is None:
@@ -79,7 +79,7 @@ def problems(args):
 def build_body(args, phone, call_sid, location, subject_prefix):
     """Zoho Desk ticket body. Description is escaped HTML (Desk renders rich text)."""
     clean = {k: ' '.join(str(args.get(k, '')).split())[:LIMITS[k]] for k in FREE_TEXT}
-    place = clean['bed_id'] or clean['device_id']
+    place = clean['bed_id'] or clean['device_id'] or clean['location_details']
     if location and location.get('device_found'):
         verified = (f"Verified in inventory: {location.get('hospital_name') or location.get('hospital_code')}, "
                     f"ward {location.get('ward')}, bed {location.get('bed_id')}, device {location.get('device_id')}")
@@ -90,6 +90,7 @@ def build_body(args, phone, call_sid, location, subject_prefix):
         ('Steps already tried', clean['steps_tried'] or 'None recorded'),
         ('Hospital (as given)', clean['hospital']),
         ('Bed', clean['bed_id'] or '-'), ('Device ID', clean['device_id'] or '-'),
+        ('Location (as described)', clean['location_details'] or '-'),
         ('Location check', verified),
         ('Caller', clean['caller_name']), ('Callback number', phone),
         ('Urgent', 'Yes' if args.get('urgent') else 'No'),

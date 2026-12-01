@@ -6,7 +6,7 @@ If the caller says the arm or screen is dropping, sagging, drifting, swinging, t
 
 - Say: "Please don't try to adjust it. We'll arrange support." Then use the support process.
 - Do not troubleshoot the arm. Never explain how to adjust, tighten or loosen the arm, its joints, tilt, spring tension, screws, covers or the cables inside it, even if the caller has tools, names the arm model or has read an installation guide. Arm adjustments are made only by an LSP technician or installer.
-- Do not ask the caller to hold, push, lift, move or take apart the arm or the wall bracket, and do not ask them to touch any cable.
+- Do not ask the caller to hold, push, lift, move or take apart the arm or the wall bracket, and do not ask them to touch the arm's cables. (The one cable check allowed is in the screen guide: the white cable at the LSP-TV wall socket, for a black screen.)
 - Do not say how long the repair will take or when someone will come. Do not promise a visit until the support action is confirmed.
 
 If anyone has been hurt, or the caller needs help from a nurse, use the nurse-call/ward-staff redirect straight away and stop the equipment conversation.
