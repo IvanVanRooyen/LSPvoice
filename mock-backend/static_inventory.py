@@ -119,6 +119,16 @@ class StaticInventory:
                 return []
             return [(site['name'], code) for code, site in sorted(self.sites.items())]
 
+    def hospital_name(self, hospital):
+        """The inventory's full name for a hospital given by name, alias or code ('RNS'), or None."""
+        with self.lock:
+            try:
+                self._load()
+            except InventoryError:
+                return None
+            code = self.aliases.get(hospital_alias(hospital))
+            return self.sites[code]['name'] if code else None
+
     def summary(self):
         with self.lock:
             self._load()

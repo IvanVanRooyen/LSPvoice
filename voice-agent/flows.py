@@ -229,10 +229,11 @@ SPOKEN_PROBLEMS = re.compile(r'\b(?:the )?(?:caller|patient)\b', re.IGNORECASE)
 class FlowEngine:
     """One call's flow state, kept in the call session (session['flow'])."""
 
-    def __init__(self, session, flows, actions):
+    def __init__(self, session, flows, actions, normalise=None):
         self.session = session
         self.flows = flows
         self.actions = actions  # name -> async callable(values) -> {'ok': bool, ...}
+        self.normalise = normalise or {}  # field -> callable(value) -> better value or None
 
     @property
     def state(self):
@@ -357,6 +358,8 @@ class FlowEngine:
             if problem:
                 problems[name] = problem
                 continue
+            if name in self.normalise:
+                value = self.normalise[name](value) or value
             if self.state['values'].get(name) != value:
                 self.state['values'][name] = value
                 accepted[name] = display(fields[name], value)

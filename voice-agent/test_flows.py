@@ -166,6 +166,24 @@ class EngineTests(unittest.TestCase):
             logged = run(tickets.create({}, args, {'tickets': 'dry_run'}, None, lambda *_: None, 'CA-t'))
         self.assertEqual(set(logged), {'ticket_logged', 'ticket_number', 'dry_run'})  # no note to pass on
 
+    def test_hospital_recorded_by_its_full_name(self):
+        # Harness run of 1 Dec: the model recorded 'RNS' and the read-back said "you're Sam Lee at RNS".
+        names = {'RNS': 'Royal North Shore Hospital'}
+        session = {'caller_turns': 1}
+        engine = flows.FlowEngine(session, {'log_ticket': TICKET_FLOW}, {}, normalise={'hospital': names.get})
+        engine.start('log_ticket')
+        engine.record([{'field': 'hospital', 'value': 'RNS'}])
+        self.assertEqual(session['flow']['values']['hospital'], 'Royal North Shore Hospital')
+        engine.record([{'field': 'hospital', 'value': 'Some Other Hospital'}])  # not in the inventory: kept
+        self.assertEqual(session['flow']['values']['hospital'], 'Some Other Hospital')
+        # The live runner uses the inventory's names.
+        session = {'caller_turns': 1, 'flow': {'id': 'log_ticket', 'values': {}, 'confirmed': False, 'readback': None,
+                                               'readback_turn': None, 'result': None}}
+        with patch.object(app.inventory, 'hospital_name', side_effect=names.get):
+            run(app.make_runner({**CLAUDE_CFG, 'tickets': 'dry_run'}, 'CA-h', session)(
+                'flow_record', {'values': [{'field': 'hospital', 'value': 'RNS'}]}))
+        self.assertEqual(session['flow']['values']['hospital'], 'Royal North Shore Hospital')
+
     def test_bed_and_device_ids_checked(self):
         # Harness run of 1 Dec (RESUBMIT-01): bed_id "unknown - caller cannot see bed name, screen too dark"
         # met the bed-or-Device-ID requirement and was read back letter by letter.
@@ -294,6 +312,7 @@ class CallBehaviourTests(unittest.TestCase):
             prompt = app.system_prompt(CLAUDE_CFG)
         self.assertIn('only at: Royal Adelaide Hospital (RAH).', prompt)
         self.assertIn("doesn't\nprovide the screens there", prompt)
+        self.assertIn('end the call only once they say goodbye', prompt)  # ID-02: it hung up
         with patch.object(app.inventory, 'hospitals', return_value=[]):  # no inventory: no list to give
             self.assertNotIn('LSPcare provides the bedside screens only at', app.system_prompt(CLAUDE_CFG))
 

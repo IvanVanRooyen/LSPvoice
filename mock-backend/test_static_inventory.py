@@ -33,6 +33,9 @@ class StaticInventoryTests(unittest.TestCase):
     def test_hospital_names_listed(self):
         self.assertEqual(self.store.hospitals(), [('Royal Adelaide Hospital', 'RAH'), ('Royal North Shore Hospital', 'RNS')])
         self.assertEqual(StaticInventory(Path(self.temp.name) / 'missing.json').hospitals(), [])
+        self.assertEqual(self.store.hospital_name('rns'), 'Royal North Shore Hospital')
+        self.assertEqual(self.store.hospital_name('Royal Adelaide Hospital'), 'Royal Adelaide Hospital')
+        self.assertIsNone(self.store.hospital_name("St Vincent's"))
 
     def test_same_source_ids_and_bed_names_remain_isolated(self):
         self.assertEqual(self.store.lookup('Royal Adelaide', '101'), None)

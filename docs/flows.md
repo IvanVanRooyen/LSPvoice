@@ -143,6 +143,14 @@ agent just said, so an answer made only of the agent's words can vanish with no 
   and the call's nonce left out), and `speaker-events tokens-played` are switched on, so input
   that never becomes a turn is visible. Only caller messages count towards the per-call limit.
 
+### Check run on 49c15cb (1 Dec) and fixes
+
+Ticket starts now speak in 1.2-1.5 s (were 2.8-4.75 s), and NA-04's tickets are urgent. ID-02 showed
+the agent ending the call after telling an unserved hospital's caller, and once asking "If you're
+actually at one of those two hospitals, which one is it?"; it now keeps the call open ("anything
+else?") and doesn't question a hospital the caller named clearly. The read-back said "at RNS": the
+hospital is now recorded by its full inventory name when it matches a name, alias or code.
+
 ### Full regression on bede4c2 (1 Dec) and fixes
 
 52 of 58 scenarios passed (US$1.75 with reruns); the judge never contradicted itself. Fixes:

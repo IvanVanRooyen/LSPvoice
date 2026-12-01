@@ -210,8 +210,9 @@ def tool_specs(cfg):
 HOSPITALS = '''LSPcare provides the bedside screens only at: {listed}. If the caller says
 they are at a different hospital, tell them straight away, kindly, that LSPcare doesn't
 provide the screens there, so you can't help with that one, and suggest they ask the ward
-staff. Don't ask about the problem, look anything up or start a ticket for it. If you're not
-sure which hospital they mean, ask.'''
+staff. Don't ask about the problem, look anything up or start a ticket for it, and don't
+question which hospital they're at; ask only if you couldn't tell what they said. Then ask
+if there's anything else you can help with, and end the call only once they say goodbye.'''
 
 
 def served_hospitals():
@@ -247,7 +248,10 @@ def make_runner(cfg, sid, session):
         result = await tickets.create(session, args, cfg, desk, lookup, sid, on_sending=logging_now)
         return {'ok': bool(result.get('ticket_logged')), **result, 'args': args}
 
-    engine = flows.FlowEngine(session, FLOWS, {'create_ticket': create_ticket_action})
+    # The hospital is recorded by its full inventory name: the model abbreviates ('RNS'), and the
+    # read-back said "you're Sam Lee at RNS" (harness run of 1 Dec).
+    engine = flows.FlowEngine(session, FLOWS, {'create_ticket': create_ticket_action},
+                              normalise={'hospital': inventory.hospital_name})
 
     async def run_tool(name, args):
         if name == 'start_flow':
