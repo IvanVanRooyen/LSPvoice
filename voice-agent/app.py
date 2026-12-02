@@ -204,6 +204,8 @@ again. not_an_id: record a bed number or Device ID only as the caller reads it o
 know neither, ask where the screen is (ward, room, which bed) and record that as location_details.
 not_au_mobile: ask again for an Australian mobile number (a text can't go to a landline).
 already_sent: one text per call; say it was already sent. sms_unavailable: the text couldn't be sent.
+already_done: that flow had already finished; give the outcome in its result (the ticket number, or that
+the text was sent). Nothing went wrong, so don't say it did.
 already_in_this_flow: the flow is already running; carry on with its current step.
 other_flow_active: finish or cancel the flow named in active_flow first. unknown_flow,
 no_active_flow, not_a_field or not_at_readback: that tool call didn't fit the flow; carry on

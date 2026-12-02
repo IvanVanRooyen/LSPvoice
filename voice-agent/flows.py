@@ -376,6 +376,13 @@ class FlowEngine:
 
     async def confirm(self, answer):
         if not self.state:
+            # A repeated confirm after the flow finished (call 6128: the caller talked over the outcome, the
+            # model confirmed again, got no_active_flow and said the text hadn't been sent, when it had):
+            # answer with what already happened.
+            last = self.session.get('flow_last')
+            if last:
+                return {'confirmed': True, 'already_done': True, 'flow': last['id'], 'action': last.get('action'),
+                        'result': last.get('result')}
             return {'confirmed': False, 'reason': 'no_active_flow'}
         index, step, missing = self._step()
         if not step or step['kind'] != 'confirm':
@@ -400,6 +407,9 @@ class FlowEngine:
                 break
         ok = bool(outcome.get('result', {}).get('ok'))  # what to say next is in the note, not here
         self.session.setdefault('flows_done', []).append({'id': flow['id'], 'ok': ok})
+        if 'result' in outcome:
+            self.session['flow_last'] = {'id': flow['id'], 'action': outcome.get('action'),
+                                         'result': {k: v for k, v in outcome['result'].items() if k != 'args'}}
         self.session['flow'] = None
         return outcome
 

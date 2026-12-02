@@ -48,9 +48,12 @@ def _tool_summary(name, args, result):
         if not result.get('confirmed'):
             return f"flow_confirm({args.get('answer')}) not accepted: {result.get('reason')}"
         inner = result.get('result') or {}
+        again = ' (asked again: already done)' if result.get('already_done') else ''
         if inner.get('ticket_logged'):
-            return f"flow confirmed → ticket #{inner.get('ticket_number')}" + (' (dry run)' if inner.get('dry_run') else '')
-        return f"flow confirmed → {result.get('action')} failed: {inner.get('reason')}"
+            return f"flow confirmed → ticket #{inner.get('ticket_number')}" + (' (dry run)' if inner.get('dry_run') else '') + again
+        if inner.get('text_sent'):
+            return 'flow confirmed → text ' + ('not sent (test only)' if inner.get('test_only') else 'sent') + again
+        return f"flow confirmed → {result.get('action')} failed: {inner.get('reason')}" + again
     if name == 'flow_cancel':
         return f"flow cancelled: {args.get('reason')}"
     if name == 'report_problem':

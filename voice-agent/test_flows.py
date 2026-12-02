@@ -16,6 +16,7 @@ import harness
 from test_claude import CLAUDE_CFG, FakeClient, FakeStream, tool_use
 import tickets
 import tools
+import transcripts
 
 TICKET_FLOW = flows.load_flows()['log_ticket']
 
@@ -300,6 +301,16 @@ class ToolTests(unittest.TestCase):
             done = run('flow_confirm', {'answer': 'yes'})
             self.assertEqual(done['result'], {'ok': True, 'text_sent': True})
             self.assertEqual(sent, [('+61200000000', '+61412345678', app.LINK_SMS)])  # fixed wording, from the number rung
+            # Call 6128: the caller talked over the outcome and the model confirmed again. It must hear
+            # that the text was sent, not no_active_flow (it told the caller nothing had been sent).
+            again = run('flow_confirm', {'answer': 'yes'})
+            self.assertEqual(again, {'confirmed': True, 'already_done': True, 'flow': 'send_link',
+                                     'action': 'send_link_sms', 'result': {'ok': True, 'text_sent': True}})
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(transcripts._tool_summary('flow_confirm', {'answer': 'yes'}, done), 'flow confirmed → text sent')
+            self.assertEqual(transcripts._tool_summary('flow_confirm', {'answer': 'yes'}, again),
+                             'flow confirmed → text sent (asked again: already done)')
+            self.assertIn('already_done:', app.system_prompt(CLAUDE_CFG))
             run('start_flow', {'flow_id': 'send_link', 'values': [{'field': 'mobile', 'value': '0412 345 678'}]})
             session['caller_turns'] = 3; run('flow_record', {'values': [{'field': 'mobile', 'value': '0412 345 679'}]})
             session['caller_turns'] = 4
