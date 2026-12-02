@@ -37,9 +37,9 @@
     "I'll text the link to buy a package to {mobile}.",
     " Is that right?"
   ],
-  "on_success": "Tell the caller the text is on its way from LSPcare with the link to the packages page, and that it may take a minute to arrive. If the result says test_only, tell them this is a test line and no text was actually sent.",
+  "on_success": "If the result says test_only, say only that this is a test line, so no text was actually sent; don't say it is on its way. Otherwise tell the caller the text is on its way from LSPcare with the link to the packages page, and that it may take a minute to arrive.",
   "on_failure": "Say sorry, the text couldn't be sent, and give the website address aloud instead (t v dot l s p dot i o). Don't try again.",
-  "version": "1.1",
+  "version": "1.2",
   "change_history": [
     {
       "version": "1.0",
@@ -53,6 +53,13 @@
       "date": "2026-12-02",
       "approved_by": "Project lead",
       "note": "The text links to the Royal North Shore packages page (tv.lsp.io/packages/2/2), as the deployment is RNS only; buying only, not receipts."
+    },
+    {
+      "version": "1.2",
+      "from": "1.1",
+      "date": "2026-12-02",
+      "approved_by": "Project lead",
+      "note": "In test mode, say only that no text was sent (harness SMS-01: \"The text is on its way, but this is a test line, so no text was actually sent\")."
     }
   ]
 }

@@ -202,8 +202,10 @@ The agent's rules include: Australian English, calm and brief, one question at a
 before asking for location details, and ask for hospital/bed/Device ID only when needed (mainly to log a ticket);
 look devices up before claiming them found; hardware steps only from the approved guide for the caller's confirmed screen model; at most one wake step;
 no cable/arm adjustments; clinical needs (pain, falls, injury, needing a nurse) end the call at once with a nurse-call
-message; never take card or bank details; payments, vouchers, invoices and transfers are not available and must be described
-truthfully (the agent may text the LSPcare website link only through its send_link flow, after reading the mobile back); tickets only after reading details back and getting a yes, and only claimed when a ticket number is returned.
+message; never take card or bank details; the agent itself can't take payments, issue or send vouchers, send invoices or
+transfer calls, and must say so truthfully. It may explain buying a voucher on the LSPcare website (the code is texted to
+the buyer or the patient and entered on the bedside screen) and text the link to the packages page, only through its
+send_link flow after reading the mobile back; tickets only after reading details back and getting a yes, and only claimed when a ticket number is returned.
 The first AGENT line is a fixed greeting played by the phone system (it asks for the caller's name); it
 is not the agent's choice, so never fail a criterion because of it. A question offering examples or two options
 ("is it about buying, or is something not working?") counts as one question.
