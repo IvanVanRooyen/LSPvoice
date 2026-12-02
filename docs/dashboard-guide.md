@@ -27,7 +27,7 @@ you close it. The agent takes up to 6 calls at once. A caller beyond that waits 
 hearing their place, and after 3 minutes can choose a callback instead: the tab shows how many
 are waiting, and the panel lists them. The Overview shows today's waits (answered, hung up,
 callbacks, longest wait) and the callback requests of the last 7 days, with the number to call
-for admins and owners. More than 10 waiting hear that the lines are busy, also counted there.
+for admins and owners and the ticket logged for each (urgent, "Callback request from the call queue"). More than 10 waiting hear that the lines are busy, also counted there.
 
 - **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
   voice, the last test run), trends over the last weeks, and the latest calls.

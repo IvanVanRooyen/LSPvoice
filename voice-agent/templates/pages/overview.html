@@ -24,8 +24,9 @@
 {%- if queued['joined'] %}<div class="notice">Today {{ queued['joined'] }} caller{{ 's' if queued['joined'] != 1 else '' }} waited in the queue: {{ queued['answered'] }} answered, {{ queued['gave_up'] }} hung up while waiting, {{ queued['callbacks_today'] }} asked for a callback. Longest wait {{ queued['longest'] }}.</div>{% endif %}
 {%- if queued['callbacks'] %}
 <div class="section-head"><h2>Callback requests</h2><span class="muted small">Callers who chose a callback while waiting, last 7 days</span></div>
-<table><tr><th>When</th><th>Number</th><th>Waited</th></tr>
-{%- for c in queued['callbacks'] %}<tr><td>{{ c['at']|when }}</td><td>{% if can('admin') %}<b>{{ c['number'] }}</b>{% else %}…{{ c['caller'] or '???' }}{% endif %}</td><td>{{ (c['waited'] // 60) }}:{{ '%02d'|format(c['waited'] % 60) }}</td></tr>{% endfor -%}
+<table><tr><th>When</th><th>Number</th><th>Waited</th><th>Ticket</th></tr>
+{%- for c in queued['callbacks'] %}<tr><td>{{ c['at']|when }}</td><td>{% if can('admin') %}<b>{{ c['number'] }}</b>{% else %}…{{ c['caller'] or '???' }}{% endif %}</td><td>{{ (c['waited'] // 60) }}:{{ '%02d'|format(c['waited'] % 60) }}</td>
+<td>{% if c['ticket'] %}#{{ c['ticket'] }}{% elif c['ticket_failed'] %}<span class="pill bad">not logged: ring back from here</span>{% else %}<span class="muted">–</span>{% endif %}</td></tr>{% endfor -%}
 </table>{% endif %}
 
 <div class="section-head"><h2>Needs attention</h2></div>

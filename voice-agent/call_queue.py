@@ -3,7 +3,8 @@
 When every line is taken (app.MAX_CALLS), a new caller joins a Twilio queue (<Enqueue>). While
 they wait, Twilio asks /queue/wait every loop for what to play: their place in the queue and
 hold music, and after OFFER_AFTER seconds a choice to keep waiting (1) or to ask for a callback
-on the number they're calling from (2). The choice is
+on the number they're calling from (2), which logs an urgent ticket for the support team
+(tickets.create_callback, following the tickets setting). The choice is
 asked outside the queue (<Leave>, then a <Gather> as ordinary call TwiML), because Twilio's docs
 disagree on whether <Gather> may run inside a waitUrl; a caller who keeps waiting rejoins without
 losing their place, as the order is ours (`since`), not Twilio's. When a line frees up, the agent

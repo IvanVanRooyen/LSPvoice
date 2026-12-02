@@ -143,11 +143,34 @@ class PilotTests(unittest.TestCase):
         self.assertIn("You're number", self.post('/queue/wait', wait).text)  # offered once per OFFER_AFTER
         app.queue.waiting[self.sid]['since'] -= app.call_queue.OFFER_AFTER
         self.post('/queue/wait', wait); self.post('/queue/left', {'QueueResult': 'leave', 'From': '+61412555019'})
-        bye = self.post('/queue/choice', {'Digits': '2', 'From': '+61412555019'}).text
+        made = []
+        async def fake_callback(cfg, desk, phone, waited, hospital, call_sid):
+            made.append((phone, hospital, call_sid)); return '4512'
+        with patch.object(app.tickets, 'create_callback', fake_callback):
+            bye = self.post('/queue/choice', {'Digits': '2', 'From': '+61412555019'}).text
         self.assertIn('call you back', bye); self.assertNotIn(self.sid, app.queue.waiting)
-        last = app.pilot_log.read_queue()[-1]
-        self.assertEqual((last['kind'], last['number']), ('callback', '+61412555019'))
-        self.assertGreaterEqual(last['waited'], 2 * app.call_queue.OFFER_AFTER)
+        callback = [e for e in app.pilot_log.read_queue() if e['kind'] == 'callback'][-1]
+        self.assertEqual(callback['number'], '+61412555019')
+        self.assertGreaterEqual(callback['waited'], 2 * app.call_queue.OFFER_AFTER)
+        # The ticket for the support team is logged in the background, just after the goodbye.
+        self.assertEqual(made, [('+61412555019', 'Royal North Shore Hospital', self.sid)])
+        self.assertEqual(app.pilot_log.read_queue()[-1]['ticket'], '4512')
+
+    def test_callback_ticket_follows_the_tickets_setting(self):
+        sent = []
+        class Desk:
+            def create_ticket(self, body): sent.append(body); return {'ticket_number': '7781'}
+        cfg = {**CFG, 'tickets': 'live', 'ticket_subject_prefix': '[TEST] '}
+        number = asyncio.run(app.tickets.create_callback(cfg, Desk(), '+61412555019', 200, 'Royal North Shore Hospital', 'CA1'))
+        self.assertEqual(number, '7781')
+        body = sent[0]
+        self.assertEqual((body['subject'], body['priority'], body['phone']),
+                         ('[TEST] Callback request from the call queue', 'High', '+61412555019'))
+        self.assertIn('<b>Waited:</b> 3:20', body['description'])
+        self.assertIsNone(asyncio.run(app.tickets.create_callback({**cfg, 'tickets': 'off'}, Desk(), '+61412555019', 1, '', 'CA2')))
+        with patch.object(app.tickets, 'DRY_RUN_LOG', self.private / 'dry.jsonl'):
+            self.assertTrue(asyncio.run(app.tickets.create_callback({**cfg, 'tickets': 'dry_run'}, Desk(), '+61412555019', 1, '', 'CA3')).startswith('DRY-'))
+        self.assertEqual(len(sent), 1)
 
     def test_calls_at_once_is_a_setting(self):
         with patch.object(app, 'config', return_value={**CFG, 'max_calls': '1'}):

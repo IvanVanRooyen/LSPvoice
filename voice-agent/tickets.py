@@ -108,6 +108,47 @@ def build_body(args, phone, call_sid, location, subject_prefix):
     return body
 
 
+def callback_body(phone, waited, hospital, call_sid, subject_prefix):
+    """A ticket for a caller who chose a callback while waiting in the call queue (call_queue.py)."""
+    lines = [
+        ('Issue', 'Callback requested: every line was busy and the caller chose a callback while waiting in the queue. '
+                  'Nothing else is known about the problem yet.'),
+        ('Callback number', phone),
+        ('Waited', f'{waited // 60}:{waited % 60:02d}'),
+        ('Hospital', hospital or '-'),
+        ('Source', f'LSPcare voice agent call queue, call {call_sid}'),
+    ]
+    return {
+        'subject': f'{subject_prefix}Callback request from the call queue'[:250],
+        'description': '<br>'.join(f'<b>{escape(k)}:</b> {escape(v)}' for k, v in lines),
+        'contact': {'lastName': 'Callback request', 'phone': phone},
+        'phone': phone,
+        'channel': 'Phone',
+        'priority': 'High',
+    }
+
+
+async def create_callback(cfg, desk, phone, waited, hospital, call_sid):
+    """Log a callback ticket (tickets setting: live = Zoho Desk, dry_run = the local log, off = none).
+    Returns the ticket number, or None when tickets are off or Zoho Desk failed."""
+    mode = cfg.get('tickets', 'dry_run')
+    if mode not in MODES or mode == 'off':
+        return None
+    body = callback_body(phone, int(waited), hospital, call_sid, cfg.get('ticket_subject_prefix', '[TEST] '))
+    if mode == 'dry_run':
+        number = 'DRY-' + secrets.token_hex(3).upper()
+        await asyncio.to_thread(_write_dry_run, {'at': datetime.now(timezone.utc).isoformat(),
+                                                 'call': call_sid, 'ticket_number': number, 'body': body})
+        return number
+    try:
+        created = await asyncio.to_thread(desk.create_ticket, body)
+    except ZohoError as error:
+        print(f'[pilot] callback ticket failed on {call_sid}: {error}', file=sys.stderr, flush=True)
+        return None
+    print(f"[pilot] callback ticket #{created['ticket_number']} logged on {call_sid}", file=sys.stderr, flush=True)
+    return created['ticket_number']
+
+
 def _write_dry_run(record):
     DRY_RUN_LOG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     new = not DRY_RUN_LOG.exists()

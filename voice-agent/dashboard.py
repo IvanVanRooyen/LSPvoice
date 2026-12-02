@@ -1836,11 +1836,19 @@ def queue_counts():
             return 99
     todays = [e for e in events if age(e) == 0]
     answered = [e for e in todays if e['kind'] == 'answered']
-    longest = max((e['waited'] for e in todays if e['kind'] != 'joined'), default=0)
+    longest = max((e['waited'] for e in todays if e['kind'] in ('answered', 'gave_up', 'callback', 'left')), default=0)
+    callbacks = []
+    for i, e in enumerate(events):  # each callback with its ticket (logged in the background just after)
+        if e['kind'] == 'callback' and age(e) < 7:
+            follow = next((f for f in events[i + 1:i + 20] if f['kind'] in ('callback_ticket', 'callback_ticket_failed')
+                           and f.get('caller') == e.get('caller')), None)
+            callbacks.append({**e, 'ticket': (follow or {}).get('ticket'),
+                              'ticket_failed': bool(follow and follow['kind'] == 'callback_ticket_failed')})
+    callbacks.reverse()
     return {'joined': sum(e['kind'] == 'joined' for e in todays), 'answered': len(answered),
             'gave_up': sum(e['kind'] == 'gave_up' for e in todays), 'callbacks_today': sum(e['kind'] == 'callback' for e in todays),
             'longest': f'{longest // 60}:{longest % 60:02d}',
-            'callbacks': [e for e in reversed(events) if e['kind'] == 'callback' and age(e) < 7]}
+            'callbacks': callbacks}
 
 
 def busy_counts():

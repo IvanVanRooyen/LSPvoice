@@ -575,12 +575,29 @@ async def queue_choice(request:Request):
     entry=queue.waiting.get(sid)
     if form.get('Digits')=='2' and number:
         queue.leave(sid)
+        caller=(entry or {}).get('caller') or pilot_log.caller_tail(number)
+        waited=0 if entry is None else int(time.monotonic()-entry['since'])
         with suppress(OSError):
-            pilot_log.record_queue('callback',(entry or {}).get('caller') or pilot_log.caller_tail(number),
-                                   queue.waited(sid) if entry is None else int(time.monotonic()-entry['since']),number=number)
+            pilot_log.record_queue('callback',caller,waited,number=number)
         kick_queue()
+        # The ticket is written in the background: Zoho Desk can take seconds, and the caller hears goodbye now.
+        asyncio.create_task(callback_ticket(cfg,number,waited,caller,sid))
         return xml(QUEUE_CALLBACK,cfg)
     return rejoin(sid,cfg)
+
+
+async def callback_ticket(cfg,number,waited,caller,sid):
+    """A ticket for the support team to ring back a caller who chose a callback in the queue."""
+    hospitals=served(cfg)
+    try:
+        ticket=await tickets.create_callback(cfg,desk,number,waited,hospitals[0][0] if len(hospitals)==1 else '',sid)
+    except Exception as error:  # never let a failed ticket break the queue
+        print(f'Queue: callback ticket error ({type(error).__name__})',file=sys.stderr,flush=True)
+        ticket=None
+    with suppress(OSError):
+        pilot_log.record_queue('callback_ticket' if ticket else 'callback_ticket_failed',caller,waited,
+                               **({'ticket':ticket} if ticket else {}))
+    return ticket
 
 
 def rejoin(sid,cfg):

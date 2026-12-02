@@ -100,11 +100,14 @@ def record_busy(caller, in_progress):
         handle.write(json.dumps(record, ensure_ascii=False) + '\n')
 
 
-def record_queue(kind, caller, waited, number=None):
-    """One event of a caller's wait in the queue (call_queue.py). number: the full number, only for a callback."""
+def record_queue(kind, caller, waited, number=None, ticket=None):
+    """One event of a caller's wait in the queue (call_queue.py). number: the full number, only for a callback;
+    ticket: the callback ticket's number (kind callback_ticket)."""
     record = {'at': datetime.now().isoformat(timespec='seconds'), 'kind': kind, 'caller': caller, 'waited': int(waited)}
     if number:
         record['number'] = number
+    if ticket:
+        record['ticket'] = ticket
     QUEUE_LOG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     new = not QUEUE_LOG.exists()
     with QUEUE_LOG.open('a', encoding='utf-8') as handle:

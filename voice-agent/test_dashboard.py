@@ -167,9 +167,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('2 callers waiting', feed['html']); self.assertIn('1. …019', feed['html'])
         pilot_log.record_queue('joined', '019', 0); pilot_log.record_queue('answered', '019', 75)
         pilot_log.record_queue('joined', '432', 0); pilot_log.record_queue('callback', '432', 190, number='+61412555432')
+        pilot_log.record_queue('callback_ticket', '432', 190, ticket='4512')
         overview = html_unescape(self.client.get('/').text)
         self.assertIn('Today 2 callers waited in the queue: 1 answered, 0 hung up while waiting, 1 asked for a callback. Longest wait 3:10.', overview)
         self.assertIn('<b>+61412555432</b>', overview)  # the owner sees the number to call back
+        self.assertIn('#4512', overview)  # and the ticket logged for it
         sign_in(self.client, 'viewer')
         viewer = self.client.get('/').text
         self.assertNotIn('+61412555432', viewer); self.assertIn('…432', viewer)
