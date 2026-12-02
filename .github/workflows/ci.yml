@@ -1,0 +1,78 @@
+# Offline tests on every push and pull request; on main, an image tagged with the commit is built
+# and pushed to the GitHub container registry for deploy/deploy.sh. No secrets are used: the tests
+# run without the private data (no API calls, no Twilio, no Zoho), as on the server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # test_pilot hangs, rather than fails, if a test waits for speech never sent
+    env:
+      LSPCARE_PRIVATE_DIR: ${{ runner.temp }}/private
+      LSPCARE_RUNS_DIR: ${{ runner.temp }}/runs
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            voice-agent/requirements.txt
+            mock-backend/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          pip install -r voice-agent/requirements.txt
+          pip install -r mock-backend/requirements-dev.txt
+      - name: Text files are LF, no BOM (knowledge fingerprints depend on it)
+        run: |
+          bad=$(git ls-files -z knowledge voice-agent mock-backend docs | xargs -0 grep -lI $'\r' || true)
+          [ -z "$bad" ] || { echo "CRLF in: $bad"; exit 1; }
+      - name: Voice agent tests
+        working-directory: voice-agent
+        run: >-
+          python -m unittest test_pilot test_claude test_stages test_harness test_pilot_loop
+          test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening test_auth
+      - name: Mock backend tests
+        working-directory: mock-backend
+        run: python -m unittest test_static_inventory test_vouchers
+
+  image:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name and tag
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lspvoice" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: GIT_COMMIT=${{ env.TAG }}
+          tags: |
+            ${{ env.IMAGE }}:${{ env.TAG }}
+            ${{ env.IMAGE }}:main
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1874,7 +1874,7 @@ STAFF_DOCS = [
 TECH_DOCS = [
     ('Testing', ['testing.md']),
     ('How it works', ['technical-reference.pdf', 'flows.md', 'knowledge.md', 'voice-agent.md', 'knowledge-library.md', 'mock-backend.md']),
-    ('Rules, decisions and plans', ['business-rules.md', 'issue-register.csv', 'deployment-plan.md', 'home-server.md', 'overview.md']),
+    ('Rules, decisions and plans', ['business-rules.md', 'issue-register.csv', 'production.md', 'deployment-plan.md', 'home-server.md', 'overview.md']),
 ]
 STAFF_DOC_NAMES = {n for _, names in STAFF_DOCS for n in names}
 
