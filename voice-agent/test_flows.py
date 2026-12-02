@@ -335,6 +335,13 @@ class ToolTests(unittest.TestCase):
         runner = app.make_runner({**CLAUDE_CFG, 'sms': 'off'}, 'CA' + '3' * 32, {'caller_turns': 1})
         self.assertEqual(asyncio.run(runner('start_flow', {'flow_id': 'send_link', 'values': []}))['reason'], 'unknown_flow')
 
+    def test_a_caller_who_cant_pay_is_offered_a_cash_advance_ticket(self):
+        # Project lead, 2 Dec 2026: offer a 24-hour cash advance, logged as a ticket for staff.
+        prompt = app.system_prompt(CLAUDE_CFG)
+        self.assertIn('24-hour cash advance', prompt); self.assertIn('log_ticket flow', app.CASH_ADVANCE)
+        self.assertIn('24-hour cash advance', app.FLOWS['log_ticket']['use_when'])
+        self.assertNotIn('24-hour cash advance', app.system_prompt({**CLAUDE_CFG, 'tickets': 'off'}))  # no ticket, no offer
+
     def test_start_flow_takes_details_already_given(self):
         specs = app.tool_specs(CLAUDE_CFG)
         self.assertTrue(tools.valid_input(specs, 'start_flow', {'flow_id': 'log_ticket', 'values': []}))

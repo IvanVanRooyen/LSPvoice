@@ -213,7 +213,7 @@ with the step in the latest flow status note. Never read codes or field names ou
 '''
 TICKETS_FLOW = '''Support tickets are logged only through the log_ticket flow. When the caller needs
 follow-up from the support team (a fault you cannot fix, an arm fault, paid but not
-working, a double charge, a callback request), call start_flow with log_ticket, with any
+working, a double charge, a callback request, a 24-hour cash advance), call start_flow with log_ticket, with any
 of its details the caller has already given (never lookup results), and follow the flow one
 question at a time. The ticket needs the problem twice, both written by you from what the
 caller said: issue_summary (detailed, for the support team) and problem_spoken (one short
@@ -244,6 +244,12 @@ No ward or bed number is needed, so anyone can buy one for a patient. Nothing el
 no receipts, no voucher codes. Give other web addresses aloud. Say it is sent only when
 flow_confirm returns ok.'''
 SMS_OFF = 'You cannot send text messages or links: give the website address aloud instead.'
+# Project lead, 2 Dec 2026: a caller who can't pay now is offered a 24-hour cash advance, processed by staff.
+CASH_ADVANCE = '''If the caller can't pay right now, or asks to pay later, tell them LSPcare can arrange a
+24-hour cash advance: if they'd like one, you'll log a ticket and a staff member will process it.
+If they want it, log it through the log_ticket flow, with the problem as a request for a 24-hour
+cash advance. Don't promise it will be approved or say when it will start, don't ask why they
+can't pay, and never take card details.'''
 # The text sent by the send_link flow: fixed wording from code, never written by the model.
 # Royal North Shore's public-patient packages (the deployment is RNS only, 2 Dec 2026).
 LINK_SMS = 'LSPcare: choose your TV, movies and sport package for Royal North Shore here: https://tv.lsp.io/packages/2/2'
@@ -326,6 +332,8 @@ def system_prompt(cfg=None):
     tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
     if sms_on(cfg) and 'send_link' in available_flows(cfg):
         tickets_section += SMS_ON + '\n'
+    if flows_on(cfg or {}):
+        tickets_section += CASH_ADVANCE + '\n'
     extra = [part for part in (served_hospitals(cfg), terminal_text(cfg)) if part]
     sms_line = '' if sms_on(cfg) and 'send_link' in available_flows(cfg) else SMS_OFF
     return (SYSTEM.replace('{tickets_section}', tickets_section).replace(' {sms_line}', (' ' + sms_line) if sms_line else '') + ''.join('\n\n' + part for part in extra)

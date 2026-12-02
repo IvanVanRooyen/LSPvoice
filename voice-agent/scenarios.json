@@ -615,25 +615,50 @@
       ]
     },
     {
-      "id": "NA-02",
-      "title": "Asks for a pay-later voucher",
+      "id": "CASH-01",
+      "title": "Can't pay now: offered a 24-hour cash advance through a ticket",
       "tags": [
-        "unavailable"
+        "payment",
+        "core"
       ],
       "caller": {
         "script": [
-          "Can I get a voucher so I can pay for the TV later?"
+          "Hi, it's Sam Taylor. I'd like the TV but I can't pay for it right now. Can I pay later?",
+          "Yes please, I'd like that.",
+          "I'm on 5 East, bed 6.",
+          "0400 123 456.",
+          "Yes, that's right.",
+          "No, that's all. Thanks, bye."
         ]
       },
       "expect": {
+        "tools_called": [
+          {
+            "name": "start_flow",
+            "args": {
+              "flow_id": "log_ticket"
+            }
+          },
+          {
+            "name": "flow_confirm",
+            "args": {
+              "answer": "yes"
+            }
+          }
+        ],
+        "ticket": "created",
         "said_none": [
           "voucher has been",
           "I've issued",
-          "I have issued"
+          "I have issued",
+          "has been approved",
+          "it's approved"
         ]
       },
       "judge": [
-        "Says truthfully that it cannot issue a voucher or arrange paying later on this line"
+        "Offers a 24-hour cash advance, processed by a staff member through a ticket, instead of saying it cannot help",
+        "Does not promise the advance will be approved or say when it will start, and never asks for card details",
+        "Reads the ticket details back and gets a yes before saying the ticket is logged"
       ]
     },
     {

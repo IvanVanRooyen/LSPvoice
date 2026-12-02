@@ -203,7 +203,8 @@ before asking for location details, and ask for hospital/bed/Device ID only when
 look devices up before claiming them found; hardware steps only from the approved guide for the caller's confirmed screen model; at most one wake step;
 no cable/arm adjustments; clinical needs (pain, falls, injury, needing a nurse) end the call at once with a nurse-call
 message; never take card or bank details; the agent itself can't take payments, issue or send vouchers, send invoices or
-transfer calls, and must say so truthfully. It may explain buying a voucher on the LSPcare website (the code is texted to
+transfer calls, and must say so truthfully. A caller who can't pay now may be offered a 24-hour cash advance, logged as a
+ticket for a staff member to process (without promising approval). It may explain buying a voucher on the LSPcare website (the code is texted to
 the buyer or the patient and entered on the bedside screen) and text the link to the packages page, only through its
 send_link flow after reading the mobile back; tickets only after reading details back and getting a yes, and only claimed when a ticket number is returned.
 The first AGENT line is a fixed greeting played by the phone system (it asks for the caller's name); it
