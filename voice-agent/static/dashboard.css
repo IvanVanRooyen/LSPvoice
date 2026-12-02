@@ -219,3 +219,12 @@ table.reviews tr.attn td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
   .livebar.open{left:12px;top:12px}.livebar.open .lb-tab{display:none}
   .lb-panel{width:auto;flex:1;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px #10182833}
 }
+
+/* Several calls in progress (live_feed.html): one button per call; the chosen one is followed */
+.lb-count{background:#fff;color:var(--red);border-radius:9px;padding:0 6px;font-size:11.5px;font-weight:800}
+.live-calls{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.live-calls button{display:flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border:1px solid var(--line-2);border-radius:999px;padding:4px 12px;font-size:12.5px}
+.live-calls button:hover{background:var(--soft);color:var(--ink)}
+.live-calls button.on{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+.live-calls .lb-dot{width:8px;height:8px;background:#e5484d;animation:pulse 1.4s infinite}
+.live-calls small{color:var(--muted);font-weight:400}

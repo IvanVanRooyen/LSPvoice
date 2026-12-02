@@ -1,4 +1,5 @@
 """Offline tests for the local dashboard: access rules, pages, settings and actions. No API calls."""
+from html import unescape as html_unescape
 import io
 import json
 import os
@@ -56,6 +57,7 @@ class DashboardTests(unittest.TestCase):
                         patch.object(review, 'FOLDER', root / 'reviews'), patch.object(review, 'STATE', root / 'reviews' / 'reviewed.json'),
                         patch.object(harness, 'RUNS', root / 'runs'), patch.object(harness, 'SCENARIOS', scenarios),
                         patch.object(pilot_log, 'FEEDBACK_LOG', root / 'feedback.jsonl'),
+                        patch.object(pilot_log, 'BUSY_LOG', root / 'busy.jsonl'),
                         patch.object(issues, 'STORE', root / 'issues.json'),
                         patch.object(dashboard, 'SETTINGS_LOG', root / 'settings-log.jsonl'),
                         patch.object(dashboard, 'PILOT_HEALTH', 'http://127.0.0.1:9/health'),
@@ -129,6 +131,33 @@ class DashboardTests(unittest.TestCase):
         page = self.client.get('/calls').text
         self.assertIn('class="livebar"', page); self.assertIn(dashboard.asset('livebar.js'), page)
         self.assertNotIn('href="/live"', page.split('<main>')[0])  # no longer an item in the navigation
+
+    def test_several_calls_in_progress(self):
+        with patch('sys.stderr', io.StringIO()):
+            calls = []
+            for ref, sid in (('1111', '1'), ('2222', '2'), ('3333', '3')):
+                t = transcripts.CallTranscript('CA' + sid * 32, True, details={'reference': ref, 'caller': '0' + sid + sid})
+                t.event('caller', {'text': f'Caller {ref} speaking'})
+                calls.append(t.path)
+        feed = self.client.get('/live/feed').json()
+        self.assertEqual(feed['active'], 3)
+        for ref in ('1111', '2222', '3333'):
+            self.assertIn(f'Ref {ref}', feed['html'])  # one button per call in progress
+        self.assertEqual(feed['call'], calls[-1].stem)  # the newest is followed unless another is chosen
+        self.assertIn('Caller 3333 speaking', feed['html'])
+        chosen = self.client.get('/live/feed', params={'call': calls[0].stem}).json()
+        self.assertEqual(chosen['call'], calls[0].stem); self.assertIn('Caller 1111 speaking', chosen['html'])
+        self.assertNotIn('Caller 3333 speaking', chosen['html'])
+        page = self.client.get('/calls').text
+        self.assertIn('3 calls in progress', page); self.assertIn('class="lb-count">3<', page)
+        self.assertIn('3 calls are in progress', self.client.get('/').text)
+        self.assertEqual(page.count('● live'), 3)
+
+    def test_callers_turned_away_as_busy_are_counted(self):
+        self.assertNotIn('all our lines are busy', self.client.get('/').text)
+        pilot_log.record_busy('019', 6); pilot_log.record_busy('432', 6)
+        self.assertEqual(len(pilot_log.read_busy()), 2)
+        self.assertIn('2 callers heard "all our lines are busy" today (2 in the last 7 days)', html_unescape(self.client.get('/').text))
 
     def test_reviews_page_lists_calls_with_their_findings(self):
         path = self.make_call()  # reported by the caller, not reviewed yet

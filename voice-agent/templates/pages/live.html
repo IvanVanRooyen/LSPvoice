@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 {%- block main -%}
 <div class="live-head"><h1>Live call</h1><span id="badge"></span></div>
-    <p class="muted">Follows the call in progress as it happens (transcripts must be on). The page updates by itself; leave it open while you test.</p>
+    <p class="muted">Follows the calls in progress as they happen (transcripts must be on). With several calls at once, choose which one to follow. The page updates by itself.</p>
     <div id="live"><div class="empty">Loading…</div></div>
     <script src="{{ asset('live.js') }}"></script>
 {%- endblock %}

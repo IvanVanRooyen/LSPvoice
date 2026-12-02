@@ -83,6 +83,21 @@ caller didn't hear.
 The dashboard's **Flows** page draws this from the file. `python flows.py --diagram log_ticket`
 prints a Mermaid diagram for documents.
 
+## The website-link flow (`flows/send_link.json`)
+
+Texts the caller the LSPcare website link (tv.lsp.io: buying, receipts and tax invoices,
+terms) while the payment-link API is prepared. One field, `mobile`, of type `au_mobile` (an
+Australian mobile only; a landline gets `not_au_mobile`). The number is read back digit by
+digit and the caller's yes must come in a later turn, as for tickets. The action
+`send_link_sms` sends the fixed text `app.LINK_SMS` (never written by the model) from the
+number the caller rang, once per call (`already_sent`).
+
+The setting `sms` controls it: `live` sends through Twilio's Messages API (the number must be
+able to send texts: in Australia, a mobile number, not a local one), `dry_run` (default) goes
+through every step but sends nothing and the agent says it is a test, and `off` removes the
+flow; the agent then gives the address aloud. Tests never send real texts (the harness keeps
+`sms` at `dry_run` or `off`). Harness: SMS-01 (texting on), NA-01 (texting off).
+
 ## Changing a flow in the dashboard
 
 Flows → **Edit**. The form changes the wording (what the agent is told at each step, how each

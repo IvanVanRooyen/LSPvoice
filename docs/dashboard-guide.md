@@ -20,8 +20,11 @@ Buttons and forms you can't use are hidden; settings show their current value in
 
 **Monitor**
 
-The **Live call** tab on the right edge of every page turns red while a call is in progress. Click it
-to open a panel that follows the call as it happens; it stays open from page to page until you close it.
+The **Live call** tab on the right edge of every page turns red while a call is in progress, and shows
+how many calls there are when there is more than one. Click it to open a panel that follows the call
+as it happens; with several calls, choose which one to follow. It stays open from page to page until
+you close it. The agent takes up to 6 calls at once; a caller beyond that hears that the lines are
+busy, and the Overview shows how many callers that happened to today.
 
 - **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
   voice, the last test run), trends over the last weeks, and the latest calls.

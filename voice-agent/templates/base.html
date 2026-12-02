@@ -24,9 +24,9 @@
     into a panel that follows the conversation (static/livebar.js polls /live/feed). -#}
 <section id="livebar" class="livebar{{ ' active' if call_live else '' }}" aria-label="Live call">
 <button type="button" class="lb-tab" aria-expanded="false" aria-controls="lb-panel" title="Show or hide the live call">
-<span class="lb-dot"></span><span class="lb-label">{{ 'Call in progress' if call_live else 'Live call' }}</span></button>
+<span class="lb-dot"></span><span class="lb-label">{{ ('Live call' if not call_live else 'Call in progress' if call_live == 1 else call_live ~ ' calls in progress') }}</span><span class="lb-count"{{ ' hidden'|safe if call_live < 2 else '' }}>{{ call_live }}</span></button>
 <div class="lb-panel" id="lb-panel">
-<div class="lb-head"><span class="lb-dot"></span><b class="lb-state">{{ 'Call in progress' if call_live else 'No call in progress' }}</b>
+<div class="lb-head"><span class="lb-dot"></span><b class="lb-state">{{ ('No call in progress' if not call_live else 'Call in progress' if call_live == 1 else call_live ~ ' calls in progress') }}</b>
 <a href="/live" class="lb-full" title="Open the live call as a full page">Full page</a>
 <button type="button" class="ghost lb-close" title="Hide the panel" aria-label="Hide the live call panel">×</button></div>
 <div class="lb-feed"><div class="empty">Loading…</div></div>

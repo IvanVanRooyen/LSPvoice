@@ -78,7 +78,9 @@ class PilotTests(unittest.TestCase):
             self.assertIn('ConversationRelay', self.post('/voice').text)
         self.assertEqual(app.MAX_CALLS, 6)
         self.sid = 'CA' + '9' * 32
-        self.assertIn('all our lines are busy', self.post('/voice').text)
+        with tempfile.TemporaryDirectory() as folder, patch.object(app.pilot_log, 'BUSY_LOG', Path(folder) / 'busy.jsonl'):
+            self.assertIn('all our lines are busy', self.post('/voice', {'From': '+61400000123'}).text)
+            self.assertEqual(app.pilot_log.read_busy()[0]['caller'], '123')  # counted on the dashboard
         self.assertEqual(len(app.sessions), 6)
 
     def test_unsigned_websocket_and_wrong_nonce_rejected(self):

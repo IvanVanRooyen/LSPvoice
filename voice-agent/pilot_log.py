@@ -22,6 +22,7 @@ import claude_reply
 
 REPO = Path(__file__).resolve().parents[1]
 FEEDBACK_LOG = private_path('feedback.jsonl')
+BUSY_LOG = private_path('busy.jsonl')  # callers turned away because every line was taken
 
 
 def _git_version():
@@ -85,6 +86,24 @@ def record_report(session, description, sid):
             restrict(FEEDBACK_LOG)
         handle.write(json.dumps(record, ensure_ascii=False) + '\n')
     return {'recorded': True, 'call_reference': spoken(reference)}
+
+
+def record_busy(caller, in_progress):
+    """A caller heard "all our lines are busy": when, the last digits of their number, how many calls were on."""
+    record = {'at': datetime.now().isoformat(timespec='seconds'), 'caller': caller, 'in_progress': in_progress}
+    BUSY_LOG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    new = not BUSY_LOG.exists()
+    with BUSY_LOG.open('a', encoding='utf-8') as handle:
+        if new:
+            restrict(BUSY_LOG)
+        handle.write(json.dumps(record, ensure_ascii=False) + '\n')
+
+
+def read_busy(path=None):
+    path = Path(path or BUSY_LOG)
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
 
 def read_reports(path=None):

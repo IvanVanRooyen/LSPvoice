@@ -42,7 +42,7 @@ Say web addresses slowly, as spoken words: "t v dot l s p dot i o, slash me". Of
 - **Receipts and tax invoices:** on the LSPcare website, **tv.lsp.io/me** (**My Receipts**). The caller enters the mobile number they gave when they paid and is texted a code. Their payments are then listed, each with **Download Invoice**. Payments made on the bedside screen are also listed under **Click to Pay** then **My Purchases**. If a payment is missing, offer the approved support process.
 - **Terms and conditions:** on the website at **tv.lsp.io/tos**, and **Terms of Service** at the bottom right of the package list on the bedside screen. Point the caller to them; do not interpret the terms. For a question about refunds, credits or an unpaid amount, offer the approved support process.
 - **Vouchers:** a voucher code can be used on any LSPcare bedside screen; it is not tied to one bed or screen. To use it: **Click to Pay**, choose the package, tap **Order**, then **Use Voucher** and type the code. Vouchers are bought on the website **tv.lsp.io** (**Buy a Voucher**), and the code is sent by text message to the mobile entered when paying.
-- You cannot send a text message or a link during this call. Give the web address instead.
+- Give the website address aloud. If you are able to text the caller a link on this call, offer to text it to their mobile as well.
 
 ## Help and identifying the screen
 

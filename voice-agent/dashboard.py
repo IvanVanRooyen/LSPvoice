@@ -199,7 +199,7 @@ def view(template, title, active='/', status_code=200, **context):
 
 def shell(title, active):
     """What base.html needs: the title, the navigation for the user's role, the user badge, whether a call is live."""
-    live = active_call() is not None
+    live = len(active_calls())
     try:
         waiting = sum(i['status'] == 'new' for i in issue_store.load()['issues'])
     except (OSError, ValueError):
@@ -378,21 +378,28 @@ def call_path(name):
 LIVE_SECONDS = 16 * 60  # a call lasts at most 15 minutes (app.CALL_SECONDS)
 
 
-def active_call():
-    """The newest call file if that call has not ended yet, else None."""
-    files = transcripts._calls()
-    if not files:
-        return None
-    path = files[-1]
+def _is_open(path):
+    """True while a call file has been written to recently and has no `closed` record yet."""
     try:
         if datetime.now().timestamp() - path.stat().st_mtime > LIVE_SECONDS:
-            return None
+            return False
         with path.open('rb') as handle:
             handle.seek(max(0, path.stat().st_size - 4096))
             tail = handle.read().decode('utf-8', errors='replace')
     except OSError:
-        return None
-    return None if '"kind": "closed"' in tail else path
+        return False
+    return '"kind": "closed"' not in tail
+
+
+def active_calls():
+    """Call files of the calls in progress, newest first (the agent takes up to app.MAX_CALLS at once)."""
+    return [p for p in reversed(transcripts._calls()[-30:]) if _is_open(p)]
+
+
+def active_call():
+    """The newest call in progress, or None."""
+    live = active_calls()
+    return live[0] if live else None
 
 
 def usd(model_usage):
@@ -657,7 +664,7 @@ async def overview(days: int = 14):
         pass
     charts, daily = trend_charts(rows, runs, days)
     return view('pages/overview.html', 'Overview', '/', status=status, options=options, cfg=cfg,
-                live=active_call() is not None, today_calls=sum(1 for r in rows if r['at'].startswith(today)),
+                live=len(active_calls()), busy=busy_counts(), max_calls=voice_app.MAX_CALLS, today_calls=sum(1 for r in rows if r['at'].startswith(today)),
                 saved=len(rows), reports=len(reports), new_issues=new_issues, open_issues=open_issues,
                 unreviewed=unreviewed, last=runs[0] if runs else None, trend_days=TREND_DAYS, days=days,
                 charts=charts, daily=daily, latest=calls_rows(rows[:8]) if rows else [], headers=call_headers())
@@ -678,14 +685,14 @@ CALL_COLUMNS = [('when', 'When'), (None, 'Ref'), (None, 'Caller'), ('length', 'L
 
 def calls_rows(rows):
     """The calls table's rows (templates/_parts.html `calls_table`)."""
-    out, live = [], active_call()
+    out, live = [], {p.name for p in active_calls()}
     for r in with_stats(rows):
         s = r['stats']
         out.append({'url': call_url(r['file']), 'at': r['at'], 'reference': r['reference'], 'caller': r['caller'],
                     'duration': duration_text(s['duration_s']), 'turns': r['turns'],
                     'slow': bool(s['first_word_avg_ms'] and s['first_word_avg_ms'] > SLOW_MS),
                     'first': seconds_text(s['first_word_avg_ms']), 'ticket': s['ticket']['number'] if s['ticket'] else None,
-                    'cost': r['cost'], 'live': bool(live and live.name == r['file']), 'ended': r['ended'], 'info': r,
+                    'cost': r['cost'], 'live': r['file'] in live, 'ended': r['ended'], 'info': r,
                     'version': (r['version'] or {}).get('code', '')})
     return out
 
@@ -821,7 +828,7 @@ async def call_detail(name: str, made: str = ''):
     index = files.index(path.name)
     newer = files[index + 1] if index + 1 < len(files) else None
     older = files[index - 1] if index > 0 else None
-    live = active_call() == path
+    live = path in active_calls()
     issue_store.sync()
     linked = [i for i in issue_store.load()['issues'] if i.get('call_file') == path.name]
     return view('pages/call.html', f'Call {info["reference"] or ""}', '/calls', info=info, v=v, reviewed=reviewed,
@@ -874,7 +881,7 @@ REVIEW_TABS = [('attention', 'Needs attention'), ('pending', 'Not reviewed'), ('
 
 def review_rows():
     """One row per saved call with its review result: findings split into criterion and reason."""
-    live = active_call()
+    live = {p.name for p in active_calls()}
     rows = []
     for info in calls():
         result = info['review']
@@ -885,7 +892,7 @@ def review_rows():
         rows.append({'file': info['file'], 'at': info['at'], 'reference': info['reference'], 'caller': info['caller'],
                      'turns': info['turns'], 'url': call_url(info['file']), 'reports': info['reports'],
                      'flagged': info['flagged'] or bool(result and result.get('flagged')), 'review': result,
-                     'findings': findings, 'live': bool(live and live.name == info['file'])})
+                     'findings': findings, 'live': info['file'] in live})
     for r in rows:
         r['pending'] = r['review'] is None and not r['live']
         r['attention'] = r['flagged'] or bool(r['findings'])
@@ -1049,6 +1056,7 @@ SETTING_INFO = {
                  'lspc15mf'),
     'flows': ('Conversation and tickets', 'Ticket flow', 'on = tickets only through the code-enforced ticket flow; off = direct ticket tool.', 'on'),
     'tickets': ('Conversation and tickets', 'Tickets', 'live = real Zoho Desk tickets; dry_run = saved locally only; off = no tickets.', 'dry_run'),
+    'sms': ('Conversation and tickets', 'Text the website link', 'live = text the tv.lsp.io link from the number the caller rang (the number must be able to send texts); dry_run = the agent goes through the steps but nothing is sent; off = the agent gives the address aloud only.', 'dry_run'),
     'ticket_subject_prefix': ('Conversation and tickets', 'Ticket subject prefix', 'Added to the start of every ticket subject.', '[TEST] '),
     'voice': ('Voice and speech', 'Agent voice', 'ElevenLabs voice ID the agent speaks with.', None),
     'ttsProvider': ('Voice and speech', 'Speech provider', 'Text-to-speech service.', None),
@@ -1095,6 +1103,9 @@ def setting_risk(key, old, new):
         return 'Calls will create real Zoho Desk tickets that the support team sees and works on.'
     if key == 'tickets' and new == 'off':
         return 'The agent will not be able to log tickets at all: callers who need follow-up get none.'
+    if key == 'sms' and new == 'live':
+        return ('Callers who ask will be sent a real text with the tv.lsp.io link, charged to the Twilio account. '
+                "Check first that the phone number can send texts (in the Twilio Console, under the number's capabilities).")
     if key == 'transcripts' and new == 'off':
         return 'Calls will stop being saved: Live call, Calls, Reviews, Issues and Trends get no new data.'
     if key == 'flows' and new == 'off':
@@ -1763,24 +1774,42 @@ async def live_page():
 
 
 @app.get('/live/feed')
-async def live_feed(since: str = ''):
-    path = active_call()
+async def live_feed(since: str = '', call: str = ''):
+    """The live panel's content: every call in progress, with the chosen one (or the newest) in full."""
+    live = active_calls()
     files = transcripts._calls()
-    latest = path or (files[-1] if files else None)
-    sig = f'{latest.name}:{latest.stat().st_size}:{bool(path)}' if latest else 'none'
+    chosen = next((p for p in live if p.stem == call), live[0] if live else None)
+    latest = chosen or (files[-1] if files else None)
+    sig = '|'.join(f'{p.name}:{p.stat().st_size}' for p in live) + f'>{latest.name if latest else ""}:{latest.stat().st_size if latest else 0}'
     if since == sig:
         return JSONResponse({'same': True})
-    if path is None:
+    calls_on = []
+    for p in live:
+        info = transcripts.summary(p)
+        calls_on.append({'id': p.stem, 'reference': info['reference'], 'caller': info['caller'], 'at': info['at'],
+                         'turns': info['turns'], 'on': p == chosen})
+    if chosen is None:
         last = None
         if latest:
             info = transcripts.summary(latest)
             last = {**info, 'url': call_url(latest.name)}
-        html = render('live_feed.html', active=False, last=last, transcripts_on=read_config().get('transcripts') == 'on')
-        return JSONResponse({'sig': sig, 'active': False, 'html': html})
-    info = transcripts.summary(path)
-    html = render('live_feed.html', active=True, call={**info, 'url': call_url(path.name)}, figures=call_stats(info),
-                  conversation=transcript_parts(info['records']))
-    return JSONResponse({'sig': sig, 'active': True, 'html': html})
+        html = render('live_feed.html', active=False, calls_on=[], last=last, transcripts_on=read_config().get('transcripts') == 'on')
+        return JSONResponse({'sig': sig, 'active': 0, 'call': '', 'html': html})
+    info = transcripts.summary(chosen)
+    html = render('live_feed.html', active=True, calls_on=calls_on, call={**info, 'url': call_url(chosen.name)},
+                  figures=call_stats(info), conversation=transcript_parts(info['records']))
+    return JSONResponse({'sig': sig, 'active': len(live), 'call': chosen.stem, 'html': html})
+
+
+def busy_counts():
+    """Callers who heard "all our lines are busy": today and in the last 7 days (pilot_log.BUSY_LOG)."""
+    try:
+        busy = pilot_log.read_busy()
+    except (OSError, ValueError):
+        return {'today': 0, 'week': 0, 'last': None}
+    today = datetime.now().date()
+    days = [(today - datetime.fromisoformat(b['at']).date()).days for b in busy]
+    return {'today': sum(d == 0 for d in days), 'week': sum(0 <= d < 7 for d in days), 'last': busy[-1]['at'] if busy else None}
 
 
 # ------------------------------------------------------------------ documentation

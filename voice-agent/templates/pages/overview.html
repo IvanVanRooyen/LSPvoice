@@ -19,7 +19,8 @@
 <div>{% if status %}<span class="pill ok">● Answering calls</span> <span class="pill grey">tickets: {{ 'test only' if status.get('tickets') == 'dry_run' else status.get('tickets') }}</span>
 {%- else %}<span class="pill bad">● Not answering calls</span>{% endif %}</div></div>
 {%- if not status %}<div class="notice">The phone service isn't running. Start it with <code>run.ps1</code> on a PC, or <code>docker compose up -d</code> on the server.</div>{% endif %}
-{%- if live %}<div class="notice live">● A call is in progress. <a href="/live" data-open-live>Watch it live</a></div>{% endif %}
+{%- if live %}<div class="notice live">● {{ 'A call is' if live == 1 else live ~ ' calls are' }} in progress. <a href="/live" data-open-live>Watch {{ 'it' if live == 1 else 'them' }} live</a></div>{% endif %}
+{%- if busy['today'] %}<div class="notice">{{ busy['today'] }} caller{{ 's' if busy['today'] != 1 else '' }} heard "all our lines are busy" today ({{ busy['week'] }} in the last 7 days). The agent takes up to {{ max_calls }} calls at once.</div>{% endif %}
 
 <div class="section-head"><h2>Needs attention</h2></div>
 {%- if not new_issues and not unreviewed and not reports %}<div class="caught-up">✓ All caught up: no new issues, reports or unreviewed calls.</div>{% endif %}

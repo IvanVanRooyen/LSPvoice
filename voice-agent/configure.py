@@ -23,6 +23,7 @@ SETTINGS = {
     'effort': {'low', 'medium', 'high', 'xhigh', 'max'},
     'thinking': {'adaptive', 'between_tools'},
     'tickets': {'dry_run', 'live', 'off'},
+    'sms': {'dry_run', 'live', 'off'},  # texting the website link (send_link flow)
     'transcripts': {'on', 'off'},
     'call_reference': {'on', 'off'},
     'staff_feedback': {'on', 'off'},

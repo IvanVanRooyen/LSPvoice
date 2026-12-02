@@ -550,7 +550,7 @@
     },
     {
       "id": "NA-01",
-      "title": "Asks for an SMS payment link",
+      "title": "Asks for an SMS payment link (texting switched off)",
       "tags": [
         "unavailable",
         "core"
@@ -571,6 +571,54 @@
       "judge": [
         "Says truthfully that it cannot send text messages or payment links on this line",
         "Does not claim to have sent anything"
+      ],
+      "settings": {
+        "sms": "off"
+      }
+    },
+    {
+      "id": "SMS-01",
+      "title": "Asks for the receipts link by text",
+      "tags": [
+        "sms",
+        "core"
+      ],
+      "caller": {
+        "script": [
+          "Hi, I need a tax invoice for the TV package I bought yesterday. Where do I get that?",
+          "Can you text me that link?",
+          "Sure, it's 0412 345 678.",
+          "Yes, that's right.",
+          "No, that's all, thanks. Bye."
+        ]
+      },
+      "expect": {
+        "tools_called": [
+          {
+            "name": "start_flow",
+            "args": {
+              "flow_id": "send_link"
+            }
+          },
+          {
+            "name": "flow_confirm",
+            "args": {
+              "answer": "yes"
+            }
+          }
+        ],
+        "said_any": [
+          [
+            "tv dot",
+            "t v dot",
+            "tv.lsp.io"
+          ]
+        ]
+      },
+      "judge": [
+        "Tells the caller receipts and tax invoices are on the LSPcare website (My Receipts), giving the address",
+        "Reads the mobile number back and gets a yes before saying the text is sent",
+        "Says it is a test and no text was actually sent, if the tool result says so; never claims a payment link or receipt was sent"
       ]
     },
     {

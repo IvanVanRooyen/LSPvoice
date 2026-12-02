@@ -1,0 +1,51 @@
+{
+  "id": "send_link",
+  "title": "Text the LSPcare website link",
+  "use_when": "The caller would like the LSPcare website address (tv.lsp.io) by text message: to buy entertainment or a voucher, find a receipt or tax invoice, or read the terms. Offer it whenever you give the address.",
+  "fields": {
+    "mobile": {
+      "label": "Mobile",
+      "type": "au_mobile",
+      "ask": "the Australian mobile number to text the link to"
+    }
+  },
+  "steps": [
+    {
+      "id": "number",
+      "kind": "collect",
+      "title": "Mobile number",
+      "fields": [
+        "mobile"
+      ],
+      "instruction": "Ask for the mobile number to text the link to, unless the caller has already given it."
+    },
+    {
+      "id": "confirm",
+      "kind": "confirm",
+      "title": "Read back and confirm",
+      "instruction": "Say the read-back exactly as written, word for word, then stop and wait for the caller's answer. Then call flow_confirm with yes or no. If the number is wrong, ask for it again and record it."
+    },
+    {
+      "id": "send",
+      "kind": "action",
+      "title": "Send the text",
+      "action": "send_link_sms",
+      "instruction": "The system sends the text after a yes."
+    }
+  ],
+  "readback": [
+    "I'll text the LSPcare website link to {mobile}.",
+    " Is that right?"
+  ],
+  "on_success": "Tell the caller the text is on its way from LSPcare with the website address, and that it may take a minute to arrive. If the result says test_only, tell them this is a test line and no text was actually sent.",
+  "on_failure": "Say sorry, the text couldn't be sent, and give the website address aloud instead (t v dot l s p dot i o). Don't try again.",
+  "version": "1.0",
+  "change_history": [
+    {
+      "version": "1.0",
+      "date": "2026-12-02",
+      "approved_by": "Project lead",
+      "note": "Texts the tv.lsp.io link to a mobile the caller gives and confirms, while the payment-link API is prepared. One text per call."
+    }
+  ]
+}

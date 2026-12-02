@@ -28,12 +28,13 @@ import tickets
 
 FLOWS_DIR = Path(__file__).resolve().parent / 'flows'
 KINDS = {'collect', 'confirm', 'action'}
-TYPES = {'text', 'au_phone', 'boolean'}
-ACTION_NAMES = {'create_ticket'}
+TYPES = {'text', 'au_phone', 'au_mobile', 'boolean'}
+ACTION_NAMES = {'create_ticket', 'send_link_sms'}
 # What each action needs collected (required, before the confirm step), matching tickets.problems().
 ACTION_NEEDS = {'create_ticket': {'fields': {'hospital': 'text', 'caller_name': 'text', 'callback_number': 'au_phone',
                                              'issue_summary': 'text'},
-                                  'either': ('bed_id', 'device_id', 'location_details')}}
+                                  'either': ('bed_id', 'device_id', 'location_details')},
+                'send_link_sms': {'fields': {'mobile': 'au_mobile'}}}
 
 
 class FlowError(ValueError):
@@ -152,6 +153,9 @@ def clean_value(spec, raw):
     if kind == 'au_phone':
         phone = tickets.au_phone(text)
         return (phone, None) if phone else (None, 'not_au_phone')
+    if kind == 'au_mobile':  # a text message needs a mobile: +614...
+        phone = tickets.au_phone(text)
+        return (phone, None) if phone and phone.startswith('+614') else (None, 'not_au_mobile')
     if spec.get('spoken') or spec.get('read_aloud'):  # said to the caller in the read-back
         text = tidy_spoken(text)
         if SPOKEN_PROBLEMS.search(text):
@@ -188,7 +192,7 @@ def tidy_spoken(text):
 
 
 def display(spec, value):
-    if spec['type'] == 'au_phone':
+    if spec['type'] in ('au_phone', 'au_mobile'):
         return spoken_phone(value)
     if spec['type'] == 'boolean':
         return 'yes' if value else 'no'
@@ -204,7 +208,7 @@ def say_characters(text):
 
 def spoken_value(spec, value):
     """A recorded value as it is read aloud in a read-back."""
-    if spec['type'] == 'au_phone':
+    if spec['type'] in ('au_phone', 'au_mobile'):
         return say_characters(spoken_phone(value))  # 0400 123 456 -> 0 4 0 0, 1 2 3, 4 5 6
     if spec['type'] == 'boolean':
         return ''  # a yes/no field only decides whether its sentence is said
