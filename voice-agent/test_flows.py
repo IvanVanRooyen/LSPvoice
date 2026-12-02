@@ -318,6 +318,8 @@ class ToolTests(unittest.TestCase):
         prompt_off = app.system_prompt({**CLAUDE_CFG, 'sms': 'off'})
         self.assertIn('You cannot send text messages or links', prompt_off); self.assertNotIn('send_link', prompt_off)
         self.assertIn('send_link flow', app.system_prompt(CLAUDE_CFG))
+        # The packages page sells a voucher (harness SMS-01 of 2 Dec: the agent never said so).
+        self.assertIn('a voucher code is texted', app.system_prompt(CLAUDE_CFG))
         self.assertNotIn('You cannot send text messages', app.system_prompt(CLAUDE_CFG))
         runner = app.make_runner({**CLAUDE_CFG, 'sms': 'off'}, 'CA' + '3' * 32, {'caller_turns': 1})
         self.assertEqual(asyncio.run(runner('start_flow', {'flow_id': 'send_link', 'values': []}))['reason'], 'unknown_flow')

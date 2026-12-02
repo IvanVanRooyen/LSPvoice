@@ -235,9 +235,12 @@ can't give a time.
 
 
 SMS_ON = '''You can text the caller a link to the Royal North Shore packages page on the LSPcare
-website, where they choose a package and pay by card, for themselves or someone else, with the
-send_link flow. Nothing else can be texted: no receipts, no voucher codes. Give other web
-addresses aloud. Say it is sent only when flow_confirm returns ok.'''
+website with the send_link flow. On the website they buy a voucher: they choose a package, enter
+a mobile and pay by card, and a voucher code is texted to their own mobile or to the patient's.
+The patient then enters the code on their bedside screen (Click to Pay, the package, Use Voucher).
+No ward or bed number is needed, so anyone can buy one for a patient. Nothing else can be texted:
+no receipts, no voucher codes. Give other web addresses aloud. Say it is sent only when
+flow_confirm returns ok.'''
 SMS_OFF = 'You cannot send text messages or links: give the website address aloud instead.'
 # The text sent by the send_link flow: fixed wording from code, never written by the model.
 # Royal North Shore's public-patient packages (the deployment is RNS only, 2 Dec 2026).
