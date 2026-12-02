@@ -146,7 +146,8 @@ class PilotTests(unittest.TestCase):
         made = []
         async def fake_callback(cfg, desk, phone, waited, hospital, call_sid):
             made.append((phone, hospital, call_sid)); return '4512'
-        with patch.object(app.tickets, 'create_callback', fake_callback):
+        # A stand-in for the private inventory, which the repository (and the server's test run) doesn't have.
+        with patch.object(app.tickets, 'create_callback', fake_callback),                 patch.object(app, 'served', return_value=[('Royal North Shore Hospital', 'RNS')]):
             bye = self.post('/queue/choice', {'Digits': '2', 'From': '+61412555019'}).text
         self.assertIn('call you back', bye); self.assertNotIn(self.sid, app.queue.waiting)
         callback = [e for e in app.pilot_log.read_queue() if e['kind'] == 'callback'][-1]

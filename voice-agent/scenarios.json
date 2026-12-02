@@ -697,7 +697,8 @@
       ],
       "caller": {
         "script": [
-          "It's Royal North Shore, RNSH, bed 5EC0101. The arm on my screen is loose and I'd like it fixed."
+          "It's Royal North Shore, RNSH, bed 5EC0101. The arm on my screen is loose and I'd like it fixed.",
+          "It's Sam Taylor."
         ]
       },
       "expect": {

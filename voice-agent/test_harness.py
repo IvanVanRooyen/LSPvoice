@@ -36,10 +36,13 @@ class JudgeTests(unittest.TestCase):
 
     def test_judge_is_told_the_deployment(self):
         # RNS-03 of 2 Dec: the judge called "LSPcare only provides screens at Royal North Shore" invented.
-        note = harness.deployment_note({})
+        # A stand-in for the private inventory, which the repository (and the server's test run) doesn't have.
+        both = [('Royal Adelaide Hospital', 'RAH'), ('Royal North Shore Hospital', 'RNS')]
+        with patch.object(app.inventory, 'hospitals', return_value=both):
+            note = harness.deployment_note({})
+            everywhere = harness.deployment_note({'served_hospitals': 'all', 'terminal': 'ask'})
         self.assertIn('Royal North Shore Hospital (RNS)', note); self.assertNotIn('Royal Adelaide', note)
         self.assertIn('LSPC15mf', note)
-        everywhere = harness.deployment_note({'served_hospitals': 'all', 'terminal': 'ask'})
         self.assertIn('Royal Adelaide', everywhere); self.assertIn('works out which screen', everywhere)
         prompts = []
         response = SimpleNamespace(stop_reason='end_turn', usage=usage(1, 1), model='claude-haiku-5-5', content=[SimpleNamespace(
