@@ -192,6 +192,20 @@ class PilotTests(unittest.TestCase):
         self.sid = 'CA' + 'e' * 32
         self.assertIn('all our lines are busy', self.post('/voice').text)
 
+    def test_a_call_that_never_connects_frees_its_line(self):
+        # 3 Dec: a caller hung up while the call was being set up; the relay never connected and the line stayed
+        # taken for about 17 minutes, so the next callers waited in the queue.
+        self.fill_lines()
+        stuck = app.sessions['CA' + '0' * 32]
+        stuck['started'] -= app.CONNECT_SECONDS + 1
+        connected = app.sessions['CA' + '1' * 32]
+        connected['started'] -= app.CONNECT_SECONDS + 1; connected['connected'] = True  # a long call: kept
+        app.tidy_sessions()
+        self.assertNotIn('CA' + '0' * 32, app.sessions); self.assertIn('CA' + '1' * 32, app.sessions)
+        self.assertEqual(app.lines_in_use(), 5)
+        self.sid = 'CA' + 'f' * 32
+        self.assertIn('ConversationRelay', self.post('/voice').text)  # the freed line is used straight away
+
     def test_a_closed_relay_frees_its_line_even_without_end(self):
         self.fill_lines()
         self.assertEqual(app.lines_in_use(), 6)

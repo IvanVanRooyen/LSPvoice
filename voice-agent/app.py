@@ -58,6 +58,10 @@ def max_calls(cfg):
 
 
 CLOSED_SECONDS = 120  # a call whose relay has closed keeps its session this long for /end, but not its line
+# A call whose relay never connects (the caller hung up while it was being set up, 3 Dec 2026) held its line until
+# the session expired, about 17 minutes. Twilio connects the relay within seconds of /voice, so after this the
+# line is freed.
+CONNECT_SECONDS = 45
 SESSION_SECONDS = CALL_SECONDS + 120  # must outlive the call, or /end and tickets lose their state
 MAX_EVENTS = 400                       # caller prompts, interruptions and key presses per call
 MAX_MESSAGES = 20000                   # every relay message (speaker and played-token events included)
@@ -481,7 +485,7 @@ async def voice(request:Request):
             return enqueue_twiml(cfg)
         with suppress(OSError):pilot_log.record_busy(tail,lines_in_use())
         return xml('Sorry, all our lines are busy. Please try again in a few minutes.',cfg)
-    sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'reason':'goodbye',
+    sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'started':now,'reason':'goodbye',
                    'reference':pilot_log.new_reference({s.get('reference') for s in sessions.values()}),
                    'caller':tail,
                    'our_number':form.get('To','')}  # texts go out from the number the caller rang
@@ -506,11 +510,13 @@ QUEUE_CALLBACK = ("Thanks. The support team will call you back on the number you
 
 
 def tidy_sessions():
-    """Drop sessions past their time, and calls whose relay closed a while ago (Twilio may not call /end)."""
+    """Drop sessions past their time, calls whose relay closed a while ago (Twilio may not call /end), and calls
+    whose relay never connected."""
     now=time.monotonic()
     for sid in list(sessions):
         s=sessions[sid]
-        if s['expires']<now or (s.get('relay_closed') and now-s['relay_closed']>CLOSED_SECONDS):
+        if (s['expires']<now or (s.get('relay_closed') and now-s['relay_closed']>CLOSED_SECONDS)
+                or (not s.get('connected') and now-s.get('started',now)>CONNECT_SECONDS)):
             sessions.pop(sid,None)
 
 
