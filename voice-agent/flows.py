@@ -152,7 +152,7 @@ def clean_value(spec, raw):
     if kind == 'au_phone':
         phone = tickets.au_phone(text)
         return (phone, None) if phone else (None, 'not_au_phone')
-    if spec.get('spoken'):
+    if spec.get('spoken') or spec.get('read_aloud'):  # said to the caller in the read-back
         text = tidy_spoken(text)
         if SPOKEN_PROBLEMS.search(text):
             return None, 'mentions_the_caller'  # can't be fixed in code: it must be said to the caller

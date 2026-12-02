@@ -347,6 +347,13 @@ class CallBehaviourTests(unittest.TestCase):
         checks = harness.hard_checks({'said_none': ['your name']}, run_)  # the fixed greeting is not the agent's choice
         self.assertTrue(all(c['passed'] for c in checks if 'your name' in c['check']))
 
+    def test_location_is_checked_as_read_aloud(self):
+        # Test call 9897: the read-back said "the screen is in Paediatric ward, bed 2A (caller unsure)".
+        spec = TICKET_FLOW['fields']['location_details']
+        self.assertEqual(flows.clean_value(spec, 'Paediatric ward, bed 2A (caller unsure)'), (None, 'mentions_the_caller'))
+        self.assertEqual(flows.clean_value(spec, 'Paediatric ward (bed 2A)'), ('Paediatric ward, bed 2A', None))
+        self.assertEqual(flows.spoken_value(spec, '5 East, bed 6'), '5 East, bed 6')  # not made a sentence: it sits mid-sentence
+
     def test_ticket_with_the_location_in_words(self):
         # 1 Dec: a ticket can be logged without a bed number or Device ID; the hospital is already recorded.
         session = {'caller_turns': 1}

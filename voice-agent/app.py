@@ -171,8 +171,8 @@ mobile or landline number. card_number_detected or card_number: leave card detai
 and never repeat them. unconfirmed: don't try again; say the support team will check.
 ticket_system_unavailable or tickets_unavailable: apologise and say it couldn't be
 logged. readback_not_answered: wait for the caller's answer to the read-back.
-correction_needed: ask what needs changing. mentions_the_caller: record problem_spoken
-again, as said to the caller ("your screen…"). not_yes_or_no or empty: record the value
+correction_needed: ask what needs changing. mentions_the_caller: record that value again
+as said to the caller ("your screen…", "5 East, bed 6"). not_yes_or_no or empty: record the value
 again. not_an_id: record a bed number or Device ID only as the caller reads it out; if they
 know neither, ask where the screen is (ward, room, which bed) and record that as location_details.
 already_in_this_flow: the flow is already running; carry on with its current step.

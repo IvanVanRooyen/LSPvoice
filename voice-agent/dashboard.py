@@ -1192,6 +1192,8 @@ def _field_checks(spec):
         checks.append('must look like a bed number or Device ID; read out one character at a time')
     if spec.get('spoken'):
         checks.append('written as one sentence to the caller ("your screen…"), never "the caller"')
+    if spec.get('read_aloud'):
+        checks.append('read back to the caller as given, never "the caller"')
     return checks
 
 
