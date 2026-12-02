@@ -3,7 +3,7 @@
 {%- if active -%}
 <p class="muted">Ref <b>{{ call['reference'] or '–' }}</b> · caller …{{ call['caller'] or '???' }} · started {{ (call['at']|when)[11:] }} · <a href="{{ call['url'] }}">open call page</a></p>{{ stats(figures) }}<div class="chat">{{ transcript(conversation) }}</div>
 {%- else -%}
-<div class="empty">No call in progress. This page switches to the call as soon as one starts.</div>
+<div class="empty">No call in progress. The call shows here as soon as one starts.</div>
 {%- if not transcripts_on %}<p><span class="pill warn">Transcripts are off</span> turn them on in Settings to see calls here.</p>{% endif -%}
 {%- if last %}<p>Last call: <a href="{{ last['url'] }}">{{ last['at']|when }} · ref {{ last['reference'] or '–' }}</a> <span class="muted">({{ last['turns'] }} caller turns, ended {{ last['ended'] or 'by hang-up' }})</span></p>{% endif -%}
 {%- endif -%}

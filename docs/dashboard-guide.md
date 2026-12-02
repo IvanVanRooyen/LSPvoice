@@ -20,15 +20,18 @@ Buttons and forms you can't use are hidden; settings show their current value in
 
 **Monitor**
 
+The **Live call** tab on the right edge of every page turns red while a call is in progress. Click it
+to open a panel that follows the call as it happens; it stays open from page to page until you close it.
+
 - **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
   voice, the last test run), trends over the last weeks, and the latest calls.
-- **Live call:** follows a call while it happens. Leave it open while you test.
 - **Calls:** every call, newest first, with filters. Open one to read the whole conversation, see
   how long each reply took, and read its automatic review.
 - **Reports:** problems testers reported during a call by saying "I want to report a problem".
 - **Reviews:** the automatic review marks each new call against the assistant's rules (for
   example: one question at a time, no invented steps, honest about what it can't do). Calls with
-  a possible issue are listed first.
+  a possible issue are listed first, with each finding and its reason; tabs show the calls not yet
+  reviewed and all calls. The full report of each run is under "Review reports".
 
 **Improve**
 

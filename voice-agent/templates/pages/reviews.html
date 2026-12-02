@@ -1,14 +1,52 @@
-{#- Automatic call reviews: the list of past review reports and the chosen one. -#}
+{#- Automatic call reviews: every call with its review result (dashboard.review_rows), or one review report. -#}
 {% extends "base.html" %}
 {%- block main -%}
-<h1>Reviews</h1><p class="muted">The judge marks each new call against the agent's rules (about 1 cent per call, capped).</p>
-    {%- if can('owner') %}<form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button>Review new calls</button></form>{% endif %}
-    <div style="display:grid;grid-template-columns:180px 1fr;gap:18px;margin-top:14px"><div><b>Past reviews</b><ul>
-{%- for p in reports -%}
-<li><a href="/reviews?file={{ p.name }}">{{ p.stem[:8] }} {{ p.stem[9:11] }}:{{ p.stem[11:13] }}</a></li>
-{%- else -%}
-<li class="muted">none yet</li>
-{%- endfor -%}
-</ul></div>
-    <div class="card">{% if review %}{{ review }}{% else %}<p class="muted">No review reports yet.</p>{% endif %}</div></div>
+{%- if report %}
+<div class="page-head"><div><h1>Review report {{ report_name[:4] }}-{{ report_name[4:6] }}-{{ report_name[6:8] }} {{ report_name[9:11] }}:{{ report_name[11:13] }}</h1>
+<p><a href="/reviews">← All reviewed calls</a></p></div></div>
+<div class="prose">{{ report }}</div>
+{%- else %}
+<div class="page-head"><div><h1>Reviews</h1>
+<p>A judge model checks each new call against the agent's rules (about 1 cent a call, at most US$0.20 a run). Calls a caller reported, or with a possible problem, are listed first.</p></div>
+{%- if can('owner') %}<div><form class="inline" method="post" action="/reviews/run">{{ token_field() }}<button{{ ' class="secondary"'|safe if not counts['pending'] else '' }}>Review {{ counts['pending'] }} new call{{ '' if counts['pending'] == 1 else 's' }}</button></form></div>{% endif %}</div>
+<div class="stats">
+<div class="stat"><div class="v">{{ reviewed }}</div><div class="l">calls reviewed</div><div class="s">{% if last_run %}last run {{ last_run|when }}{% else %}no runs yet{% endif %}</div></div>
+<div class="stat"><div class="v" style="color:{{ 'var(--amber)' if counts['attention'] else 'var(--green)' }}">{{ counts['attention'] }}</div><div class="l">need attention</div><div class="s">reported by the caller, or a possible problem</div></div>
+<div class="stat"><div class="v">{{ counts['pending'] }}</div><div class="l">not reviewed yet</div><div class="s">{{ 'reviewed on the next run' if counts['pending'] else 'all calls reviewed' }}</div></div>
+<div class="stat"><div class="v">{{ counts['all'] }}</div><div class="l">saved calls</div><div class="s">while transcripts are on</div></div>
+</div>
+<div class="tabs" role="tablist">
+{%- for t in tabs %}<a role="tab" href="{{ t['href'] }}" class="{{ 'on' if t['on'] else '' }}"{{ ' aria-selected="true"'|safe if t['on'] else '' }}>{{ t['label'] }} <span class="count">{{ t['count'] }}</span></a>{% endfor -%}
+</div>
+{%- if not rows %}<div class="empty">{% if show == 'attention' %}No reviewed call needs attention.{% elif show == 'pending' %}Every call has been reviewed.{% else %}No calls saved yet. Calls are saved while <code>transcripts</code> is on.{% endif %}</div>
+{%- else %}
+<table class="reviews"><tr><th>When</th><th>Ref</th><th>Caller</th><th>Turns</th><th>Result</th><th>Findings</th><th>Reviewed</th></tr>
+{%- for r in rows %}
+<tr class="{{ 'attn' if r['attention'] else '' }}"><td class="nowrap"><a href="{{ r['url'] }}">{{ r['at']|when }}</a></td><td><b>{{ r['reference'] or '–' }}</b></td>
+<td class="nowrap">…{{ r['caller'] or '???' }}</td><td>{{ r['turns'] }}</td>
+<td class="nowrap">
+{%- if r['live'] %}<span class="pill bad">● live</span>
+{%- elif r['review'] is none %}<span class="pill grey">not reviewed</span>
+{%- elif r['findings'] %}<span class="pill warn">! {{ r['findings']|length }} possible issue{{ 's' if r['findings']|length != 1 else '' }}</span>
+{%- else %}<span class="pill ok">✓ no issues</span>{% endif %}
+{%- if r['flagged'] %} <span class="pill bad">⚑ reported</span>{% endif -%}
+</td>
+<td class="findings">
+{%- for text in r['reports'] %}<div class="finding reported"><b>Caller reported</b> “{{ text }}”</div>{% endfor -%}
+{%- for f in r['findings'] %}<div class="finding"><b>{{ f['criterion'] }}</b>{% if f['reason'] %} {{ f['reason'] }}{% endif %}</div>{% endfor -%}
+{%- if not r['reports'] and not r['findings'] %}<span class="muted">–</span>{% endif -%}
+</td>
+<td class="nowrap muted">{{ (r['review']['reviewed']|when) if r['review'] and r['review'].get('reviewed') else '–' }}</td></tr>
+{%- endfor %}
+</table>
+{%- if more %}<p class="muted">{{ more }} older calls not shown.</p>{% endif %}
+{%- endif %}
+{%- endif %}
+{%- if reports %}
+<details class="report-list"{{ ' open'|safe if report else '' }}><summary>Review reports ({{ reports|length }})</summary>
+<p class="muted small">The full report of each run, with the transcript of each call that needed attention.</p>
+<div class="report-links">
+{%- for p in reports[:60] %}<a href="/reviews?file={{ p.name }}" class="{{ 'on' if report_name == p.stem else '' }}">{{ p.stem[:4] }}-{{ p.stem[4:6] }}-{{ p.stem[6:8] }} {{ p.stem[9:11] }}:{{ p.stem[11:13] }}</a>{% endfor -%}
+</div></details>
+{%- endif %}
 {%- endblock %}

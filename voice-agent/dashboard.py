@@ -180,7 +180,8 @@ async def auth_logout(request: Request):
 import contextvars
 
 # Items are (href, name) or (href, name, min_role) where min_role filters by the current user's role.
-NAV = [('Monitor', [('/', 'Overview'), ('/live', 'Live call'), ('/calls', 'Calls'), ('/reports', 'Reports'), ('/reviews', 'Reviews')]),
+# The call in progress is not a page in the list: it is the live panel on the right of every page (base.html).
+NAV = [('Monitor', [('/', 'Overview'), ('/calls', 'Calls'), ('/reports', 'Reports'), ('/reviews', 'Reviews')]),
        ('Improve', [('/issues', 'Issues'), ('/tests', 'Tests'), ('/flows', 'Flows'), ('/knowledge', 'Knowledge')]),
        ('Reference', [('/docs', 'Documentation')]),
        ('Configure', [('/settings', 'Settings'), ('/admin', 'Accounts', 'owner')])]
@@ -197,7 +198,7 @@ def view(template, title, active='/', status_code=200, **context):
 
 
 def shell(title, active):
-    """What base.html needs: the title, the navigation for the user's role, the user badge."""
+    """What base.html needs: the title, the navigation for the user's role, the user badge, whether a call is live."""
     live = active_call() is not None
     try:
         waiting = sum(i['status'] == 'new' for i in issue_store.load()['issues'])
@@ -207,12 +208,13 @@ def shell(title, active):
     nav = []
     for group, items in NAV:
         shown = [{'href': item[0], 'name': item[1], 'on': item[0] == active, 'icon': NAV_ICONS.get(item[0], 'doc'),
-                  'live': live and item[0] == '/live', 'count': waiting if item[0] == '/issues' else 0}
+                  'count': waiting if item[0] == '/issues' else 0}
                  for item in items if len(item) == 2 or auth.role_allows(role, item[2])]
         if shown:
             nav.append({'name': group, 'links': shown})
     user = {'login': login, 'role': auth.ROLE_LABELS.get(role, role)} if login else None
-    return {'title': title, 'nav': nav, 'user': user}
+    # The live panel is left off the full-page Live call view, which shows the same feed.
+    return {'title': title, 'nav': nav, 'user': user, 'call_live': live, 'live_panel': active != '/live'}
 
 
 def e(value):
@@ -867,13 +869,48 @@ async def reports_page():
     return view('pages/reports.html', 'Reports', '/reports', reports=shown)
 
 
+REVIEW_TABS = [('attention', 'Needs attention'), ('pending', 'Not reviewed'), ('all', 'All calls')]
+
+
+def review_rows():
+    """One row per saved call with its review result: findings split into criterion and reason."""
+    live = active_call()
+    rows = []
+    for info in calls():
+        result = info['review']
+        findings = []
+        for issue in (result or {}).get('issues', []):
+            criterion, _, reason = issue.partition(': ')
+            findings.append({'criterion': criterion, 'reason': reason})
+        rows.append({'file': info['file'], 'at': info['at'], 'reference': info['reference'], 'caller': info['caller'],
+                     'turns': info['turns'], 'url': call_url(info['file']), 'reports': info['reports'],
+                     'flagged': info['flagged'] or bool(result and result.get('flagged')), 'review': result,
+                     'findings': findings, 'live': bool(live and live.name == info['file'])})
+    for r in rows:
+        r['pending'] = r['review'] is None and not r['live']
+        r['attention'] = r['flagged'] or bool(r['findings'])
+    return rows
+
+
 @app.get('/reviews')
-async def reviews_page(file: str = ''):
+async def reviews_page(show: str = '', file: str = ''):
     folder = review.FOLDER
     reports = sorted(folder.glob('2*.md'), reverse=True) if folder.is_dir() else []
-    chosen = safe_child(folder, file, r'\d{8}-\d{6}\.md') if file else (reports[0] if reports else None)
-    review_html = Markup(markdown(chosen.read_text(encoding='utf-8'))) if chosen else None
-    return view('pages/reviews.html', 'Reviews', '/reviews', reports=reports[:30], review=review_html)
+    if file:  # one review report, as written by review.py
+        chosen = safe_child(folder, file, r'\d{8}-\d{6}\.md')
+        return view('pages/reviews.html', 'Reviews', '/reviews', report=Markup(markdown(chosen.read_text(encoding='utf-8'))),
+                    report_name=chosen.stem, reports=reports)
+    rows = review_rows()
+    counts = {'attention': sum(r['attention'] for r in rows), 'pending': sum(r['pending'] for r in rows), 'all': len(rows)}
+    if show not in counts:
+        show = 'attention' if counts['attention'] else 'all'
+    shown = [r for r in rows if show == 'all' or r[show]]
+    reviewed = [r['review']['reviewed'] for r in rows if r['review'] and r['review'].get('reviewed')]
+    tabs = [{'key': key, 'label': label, 'count': counts[key], 'on': key == show, 'href': f'/reviews?show={key}'}
+            for key, label in REVIEW_TABS]
+    return view('pages/reviews.html', 'Reviews', '/reviews', rows=shown[:300], more=max(0, len(shown) - 300), tabs=tabs,
+                show=show, counts=counts, reviewed=sum(r['review'] is not None for r in rows),
+                last_run=max(reviewed) if reviewed else None, reports=reports)
 
 
 @app.post('/reviews/run', dependencies=[auth.requires('owner')])

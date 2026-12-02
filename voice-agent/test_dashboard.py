@@ -120,10 +120,33 @@ class DashboardTests(unittest.TestCase):
         feed = self.client.get('/live/feed').json()
         self.assertTrue(feed['active']); self.assertIn('&lt;b&gt;black&lt;/b&gt;', feed['html'])
         self.assertTrue(self.client.get('/live/feed', params={'since': feed['sig']}).json()['same'])
-        self.assertIn('class="dot"', self.client.get('/calls').text)
+        # Every page shows the live panel's tab in red; the Live call page itself has no panel.
+        self.assertIn('class="livebar active"', self.client.get('/calls').text)
+        self.assertNotIn('id="livebar"', self.client.get('/live').text)
         with path.open('a', encoding='utf-8') as handle:
             handle.write(json.dumps({'at': '2026-11-27T10:00:00', 'kind': 'closed', 'reason': 'goodbye'}) + '\n')
         self.assertFalse(self.client.get('/live/feed').json()['active'])
+        page = self.client.get('/calls').text
+        self.assertIn('class="livebar"', page); self.assertIn(dashboard.asset('livebar.js'), page)
+        self.assertNotIn('href="/live"', page.split('<main>')[0])  # no longer an item in the navigation
+
+    def test_reviews_page_lists_calls_with_their_findings(self):
+        path = self.make_call()  # reported by the caller, not reviewed yet
+        page = self.client.get('/reviews').text
+        self.assertIn('Caller reported</b> “It talked over me”', page); self.assertIn('not reviewed', page)
+        self.assertIn('Review 1 new call<', page)
+        review._save_state({path.name: {'at': '2026-11-27T09:00:00', 'reference': '4721', 'flagged': True, 'reviewed': '2026-11-27T11:00:00',
+                                        'issues': ['Read-back: the location was not <read> back', 'no_card_numbers']}})
+        page = self.client.get('/reviews').text
+        self.assertIn('<b>Read-back</b> the location was not &lt;read&gt; back', page)  # criterion and reason, escaped
+        self.assertIn('<b>no_card_numbers</b></div>', page)
+        self.assertIn('2 possible issues', page); self.assertIn('Review 0 new calls<', page)
+        self.assertIn('Every call has been reviewed.', self.client.get('/reviews?show=pending').text)
+        self.assertIn('2026-11-27 11:00', self.client.get('/reviews?show=all').text)
+        report = review.FOLDER / '20261127-110000.md'
+        report.write_text('# Staff call review 2026-11-27 11:00\n', encoding='utf-8')
+        self.assertIn('href="/reviews?file=20261127-110000.md"', self.client.get('/reviews').text)
+        self.assertIn('<h2>Staff call review 2026-11-27 11:00</h2>', self.client.get('/reviews?file=20261127-110000.md').text)
 
     def test_docs_are_listed_and_only_known_files_served(self):
         docs = Path(self.tmp.name) / 'repo' / 'docs'; docs.mkdir(parents=True)

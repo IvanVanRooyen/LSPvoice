@@ -118,7 +118,7 @@ the PC only to move the number back on purpose.
 
 1. Make a test call: greeting, a short exchange, the call reference at the end.
 2. Open the dashboard: `ssh -L 8102:127.0.0.1:8102 <server>`, then http://localhost:8102.
-   The call should be on the Calls and Live call pages with timing, tokens and cost.
+   The call should be on the Calls page and in the live call panel with timing, tokens and cost.
 3. Optional: run a few scenarios from the Tests page (about US$0.10).
 
 ## Operating

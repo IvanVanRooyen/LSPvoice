@@ -10,7 +10,6 @@
 <div class="group">{{ group.name }}</div>
 {%- for item in group.links %}
 <a href="{{ item.href }}" class="{{ 'on' if item.on else '' }}"{{ ' aria-current="page"'|safe if item.on else '' }}>{{ icon(item.icon) }}{{ item.name }}
-{%- if item.live %} <span class="dot" title="Call in progress"></span>{% endif %}
 {%- if item.count %} <span class="count" title="New issues to triage">{{ item.count }}</span>{% endif -%}
 </a>
 {%- endfor %}
@@ -20,4 +19,19 @@
 {%- endif %}
 </aside>
 <main>{% block main %}{% endblock %}</main>
+{%- if live_panel %}
+{#- The call in progress, on every page: a narrow tab that turns red while a call is live, and opens
+    into a panel that follows the conversation (static/livebar.js polls /live/feed). -#}
+<section id="livebar" class="livebar{{ ' active' if call_live else '' }}" aria-label="Live call">
+<button type="button" class="lb-tab" aria-expanded="false" aria-controls="lb-panel" title="Show or hide the live call">
+<span class="lb-dot"></span><span class="lb-label">{{ 'Call in progress' if call_live else 'Live call' }}</span></button>
+<div class="lb-panel" id="lb-panel">
+<div class="lb-head"><span class="lb-dot"></span><b class="lb-state">{{ 'Call in progress' if call_live else 'No call in progress' }}</b>
+<a href="/live" class="lb-full" title="Open the live call as a full page">Full page</a>
+<button type="button" class="ghost lb-close" title="Hide the panel" aria-label="Hide the live call panel">×</button></div>
+<div class="lb-feed"><div class="empty">Loading…</div></div>
+</div>
+</section>
+<script src="{{ asset('livebar.js') }}"></script>
+{%- endif %}
 {%- endblock %}

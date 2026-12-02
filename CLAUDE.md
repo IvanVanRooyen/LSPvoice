@@ -53,7 +53,7 @@ change is: edit in the checkout → tests → commit → rebuild:
 export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
 ```
 
-- Rebuild only when no call is in progress (dashboard Live page, or
+- Rebuild only when no call is in progress (the dashboard's live call panel, or
   `docker compose exec agent python transcripts.py --list`). A restart cuts live calls.
 - Deploy committed code: every transcript is stamped with `GIT_COMMIT`, and uncommitted changes
   would carry the previous commit's stamp.
@@ -105,7 +105,8 @@ HTML in Jinja2 templates in `voice-agent/templates/`, with autoescaping on:
   conversation, status pills, the file diff), `_flows.html` (flow diagram and edit form),
   `_knowledge.html` (knowledge edit form). Each gets its data from a small function named in its
   comment (`calls_rows`, `call_stats`, `transcript_parts`, `flow_diagram_data`, …).
-- `live_feed.html` is the HTML the Live call page receives inside `/live/feed`'s JSON.
+- `live_feed.html` is the HTML inside `/live/feed`'s JSON, shown by the live call panel on the right of
+  every page (`base.html`, `static/livebar.js`) and by the full-page `/live` view.
 - Whitespace in templates is literal (no `trim_blocks`): in page text a line break between inline
   elements shows as a space, so use `-` inside a tag (`{%- … %}`) only where nothing should appear.
 - Stylesheets and scripts are files in `voice-agent/static/`, served at `/static/` without sign-in
