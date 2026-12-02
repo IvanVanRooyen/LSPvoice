@@ -5,14 +5,14 @@
     {
       "id": "KB-PURCHASE",
       "name": "LSPcare bedside screen: buying entertainment",
-      "version": "1.1",
+      "version": "1.2",
       "category": "purchase",
       "path": "content/buying-entertainment.md",
       "scope": "Screens with a Click to Pay panel on the home screen; labels observed on LSPC15mf / LSPcare 6.0 (2026-11-24) and consistent with SRC-005b; other layouts clarify/support",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
-      "reviewed_date": "2026-11-25",
-      "approval": "Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md",
+      "reviewed_date": "2026-12-02",
+      "approval": "CEO 2026-12-02: Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md",
       "source_refs": [
         "SRC-005b",
         "SRC-ITERATION-1-MANIFEST"
@@ -21,26 +21,35 @@
         "5"
       ],
       "export": true,
-      "description": "Navigation and labels for Click to Pay, packages, Order, Card/QR/Voucher, going back, History, time left, ? help icon and Device ID; defers payment details to the screen.",
-      "content_sha256": "f927734376efcb68f3b43d72deaf412f60fbf078d14669fe66cce2f30b403c02",
+      "description": "Navigation and labels for Click to Pay, packages, Order, Card/QR/Voucher, going back, History, time left, ? help icon and Device ID; defers payment details to the screen. Website: receipts and tax invoices (tv.lsp.io/me), terms (tv.lsp.io/tos), vouchers usable on any screen.",
+      "content_sha256": "76ba0f7f04e560832d52ddd163e21b687d901dd69a7a3d4f069527ca090cafbc",
       "review_notes": "v1.1 replaces \"HELP\" with the question-mark icon, documents EXPIRED/No active package, the back arrow, History, and defer-to-screen rules. Drops the tv.lsp.io voucher site and the unobserved red reminder. In-development items stay in interface-exploration/12 register.",
       "upstream_source_refs": [
         "SRC-005b",
         "SRC-011a"
       ],
-      "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository."
+      "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository.",
+      "change_history": [
+        {
+          "version": "1.2",
+          "from": "1.1",
+          "date": "2026-12-02",
+          "approved_by": "CEO",
+          "note": "Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md"
+        }
+      ]
     },
     {
       "id": "KB-PRICES",
       "name": "LSPcare entertainment prices shown on the 15.6-inch terminal",
-      "version": "1.1",
+      "version": "1.2",
       "category": "prices",
       "path": "content/prices-and-concessions.md",
       "scope": "Prices observed on LSPC15mf office demo (MF15S), LSPcare 6.0, 2026-11-24; may differ by hospital and are in development; caller's screen prevails",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
-      "reviewed_date": "2026-11-24",
-      "approval": "Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md",
+      "reviewed_date": "2026-12-02",
+      "approval": "CEO 2026-12-02: Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md",
       "source_refs": [
         "SRC-005b",
         "SRC-ITERATION-1-MANIFEST"
@@ -49,15 +58,24 @@
         "5"
       ],
       "export": true,
-      "description": "Public and concession prices and lengths shown on the 15.6-inch terminal; screen prevails if different; no eligibility, discount or card-detail handling.",
-      "content_sha256": "d04bba49e120d49522277dc1487a990a545f7712a6d28360b145cf7cc8dec1f7",
+      "description": "Public and concession prices and lengths shown on the 15.6-inch terminal; screen prevails if different; concession eligibility rule (Pensioner and DVA cardholders, valid card number); no eligibility decision, discount or card-detail handling.",
+      "content_sha256": "345f880bf0e63e0d00ab73268e8d8daa20bb0be44ac68cdf2bc964ae8dcfb267",
       "review_notes": "v1.1 replaces guide prices with terminal prices. Differences from SRC-005b: concession 4 Days $36.00 (guide $30.00); 1 Week shown as 144 hours. Pricing still in development (register R-01..R-03). Bland development source still holds v1.0 until an operator replaces it.",
       "upstream_source_refs": [
         "SRC-011a",
         "SRC-011b",
         "SRC-005b"
       ],
-      "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository."
+      "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository.",
+      "change_history": [
+        {
+          "version": "1.2",
+          "from": "1.1",
+          "date": "2026-12-02",
+          "approved_by": "CEO",
+          "note": "Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md"
+        }
+      ]
     },
     {
       "id": "KB-UNKNOWN-HARDWARE",
@@ -261,5 +279,5 @@
       "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository."
     }
   ],
-  "updated": "2026-12-01"
+  "updated": "2026-12-02"
 }

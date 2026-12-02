@@ -72,6 +72,15 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.post('/voice',{'AccountSid':'AC-other'}).status_code,403)
         self.assertFalse(app.sessions)
 
+    def test_six_calls_at_once_then_lines_busy(self):
+        for n in range(app.MAX_CALLS):
+            self.sid = 'CA' + str(n) * 32
+            self.assertIn('ConversationRelay', self.post('/voice').text)
+        self.assertEqual(app.MAX_CALLS, 6)
+        self.sid = 'CA' + '9' * 32
+        self.assertIn('all our lines are busy', self.post('/voice').text)
+        self.assertEqual(len(app.sessions), 6)
+
     def test_unsigned_websocket_and_wrong_nonce_rejected(self):
         with self.assertRaises(WebSocketDisconnect):
             with self.client.websocket_connect('/relay'):pass

@@ -11,6 +11,7 @@ These are the prices shown on the LSPcare 15.6-inch bedside terminal (LSPcare ap
 | 5 Days | 120 hours | $43.00 | $36.00 |
 | 1 Week | 144 hours | $54.00 | $47.00 |
 
-- Concession prices are shown when the caller taps **Concession Holders** at the bottom right of the package list. Concession prices are for concession card holders. Never confirm whether a caller qualifies.
+- Concession prices are shown when the caller taps **Concession Holders** at the bottom right of the package list.
+- Concession prices are available only to eligible Pensioner and Department of Veterans' Affairs (DVA) cardholders. A valid concession card number must be given when registering or buying. Eligibility may be checked, and concession prices cannot be applied without a valid card number. Tell callers this when they ask about concessions, but never confirm whether a caller qualifies, and never ask for or take down their card number: they enter it themselves.
 - Before paying by card, the screen shows the amount due. Ask the caller to check that it matches the package they chose.
 - Never invent a discount, exception or refund. Never collect card or bank details in the support conversation. If the caller disputes a charge or a price, use the approved support process.

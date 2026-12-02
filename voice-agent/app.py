@@ -45,6 +45,7 @@ desk = ZohoDesk()
 sessions = {}
 # Call limits: a support call with a ticket read-back can run well past 5 minutes.
 CALL_SECONDS = 15 * 60
+MAX_CALLS = 6  # calls taken at once; a caller beyond this hears that the lines are busy (docs/deployment-plan.md)
 SESSION_SECONDS = CALL_SECONDS + 120  # must outlive the call, or /end and tickets lose their state
 MAX_EVENTS = 400                       # caller prompts, interruptions and key presses per call
 MAX_MESSAGES = 20000                   # every relay message (speaker and played-token events included)
@@ -385,7 +386,7 @@ async def voice(request:Request):
     now=time.monotonic()
     for sid in list(sessions):
         if sessions[sid]['expires']<now:sessions.pop(sid,None)
-    if len(sessions)>=2:return xml('Sorry, all our lines are busy. Please try again in a few minutes.',cfg)
+    if len(sessions)>=MAX_CALLS:return xml('Sorry, all our lines are busy. Please try again in a few minutes.',cfg)
     sid=form.get('CallSid','')
     if not sid.startswith('CA') or sid in sessions:raise HTTPException(409,'Invalid or duplicate call')
     sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'reason':'goodbye',

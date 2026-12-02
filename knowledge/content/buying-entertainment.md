@@ -36,6 +36,14 @@ On the payment screens, the curved arrow at the top left can return to the **hom
 - **Click to Pay** then **My Purchases** opens **History**, a list of past payments and packages with dates.
 - Time left is shown in the home screen panel and at the bottom of the **Your Entertainment** screen.
 
+## Receipts, terms and vouchers (LSPcare website)
+
+Say web addresses slowly, as spoken words: "t v dot l s p dot i o, slash me". Offer to repeat them.
+- **Receipts and tax invoices:** on the LSPcare website, **tv.lsp.io/me** (**My Receipts**). The caller enters the mobile number they gave when they paid and is texted a code. Their payments are then listed, each with **Download Invoice**. Payments made on the bedside screen are also listed under **Click to Pay** then **My Purchases**. If a payment is missing, offer the approved support process.
+- **Terms and conditions:** on the website at **tv.lsp.io/tos**, and **Terms of Service** at the bottom right of the package list on the bedside screen. Point the caller to them; do not interpret the terms. For a question about refunds, credits or an unpaid amount, offer the approved support process.
+- **Vouchers:** a voucher code can be used on any LSPcare bedside screen; it is not tied to one bed or screen. To use it: **Click to Pay**, choose the package, tap **Order**, then **Use Voucher** and type the code. Vouchers are bought on the website **tv.lsp.io** (**Buy a Voucher**), and the code is sent by text message to the mobile entered when paying.
+- You cannot send a text message or a link during this call. Give the web address instead.
+
 ## Help and identifying the screen
 
 - A **question-mark icon** at the top right of the home screen opens the help screen.
