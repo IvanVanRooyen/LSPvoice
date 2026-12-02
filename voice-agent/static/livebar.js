@@ -5,6 +5,7 @@
   const bar = document.getElementById('livebar');
   if (!bar) return;
   const tab = bar.querySelector('.lb-tab'), label = bar.querySelector('.lb-label'), count = bar.querySelector('.lb-count');
+  const waitingBadge = bar.querySelector('.lb-waiting');
   const state = bar.querySelector('.lb-state'), feed = bar.querySelector('.lb-feed');
   let sig = '', timer = null, open = false, chosen = '';
 
@@ -35,6 +36,8 @@
         label.textContent = j.active ? describe(j.active) : 'Live call';
         count.textContent = j.active;
         count.hidden = j.active < 2;
+        waitingBadge.textContent = (j.waiting || 0) + ' waiting';
+        waitingBadge.hidden = !j.waiting;
         state.textContent = describe(j.active);
         const atEnd = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60;
         feed.innerHTML = j.html;

@@ -23,8 +23,11 @@ Buttons and forms you can't use are hidden; settings show their current value in
 The **Live call** tab on the right edge of every page turns red while a call is in progress, and shows
 how many calls there are when there is more than one. Click it to open a panel that follows the call
 as it happens; with several calls, choose which one to follow. It stays open from page to page until
-you close it. The agent takes up to 6 calls at once; a caller beyond that hears that the lines are
-busy, and the Overview shows how many callers that happened to today.
+you close it. The agent takes up to 6 calls at once. A caller beyond that waits in a queue with hold music,
+hearing their place, and after 3 minutes can choose a callback instead: the tab shows how many
+are waiting, and the panel lists them. The Overview shows today's waits (answered, hung up,
+callbacks, longest wait) and the callback requests of the last 7 days, with the number to call
+for admins and owners. More than 10 waiting hear that the lines are busy, also counted there.
 
 - **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
   voice, the last test run), trends over the last weeks, and the latest calls.

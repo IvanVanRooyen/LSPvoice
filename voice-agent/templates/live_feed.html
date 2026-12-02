@@ -1,5 +1,7 @@
 {#- The Live call page's content, sent as JSON by /live/feed: the call in progress, or the last call. -#}
 {%- from "_parts.html" import stats, transcript -%}
+{%- if waiting %}<div class="queue-waiting"><b>{{ waiting|length }} caller{{ 's' if waiting|length != 1 else '' }} waiting</b> for a free line:
+{%- for w in waiting %} <span class="pill warn">{{ loop.index }}. …{{ w['caller'] }} · {{ w['waited'] }}</span>{% endfor %}</div>{% endif -%}
 {%- if active -%}
 {%- if calls_on|length > 1 %}<div class="live-calls" role="tablist" aria-label="Calls in progress">
 {%- for c in calls_on %}<button type="button" role="tab" data-call="{{ c['id'] }}" class="{{ 'on' if c['on'] else '' }}"{{ ' aria-selected="true"'|safe if c['on'] else '' }}><span class="lb-dot"></span>Ref {{ c['reference'] or '–' }} <small>…{{ c['caller'] or '???' }} · {{ (c['at']|when)[11:] }}</small></button>{% endfor -%}

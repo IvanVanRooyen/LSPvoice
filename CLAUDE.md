@@ -19,7 +19,7 @@ rules and the lessons behind the current design. Keep it current when the design
 - **Twilio number routing, live tickets and spending** are the project lead's decisions: never
   run `configure.py --update-number` or switch `tickets` without a go-ahead, and don't run large
   harness sets unasked (each full run costs money; runs are capped by `--budget`).
-- **One agent process, one worker.** Call state (sessions, nonces, ticket status) is in memory.
+- **One agent process, one worker.** Call state (sessions, nonces, ticket status, the call queue) is in memory.
 - **Text files are LF, UTF-8, no BOM** (`.gitattributes`). Knowledge files are fingerprinted: a
   CRLF or BOM change alters the sha256 and the agent refuses calls.
 

@@ -32,7 +32,10 @@ our Zoho org), optionally `api.openai.com`. Twilio must reach the service inboun
 - **One process, one instance (for now).** Call state (sessions, nonces, ticket status) is kept
   in memory. Run a single worker and a single replica. Scaling out later needs shared state
   (for example Redis) — a small, known code change.
-- **Capacity.** Currently limited to 6 simultaneous calls (`MAX_CALLS` in `app.py`); a caller beyond that hears that the lines are busy. Each call uses
+- **Capacity.** Currently limited to 6 simultaneous calls (`MAX_CALLS` in `app.py`). A caller beyond that
+  waits in a Twilio queue (`call_queue.py`, setting `queue`): their place in the queue and hold music, a
+  choice of a callback after 3 minutes, and the next free line in the order callers joined. More than 10
+  waiting (`MAX_WAITING`) hear that the lines are busy. The queue state is in memory, like the calls. Each call uses
   little CPU; the work is in the external APIs. A small instance is enough.
 - **Health check:** `GET /health` returns service status, inventory status and ticket mode.
 - **Python 3.14**, dependencies pinned in `voice-agent/requirements.txt`. No database.

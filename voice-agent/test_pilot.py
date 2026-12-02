@@ -44,7 +44,12 @@ class FakeClient:
 class PilotTests(unittest.TestCase):
     def setUp(self):
         app.sessions.clear()
+        app.queue=app.call_queue.CallQueue()
         self.patch=patch.object(app,'config',return_value=CFG);self.patch.start();self.addCleanup(self.patch.stop)
+        folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.private=Path(folder.name)
+        for target,name,value in ((app.pilot_log,'BUSY_LOG','busy.jsonl'),(app.pilot_log,'QUEUE_LOG','queue.jsonl'),
+                                  (app.call_queue,'STATE_FILE','queue.json')):
+            p=patch.object(target,name,self.private/value);p.start();self.addCleanup(p.stop)
         self.client=TestClient(app.app)
         self.sid='CA'+'2'*32
 
@@ -72,16 +77,104 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.post('/voice',{'AccountSid':'AC-other'}).status_code,403)
         self.assertFalse(app.sessions)
 
-    def test_six_calls_at_once_then_lines_busy(self):
+    def fill_lines(self):
         for n in range(app.MAX_CALLS):
             self.sid = 'CA' + str(n) * 32
             self.assertIn('ConversationRelay', self.post('/voice').text)
+
+    def test_six_calls_at_once_then_lines_busy_with_the_queue_off(self):
+        self.fill_lines()
         self.assertEqual(app.MAX_CALLS, 6)
         self.sid = 'CA' + '9' * 32
-        with tempfile.TemporaryDirectory() as folder, patch.object(app.pilot_log, 'BUSY_LOG', Path(folder) / 'busy.jsonl'):
+        with patch.object(app, 'config', return_value={**CFG, 'queue': 'off'}):
             self.assertIn('all our lines are busy', self.post('/voice', {'From': '+61400000123'}).text)
-            self.assertEqual(app.pilot_log.read_busy()[0]['caller'], '123')  # counted on the dashboard
+        self.assertEqual(app.pilot_log.read_busy()[0]['caller'], '123')  # counted on the dashboard
         self.assertEqual(len(app.sessions), 6)
+
+    def test_seventh_caller_waits_in_the_queue_and_gets_the_next_free_line(self):
+        self.fill_lines()
+        self.sid = 'CA' + 'a' * 32
+        joined = fromstring(self.post('/voice', {'From': '+61400000123'}).text).find('Enqueue')
+        self.assertEqual(joined.text, 'lspcare-support')
+        self.assertEqual(joined.attrib['waitUrl'], 'https://pilot.example.invalid/queue/wait')
+        self.assertEqual(len(app.sessions), 6)
+        hold = self.post('/queue/wait', {'QueuePosition': '1', 'QueueSid': 'QU' + '1' * 32, 'QueueTime': '2'}).text
+        self.assertIn("You're number 1 in the queue", hold); self.assertIn('<Play>', hold)
+        self.assertIn('Thanks for waiting', self.post('/queue/wait', {'QueuePosition': '1', 'QueueSid': 'QU' + '1' * 32}).text)
+        # Nobody jumps the queue: while anyone waits, a new caller waits too, even with a line free.
+        app.sessions['CA' + '0' * 32]['relay_closed'] = app.time.monotonic()  # a call has ended
+        self.sid = 'CA' + 'b' * 32
+        self.assertIsNotNone(fromstring(self.post('/voice').text).find('Enqueue'))
+        moved = []
+        with patch.object(app, 'dequeue', lambda cfg, queue_sid, call_sid, url: moved.append((queue_sid, call_sid, url))):
+            asyncio.run(app.serve_queue())
+        self.assertEqual(moved, [('QU' + '1' * 32, 'CA' + 'a' * 32, 'https://pilot.example.invalid/voice')])  # longest wait first
+        self.assertEqual(list(app.queue.waiting), ['CA' + 'b' * 32])
+        self.assertEqual(app.lines_in_use(), 6)  # the freed line is kept for the caller being moved
+        self.sid = 'CA' + 'a' * 32
+        self.assertIn('ConversationRelay', self.post('/voice').text)  # their turn: the normal greeting
+        state = app.call_queue.read_state()
+        self.assertEqual([w['position'] for w in state['waiting']], [2])
+        self.assertEqual([e['kind'] for e in app.pilot_log.read_queue()], ['joined', 'joined', 'answered'])
+        self.sid = 'CA' + 'b' * 32
+        self.assertEqual(self.post('/queue/left', {'QueueResult': 'hangup', 'QueueTime': '40'}).text.count('busy'), 1)
+        self.assertEqual(app.pilot_log.read_queue()[-1]['kind'], 'gave_up'); self.assertFalse(app.queue.waiting)
+
+    def test_waiting_caller_can_ask_for_a_callback(self):
+        self.fill_lines()
+        self.sid = 'CA' + 'c' * 32
+        self.post('/voice', {'From': '+61412555019'})
+        wait = {'QueuePosition': '1', 'QueueSid': 'QU' + '1' * 32, 'From': '+61412555019'}
+        self.post('/queue/wait', wait)
+        app.queue.waiting[self.sid]['since'] -= app.call_queue.OFFER_AFTER + 1
+        # The choice is asked outside the queue: leave, then a key press as ordinary call TwiML.
+        self.assertIsNotNone(fromstring(self.post('/queue/wait', wait).text).find('Leave'))
+        self.assertIsNone(app.queue.front())  # not moved to a line while hearing the choice
+        app.sessions['CA' + '0' * 32]['relay_closed'] = app.time.monotonic()  # a line frees up meanwhile
+        with patch.object(app, 'dequeue', side_effect=AssertionError('not while hearing the choice')):
+            asyncio.run(asyncio.wait_for(app.serve_queue(), 2))
+        offer = fromstring(self.post('/queue/left', {'QueueResult': 'leave', 'From': '+61412555019'}).text)
+        self.assertIn('press 2', offer.find('Gather/Say').text)
+        self.assertTrue(offer.find('Redirect').text.endswith('/queue/rejoin'))  # no key: keep waiting
+        self.assertIn(self.sid, app.queue.waiting)  # still in line
+        back = fromstring(self.post('/queue/choice', {'Digits': '1', 'From': '+61412555019'}).text)
+        self.assertEqual(back.find('Enqueue').text, 'lspcare-support')
+        self.assertEqual(app.queue.front(), self.sid)  # same place in the queue
+        self.assertIn("You're number", self.post('/queue/wait', wait).text)  # offered once per OFFER_AFTER
+        app.queue.waiting[self.sid]['since'] -= app.call_queue.OFFER_AFTER
+        self.post('/queue/wait', wait); self.post('/queue/left', {'QueueResult': 'leave', 'From': '+61412555019'})
+        bye = self.post('/queue/choice', {'Digits': '2', 'From': '+61412555019'}).text
+        self.assertIn('call you back', bye); self.assertNotIn(self.sid, app.queue.waiting)
+        last = app.pilot_log.read_queue()[-1]
+        self.assertEqual((last['kind'], last['number']), ('callback', '+61412555019'))
+        self.assertGreaterEqual(last['waited'], 2 * app.call_queue.OFFER_AFTER)
+
+    def test_calls_at_once_is_a_setting(self):
+        with patch.object(app, 'config', return_value={**CFG, 'max_calls': '1'}):
+            self.sid = 'CA' + '1' * 32
+            self.assertIn('ConversationRelay', self.post('/voice').text)
+            self.sid = 'CA' + '2' * 32
+            self.assertIn('Enqueue', self.post('/voice').text)  # the second caller waits: a queue test with two phones
+        cfg = {}
+        with self.assertRaises(ValueError): configure.apply_setting(cfg, 'max_calls=50')
+        with contextlib.redirect_stdout(io.StringIO()): configure.apply_setting(cfg, 'max_calls=1')
+        self.assertEqual(app.max_calls({'max_calls': 'x'}), app.MAX_CALLS)
+
+    def test_a_full_queue_means_lines_busy(self):
+        self.fill_lines()
+        for n in range(app.call_queue.MAX_WAITING):
+            self.sid = 'CA' + 'd' * 31 + str(n)
+            self.assertIn('Enqueue', self.post('/voice').text)
+        self.sid = 'CA' + 'e' * 32
+        self.assertIn('all our lines are busy', self.post('/voice').text)
+
+    def test_a_closed_relay_frees_its_line_even_without_end(self):
+        self.fill_lines()
+        self.assertEqual(app.lines_in_use(), 6)
+        app.sessions['CA' + '0' * 32]['relay_closed'] = app.time.monotonic() - app.CLOSED_SECONDS - 1
+        self.assertEqual(app.lines_in_use(), 5)
+        app.tidy_sessions()
+        self.assertEqual(len(app.sessions), 5)
 
     def test_unsigned_websocket_and_wrong_nonce_rejected(self):
         with self.assertRaises(WebSocketDisconnect):

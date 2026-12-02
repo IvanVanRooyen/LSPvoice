@@ -23,6 +23,7 @@ import claude_reply
 REPO = Path(__file__).resolve().parents[1]
 FEEDBACK_LOG = private_path('feedback.jsonl')
 BUSY_LOG = private_path('busy.jsonl')  # callers turned away because every line was taken
+QUEUE_LOG = private_path('queue.jsonl')  # waits in the call queue: joined, answered, gave_up, callback, timed out
 
 
 def _git_version():
@@ -97,6 +98,26 @@ def record_busy(caller, in_progress):
         if new:
             restrict(BUSY_LOG)
         handle.write(json.dumps(record, ensure_ascii=False) + '\n')
+
+
+def record_queue(kind, caller, waited, number=None):
+    """One event of a caller's wait in the queue (call_queue.py). number: the full number, only for a callback."""
+    record = {'at': datetime.now().isoformat(timespec='seconds'), 'kind': kind, 'caller': caller, 'waited': int(waited)}
+    if number:
+        record['number'] = number
+    QUEUE_LOG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    new = not QUEUE_LOG.exists()
+    with QUEUE_LOG.open('a', encoding='utf-8') as handle:
+        if new:
+            restrict(QUEUE_LOG)
+        handle.write(json.dumps(record, ensure_ascii=False) + '\n')
+
+
+def read_queue(path=None):
+    path = Path(path or QUEUE_LOG)
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
 
 def read_busy(path=None):

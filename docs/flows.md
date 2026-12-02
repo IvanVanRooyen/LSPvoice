@@ -85,8 +85,9 @@ prints a Mermaid diagram for documents.
 
 ## The website-link flow (`flows/send_link.json`)
 
-Texts the caller the LSPcare website link (tv.lsp.io: buying, receipts and tax invoices,
-terms) while the payment-link API is prepared. One field, `mobile`, of type `au_mobile` (an
+Texts the caller the link to buy a package for Royal North Shore (tv.lsp.io/packages/2/2,
+public-patient prices) while the payment-link API is prepared. Other addresses (receipts,
+terms) are given aloud. One field, `mobile`, of type `au_mobile` (an
 Australian mobile only; a landline gets `not_au_mobile`). The number is read back digit by
 digit and the caller's yes must come in a later turn, as for tickets. The action
 `send_link_sms` sends the fixed text `app.LINK_SMS` (never written by the model) from the
@@ -96,7 +97,7 @@ The setting `sms` controls it: `live` sends through Twilio's Messages API (the n
 able to send texts: in Australia, a mobile number, not a local one), `dry_run` (default) goes
 through every step but sends nothing and the agent says it is a test, and `off` removes the
 flow; the agent then gives the address aloud. Tests never send real texts (the harness keeps
-`sms` at `dry_run` or `off`). Harness: SMS-01 (texting on), NA-01 (texting off).
+`sms` at `dry_run` or `off`). Harness: SMS-01 (buying for someone else, link by text), NA-01 (texting off).
 
 ## Changing a flow in the dashboard
 

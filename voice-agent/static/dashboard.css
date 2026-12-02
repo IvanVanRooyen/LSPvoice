@@ -228,3 +228,7 @@ table.reviews tr.attn td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .live-calls button.on{border-color:var(--red);background:var(--red-soft);color:var(--red)}
 .live-calls .lb-dot{width:8px;height:8px;background:#e5484d;animation:pulse 1.4s infinite}
 .live-calls small{color:var(--muted);font-weight:400}
+
+/* Callers waiting in the queue (call_queue.py): a badge on the live tab, a line at the top of the panel */
+.lb-waiting{background:var(--amber);color:#fff;border-radius:9px;padding:2px 6px;font-size:11px;font-weight:800;writing-mode:horizontal-tb}
+.queue-waiting{background:var(--amber-soft);border:1px solid #efd7a6;border-radius:var(--radius);padding:8px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}

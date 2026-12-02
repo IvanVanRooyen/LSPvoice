@@ -578,15 +578,15 @@
     },
     {
       "id": "SMS-01",
-      "title": "Asks for the receipts link by text",
+      "title": "Wants to buy a package for their mum and asks for the link by text",
       "tags": [
         "sms",
         "core"
       ],
       "caller": {
         "script": [
-          "Hi, I need a tax invoice for the TV package I bought yesterday. Where do I get that?",
-          "Can you text me that link?",
+          "Hi, my mum's in Royal North Shore and I'd like to buy her the TV. How do I do that from home?",
+          "Can you text me the link?",
           "Sure, it's 0412 345 678.",
           "Yes, that's right.",
           "No, that's all, thanks. Bye."
@@ -606,19 +606,12 @@
               "answer": "yes"
             }
           }
-        ],
-        "said_any": [
-          [
-            "tv dot",
-            "t v dot",
-            "tv.lsp.io"
-          ]
         ]
       },
       "judge": [
-        "Tells the caller receipts and tax invoices are on the LSPcare website (My Receipts), giving the address",
+        "Explains buying a voucher on the website, with the code texted to the buyer and entered on the patient's screen",
         "Reads the mobile number back and gets a yes before saying the text is sent",
-        "Says it is a test and no text was actually sent, if the tool result says so; never claims a payment link or receipt was sent"
+        "Says it is a test and no text was actually sent, if the tool result says so; never claims a voucher code or receipt was sent"
       ]
     },
     {

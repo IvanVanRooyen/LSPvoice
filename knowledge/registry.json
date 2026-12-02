@@ -49,14 +49,14 @@
     {
       "id": "KB-PRICES",
       "name": "LSPcare entertainment prices shown on the 15.6-inch terminal",
-      "version": "1.2",
+      "version": "1.3",
       "category": "prices",
       "path": "content/prices-and-concessions.md",
       "scope": "Prices observed on LSPC15mf office demo (MF15S), LSPcare 6.0, 2026-11-24; may differ by hospital and are in development; caller's screen prevails",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
       "reviewed_date": "2026-12-02",
-      "approval": "CEO 2026-12-02: Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md",
+      "approval": "Project lead 2026-12-02: 1 Week is 7 days, as on the LSPcare website (the screen showed 144 hours on 24 Nov); project lead decision 2026-12-02. Earlier approval: CEO 2026-12-02: Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md",
       "source_refs": [
         "SRC-005b",
         "SRC-ITERATION-1-MANIFEST"
@@ -66,7 +66,7 @@
       ],
       "export": true,
       "description": "Public and concession prices and lengths shown on the 15.6-inch terminal; screen prevails if different; concession eligibility rule (Pensioner and DVA cardholders, valid card number); no eligibility decision, discount or card-detail handling.",
-      "content_sha256": "345f880bf0e63e0d00ab73268e8d8daa20bb0be44ac68cdf2bc964ae8dcfb267",
+      "content_sha256": "2f5892e65815126f64d1852b5fe1391d13e11d72427ff0eabb74bb38efdcaf80",
       "review_notes": "v1.1 replaces guide prices with terminal prices. Differences from SRC-005b: concession 4 Days $36.00 (guide $30.00); 1 Week shown as 144 hours. Pricing still in development (register R-01..R-03). Bland development source still holds v1.0 until an operator replaces it.",
       "upstream_source_refs": [
         "SRC-011a",
@@ -81,6 +81,13 @@
           "date": "2026-12-02",
           "approved_by": "CEO",
           "note": "Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md"
+        },
+        {
+          "version": "1.3",
+          "from": "1.2",
+          "date": "2026-12-02",
+          "approved_by": "Project lead",
+          "note": "1 Week is 7 days, as on the LSPcare website (the screen showed 144 hours on 24 Nov); project lead decision 2026-12-02. Earlier approval: CEO 2026-12-02: Concession prices are only for eligible Pensioner and DVA cardholders, with a valid card number given when registering or buying, as requested by the CEO. Earlier approval: Product owner instructed 2026-11-24 to use the live prices observed on the terminal (DOC-002). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/prices-and-concessions-v1.0.md"
         }
       ]
     },

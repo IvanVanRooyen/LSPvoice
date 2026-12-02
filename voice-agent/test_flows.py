@@ -293,7 +293,7 @@ class ToolTests(unittest.TestCase):
             started = run('start_flow', {'flow_id': 'send_link', 'values': [{'field': 'mobile', 'value': '02 9876 5432'}]})
             self.assertEqual(started['problems'], {'mobile': 'not_au_mobile'})  # a landline can't take a text
             status = run('flow_record', {'values': [{'field': 'mobile', 'value': '0412 345 678'}]})
-            self.assertEqual(status['readback'], "I'll text the LSPcare website link to 0 4 1 2, 3 4 5, 6 7 8. Is that right?")
+            self.assertEqual(status['readback'], "I'll text the link to buy a package to 0 4 1 2, 3 4 5, 6 7 8. Is that right?")
             self.assertEqual(run('flow_confirm', {'answer': 'yes'})['reason'], 'readback_not_answered')
             self.assertEqual(sent, [])
             session['caller_turns'] = 2
@@ -305,7 +305,7 @@ class ToolTests(unittest.TestCase):
             session['caller_turns'] = 4
             self.assertEqual(run('flow_confirm', {'answer': 'yes'})['result'], {'ok': False, 'reason': 'already_sent'})
             self.assertEqual(len(sent), 1)  # one text per call
-        self.assertIn('https://tv.lsp.io', app.LINK_SMS)
+        self.assertIn('https://tv.lsp.io/packages/2/2', app.LINK_SMS)  # Royal North Shore, public patient
 
     def test_website_link_in_test_mode_and_off(self):
         session = {'caller_turns': 1}
@@ -317,7 +317,7 @@ class ToolTests(unittest.TestCase):
                              {'ok': True, 'text_sent': True, 'test_only': True})
         prompt_off = app.system_prompt({**CLAUDE_CFG, 'sms': 'off'})
         self.assertIn('You cannot send text messages or links', prompt_off); self.assertNotIn('send_link', prompt_off)
-        self.assertIn('with the send_link', app.system_prompt(CLAUDE_CFG))
+        self.assertIn('send_link flow', app.system_prompt(CLAUDE_CFG))
         self.assertNotIn('You cannot send text messages', app.system_prompt(CLAUDE_CFG))
         runner = app.make_runner({**CLAUDE_CFG, 'sms': 'off'}, 'CA' + '3' * 32, {'caller_turns': 1})
         self.assertEqual(asyncio.run(runner('start_flow', {'flow_id': 'send_link', 'values': []}))['reason'], 'unknown_flow')

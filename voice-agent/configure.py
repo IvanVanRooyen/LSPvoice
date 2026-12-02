@@ -24,6 +24,8 @@ SETTINGS = {
     'thinking': {'adaptive', 'between_tools'},
     'tickets': {'dry_run', 'live', 'off'},
     'sms': {'dry_run', 'live', 'off'},  # texting the website link (send_link flow)
+    'queue': {'on', 'off'},  # callers wait in a queue when every line is taken (call_queue.py)
+    'max_calls': None,  # calls taken at once (1-20; default app.MAX_CALLS); lower it to test the queue
     'transcripts': {'on', 'off'},
     'call_reference': {'on', 'off'},
     'staff_feedback': {'on', 'off'},
@@ -41,7 +43,8 @@ SETTINGS = {
 
 # Twilio ConversationRelay's documented ranges: a value outside them would make the call fail to start.
 RANGES = {'speechTimeout': (600, 5000, int, {'auto'}), 'turnMinSilence': (100, 2000, int, set()),
-          'eotThreshold': (0.5, 0.9, float, set())}
+          'eotThreshold': (0.5, 0.9, float, set()),
+          'max_calls': (1, 20, int, set())}  # ours, not Twilio's: calls taken at once
 
 
 def check_range(key, value):

@@ -12,6 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import auth
+import call_queue
 import configure
 import dashboard
 import flow_edit
@@ -58,6 +59,8 @@ class DashboardTests(unittest.TestCase):
                         patch.object(harness, 'RUNS', root / 'runs'), patch.object(harness, 'SCENARIOS', scenarios),
                         patch.object(pilot_log, 'FEEDBACK_LOG', root / 'feedback.jsonl'),
                         patch.object(pilot_log, 'BUSY_LOG', root / 'busy.jsonl'),
+                        patch.object(pilot_log, 'QUEUE_LOG', root / 'queue.jsonl'),
+                        patch.object(call_queue, 'STATE_FILE', root / 'queue.json'),
                         patch.object(issues, 'STORE', root / 'issues.json'),
                         patch.object(dashboard, 'SETTINGS_LOG', root / 'settings-log.jsonl'),
                         patch.object(dashboard, 'PILOT_HEALTH', 'http://127.0.0.1:9/health'),
@@ -152,6 +155,29 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('3 calls in progress', page); self.assertIn('class="lb-count">3<', page)
         self.assertIn('3 calls are in progress', self.client.get('/').text)
         self.assertEqual(page.count('● live'), 3)
+
+    def test_callers_waiting_in_the_queue_and_callbacks(self):
+        q = call_queue.CallQueue()
+        q.join('CA' + '1' * 32, '019'); q.join('CA' + '2' * 32, '432')
+        q.write(6, 6)
+        page = self.client.get('/calls').text
+        self.assertIn('class="lb-waiting">2 waiting<', page)
+        feed = self.client.get('/live/feed').json()
+        self.assertEqual(feed['waiting'], 2)
+        self.assertIn('2 callers waiting', feed['html']); self.assertIn('1. …019', feed['html'])
+        pilot_log.record_queue('joined', '019', 0); pilot_log.record_queue('answered', '019', 75)
+        pilot_log.record_queue('joined', '432', 0); pilot_log.record_queue('callback', '432', 190, number='+61412555432')
+        overview = html_unescape(self.client.get('/').text)
+        self.assertIn('Today 2 callers waited in the queue: 1 answered, 0 hung up while waiting, 1 asked for a callback. Longest wait 3:10.', overview)
+        self.assertIn('<b>+61412555432</b>', overview)  # the owner sees the number to call back
+        sign_in(self.client, 'viewer')
+        viewer = self.client.get('/').text
+        self.assertNotIn('+61412555432', viewer); self.assertIn('…432', viewer)
+        # A queue file the agent stopped updating is not shown as callers waiting.
+        state = json.loads((self.root / 'queue.json').read_text(encoding='utf-8'))
+        state['updated'] = '2026-01-01T00:00:00'
+        (self.root / 'queue.json').write_text(json.dumps(state), encoding='utf-8')
+        self.assertEqual(self.client.get('/live/feed').json()['waiting'], 0)
 
     def test_callers_turned_away_as_busy_are_counted(self):
         self.assertNotIn('all our lines are busy', self.client.get('/').text)

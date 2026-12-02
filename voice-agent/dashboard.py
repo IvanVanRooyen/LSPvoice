@@ -39,6 +39,7 @@ import issues as issue_store
 import knowledge_edit
 from knowledge import CORE_LIMIT, DELIVERY, LIBRARY, Library
 import pilot_log
+import call_queue
 import review
 import transcripts
 import app as voice_app  # the voice agent (named app.py); its defaults are shown on the Settings page
@@ -214,7 +215,9 @@ def shell(title, active):
             nav.append({'name': group, 'links': shown})
     user = {'login': login, 'role': auth.ROLE_LABELS.get(role, role)} if login else None
     # The live panel is left off the full-page Live call view, which shows the same feed.
-    return {'title': title, 'nav': nav, 'user': user, 'call_live': live, 'live_panel': active != '/live'}
+    waiting = len(call_queue.read_state()['waiting'])
+    return {'title': title, 'nav': nav, 'user': user, 'call_live': live, 'call_waiting': waiting,
+            'live_panel': active != '/live'}
 
 
 def e(value):
@@ -664,7 +667,7 @@ async def overview(days: int = 14):
         pass
     charts, daily = trend_charts(rows, runs, days)
     return view('pages/overview.html', 'Overview', '/', status=status, options=options, cfg=cfg,
-                live=len(active_calls()), busy=busy_counts(), max_calls=voice_app.MAX_CALLS, today_calls=sum(1 for r in rows if r['at'].startswith(today)),
+                live=len(active_calls()), busy=busy_counts(), queued=queue_counts(), max_calls=voice_app.max_calls(cfg), today_calls=sum(1 for r in rows if r['at'].startswith(today)),
                 saved=len(rows), reports=len(reports), new_issues=new_issues, open_issues=open_issues,
                 unreviewed=unreviewed, last=runs[0] if runs else None, trend_days=TREND_DAYS, days=days,
                 charts=charts, daily=daily, latest=calls_rows(rows[:8]) if rows else [], headers=call_headers())
@@ -1057,6 +1060,8 @@ SETTING_INFO = {
     'flows': ('Conversation and tickets', 'Ticket flow', 'on = tickets only through the code-enforced ticket flow; off = direct ticket tool.', 'on'),
     'tickets': ('Conversation and tickets', 'Tickets', 'live = real Zoho Desk tickets; dry_run = saved locally only; off = no tickets.', 'dry_run'),
     'sms': ('Conversation and tickets', 'Text the website link', 'live = text the tv.lsp.io link from the number the caller rang (the number must be able to send texts); dry_run = the agent goes through the steps but nothing is sent; off = the agent gives the address aloud only.', 'dry_run'),
+    'max_calls': ('Conversation and tickets', 'Calls at once', 'How many calls the agent takes at the same time (1 to 20); callers beyond that wait in the queue. Set 1 to test the queue with two phones.', '6'),
+    'queue': ('Conversation and tickets', 'Call queue', 'on = when every line is taken, callers wait in a queue with hold music and can ask for a callback; off = they hear that the lines are busy.', 'on'),
     'ticket_subject_prefix': ('Conversation and tickets', 'Ticket subject prefix', 'Added to the start of every ticket subject.', '[TEST] '),
     'voice': ('Voice and speech', 'Agent voice', 'ElevenLabs voice ID the agent speaks with.', None),
     'ttsProvider': ('Voice and speech', 'Speech provider', 'Text-to-speech service.', None),
@@ -1780,7 +1785,9 @@ async def live_feed(since: str = '', call: str = ''):
     files = transcripts._calls()
     chosen = next((p for p in live if p.stem == call), live[0] if live else None)
     latest = chosen or (files[-1] if files else None)
-    sig = '|'.join(f'{p.name}:{p.stat().st_size}' for p in live) + f'>{latest.name if latest else ""}:{latest.stat().st_size if latest else 0}'
+    waiting = waiting_callers()
+    sig = ('|'.join(f'{p.name}:{p.stat().st_size}' for p in live) + f'>{latest.name if latest else ""}:{latest.stat().st_size if latest else 0}'
+           + '~' + ','.join(f"{w['caller']}{w['waited']}" for w in waiting))
     if since == sig:
         return JSONResponse({'same': True})
     calls_on = []
@@ -1793,12 +1800,47 @@ async def live_feed(since: str = '', call: str = ''):
         if latest:
             info = transcripts.summary(latest)
             last = {**info, 'url': call_url(latest.name)}
-        html = render('live_feed.html', active=False, calls_on=[], last=last, transcripts_on=read_config().get('transcripts') == 'on')
-        return JSONResponse({'sig': sig, 'active': 0, 'call': '', 'html': html})
+        html = render('live_feed.html', active=False, calls_on=[], waiting=waiting, last=last,
+                      transcripts_on=read_config().get('transcripts') == 'on')
+        return JSONResponse({'sig': sig, 'active': 0, 'waiting': len(waiting), 'call': '', 'html': html})
     info = transcripts.summary(chosen)
-    html = render('live_feed.html', active=True, calls_on=calls_on, call={**info, 'url': call_url(chosen.name)},
+    html = render('live_feed.html', active=True, calls_on=calls_on, waiting=waiting, call={**info, 'url': call_url(chosen.name)},
                   figures=call_stats(info), conversation=transcript_parts(info['records']))
-    return JSONResponse({'sig': sig, 'active': len(live), 'call': chosen.stem, 'html': html})
+    return JSONResponse({'sig': sig, 'active': len(live), 'waiting': len(waiting), 'call': chosen.stem, 'html': html})
+
+
+def waiting_callers():
+    """Callers in the queue now (the agent's queue.json): last digits and how long they have waited."""
+    now = datetime.now()
+    out = []
+    for w in call_queue.read_state()['waiting']:
+        try:
+            seconds = int((now - datetime.fromisoformat(w['at'])).total_seconds())
+        except (ValueError, KeyError):
+            seconds = 0
+        out.append({'caller': w.get('caller') or '???', 'position': w.get('position'), 'waited': f'{seconds // 60}:{seconds % 60:02d}'})
+    return out
+
+
+def queue_counts():
+    """Today's waits in the queue (pilot_log.QUEUE_LOG), and the callback requests of the last 7 days."""
+    try:
+        events = pilot_log.read_queue()
+    except (OSError, ValueError):
+        events = []
+    today = datetime.now().date()
+    def age(e):
+        try:
+            return (today - datetime.fromisoformat(e['at']).date()).days
+        except (ValueError, KeyError):
+            return 99
+    todays = [e for e in events if age(e) == 0]
+    answered = [e for e in todays if e['kind'] == 'answered']
+    longest = max((e['waited'] for e in todays if e['kind'] != 'joined'), default=0)
+    return {'joined': sum(e['kind'] == 'joined' for e in todays), 'answered': len(answered),
+            'gave_up': sum(e['kind'] == 'gave_up' for e in todays), 'callbacks_today': sum(e['kind'] == 'callback' for e in todays),
+            'longest': f'{longest // 60}:{longest % 60:02d}',
+            'callbacks': [e for e in reversed(events) if e['kind'] == 'callback' and age(e) < 7]}
 
 
 def busy_counts():

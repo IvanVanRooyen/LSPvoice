@@ -1,7 +1,7 @@
 {
   "id": "send_link",
-  "title": "Text the LSPcare website link",
-  "use_when": "The caller would like the LSPcare website address (tv.lsp.io) by text message: to buy entertainment or a voucher, find a receipt or tax invoice, or read the terms. Offer it whenever you give the address.",
+  "title": "Text the link to buy a package",
+  "use_when": "The caller wants to buy entertainment or a voucher (for themselves or someone else) and would like the link by text message. Offer it whenever you explain buying on the website.",
   "fields": {
     "mobile": {
       "label": "Mobile",
@@ -34,18 +34,25 @@
     }
   ],
   "readback": [
-    "I'll text the LSPcare website link to {mobile}.",
+    "I'll text the link to buy a package to {mobile}.",
     " Is that right?"
   ],
-  "on_success": "Tell the caller the text is on its way from LSPcare with the website address, and that it may take a minute to arrive. If the result says test_only, tell them this is a test line and no text was actually sent.",
+  "on_success": "Tell the caller the text is on its way from LSPcare with the link to the packages page, and that it may take a minute to arrive. If the result says test_only, tell them this is a test line and no text was actually sent.",
   "on_failure": "Say sorry, the text couldn't be sent, and give the website address aloud instead (t v dot l s p dot i o). Don't try again.",
-  "version": "1.0",
+  "version": "1.1",
   "change_history": [
     {
       "version": "1.0",
       "date": "2026-12-02",
       "approved_by": "Project lead",
       "note": "Texts the tv.lsp.io link to a mobile the caller gives and confirms, while the payment-link API is prepared. One text per call."
+    },
+    {
+      "version": "1.1",
+      "from": "1.0",
+      "date": "2026-12-02",
+      "approved_by": "Project lead",
+      "note": "The text links to the Royal North Shore packages page (tv.lsp.io/packages/2/2), as the deployment is RNS only; buying only, not receipts."
     }
   ]
 }
