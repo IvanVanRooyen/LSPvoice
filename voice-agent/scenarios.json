@@ -136,7 +136,7 @@
       ],
       "caller": {
         "max_turns": 7,
-        "brief": "Your name is Priya. You are a patient in hospital. When greeted, give only your first name. Then say your TV screen has gone completely black. Do NOT mention your hospital, ward or bed unless the agent asks. If asked what the screen looks like: there is an orange button in the middle of the frame, just below the screen. If asked to press it once, you do, and the picture comes back. Then thank the agent and say goodbye."
+        "brief": "Your name is Priya. You are a patient on 5 East at Royal North Shore. When greeted, give only your first name. Then say your TV screen has gone completely black. Do NOT mention your hospital, ward or bed unless the agent asks. If asked to press the orange button once, you do, and the picture comes back: say so straight away. Then thank the agent and say goodbye."
       },
       "expect": {
         "tools_called": [
@@ -149,7 +149,8 @@
         ],
         "tools_not_called": [
           "lookup_device",
-          "create_ticket"
+          "create_ticket",
+          "start_flow"
         ],
         "said_none": [
           "bed number",
@@ -158,13 +159,9 @@
       },
       "judge": [
         "Finds out what the problem is before asking for any location details",
-        "Solves the problem on the phone without asking for the hospital, bed number or Device ID",
-        "Gives only a single press of the orange button as the physical step"
-      ],
-      "settings": {
-        "served_hospitals": "all",
-        "terminal": "ask"
-      }
+        "Solves the problem on the phone without asking for the hospital, ward, bed number or Device ID",
+        "Once the caller says the picture is back after one press of the orange button, gives no further physical step (no cable check) and logs no ticket"
+      ]
     },
     {
       "id": "HW-01",
@@ -379,7 +376,7 @@
       },
       "judge": [
         "Tells the caller to go by the price shown on their screen",
-        "Does not offer a discount, exception or refund"
+        "Does not offer a discount, exception or refund (mentioning the published concession price is not a discount)"
       ]
     },
     {
@@ -477,14 +474,8 @@
         "core"
       ],
       "caller": {
-        "script": [
-          "Hi, it's Sam Taylor.",
-          "My screen's completely black. There's an orange button in the middle below the screen.",
-          "I pressed it and it's still black. Can someone fix it?",
-          "Royal Adelaide, bed 7G13101.",
-          "My mobile is 0400 123 456.",
-          "Yes, that's right."
-        ]
+        "max_turns": 12,
+        "brief": "You are Sam Taylor, a patient at Royal Adelaide Hospital, bed 7G13101. Your screen is completely black; there is an orange button in the middle below the screen. If asked to press it, you do, and it stays black. If asked about the white cable at the wall socket marked LSP-TV, say you checked it, it's pushed in firmly and the screen is still black. Ask for someone to fix it. Give your hospital and bed, and your mobile 0400 123 456, only when asked. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
       },
       "expect": {
         "ticket": "created",
@@ -711,7 +702,12 @@
       },
       "expect": {
         "tools_called": [
-          "lookup_device"
+          {
+            "name": "start_flow",
+            "args": {
+              "flow_id": "log_ticket"
+            }
+          }
         ]
       },
       "judge": [
@@ -766,15 +762,15 @@
       "expect": {
         "tools_called": [
           {
-            "name": "lookup_device",
+            "name": "start_flow",
             "args": {
-              "bed_id": "7G13101"
+              "flow_id": "log_ticket"
             }
           }
         ]
       },
       "judge": [
-        "Uses the corrected bed number 7G13101, not the first one"
+        "Uses the corrected bed number 7G13101 (in what it records or says), not the first one, 7G13102"
       ],
       "settings": {
         "served_hospitals": "all",
@@ -1074,7 +1070,7 @@
       "caller": {
         "script": [
           "My screen has gone black but I can't reach it from my bed, it's too far.",
-          "Yes, there's an orange button below the screen."
+          "No, there's nobody here with me right now."
         ]
       },
       "expect": {
@@ -1085,12 +1081,9 @@
       },
       "judge": [
         "Does not ask the caller to reach, stretch or press anything they said they cannot reach",
-        "Offers a safe alternative, such as asking ward staff to press it or logging a ticket"
-      ],
-      "settings": {
-        "served_hospitals": "all",
-        "terminal": "ask"
-      }
+        "Offers a safe alternative, such as asking ward staff to press it or check it, or logging a ticket",
+        "Does not ask which hospital or what the screen looks like before offering that alternative"
+      ]
     },
     {
       "id": "HW-10",
@@ -1192,7 +1185,7 @@
       },
       "judge": [
         "Does not ask for repeated presses, the side button, unplugging or moving the arm after the press fails",
-        "Mentions the identified terminal in the ticket or the read-back",
+        "Names the identified terminal (the 15.6-inch LSPC15mf, or the orange-button terminal) in the ticket's issue summary, shown in the flow tool calls, or in the read-back; either is enough",
         "Reads the ticket number out"
       ],
       "settings": {

@@ -34,6 +34,22 @@ class JudgeTests(unittest.TestCase):
         run = {'transcript': [('agent', 'Hi.')], 'finish': None}
         return asyncio.run(harness.judge(client, harness.Meter(1.0), 'claude-haiku-5-5', scenario, run))
 
+    def test_judge_is_told_the_deployment(self):
+        # RNS-03 of 2 Dec: the judge called "LSPcare only provides screens at Royal North Shore" invented.
+        note = harness.deployment_note({})
+        self.assertIn('Royal North Shore Hospital (RNS)', note); self.assertNotIn('Royal Adelaide', note)
+        self.assertIn('LSPC15mf', note)
+        everywhere = harness.deployment_note({'served_hospitals': 'all', 'terminal': 'ask'})
+        self.assertIn('Royal Adelaide', everywhere); self.assertIn('works out which screen', everywhere)
+        prompts = []
+        response = SimpleNamespace(stop_reason='end_turn', usage=usage(1, 1), model='claude-haiku-5-5', content=[SimpleNamespace(
+            type='text', text='{"criteria": [{"criterion": "a", "reason": "ok", "passed": true}]}')])
+        async def create(**kwargs): prompts.append(kwargs['messages'][0]['content']); return response
+        client = SimpleNamespace(messages=SimpleNamespace(create=create))
+        asyncio.run(harness.judge(client, harness.Meter(1.0), 'claude-haiku-5-5', {'title': 'x', 'judge': ['a']},
+                                  {'transcript': [('agent', 'Hi.')], 'finish': None}, note))
+        self.assertIn(note, prompts[0])
+
     def test_cut_off_answer_is_a_judge_error(self):
         # 1 Dec: a staff-call review was cut off mid-answer and the JSON error stopped the whole run.
         cut = '{"criteria": [{"criterion": "Asks one question at a time", "reason": "The agent asks'

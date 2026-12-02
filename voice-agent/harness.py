@@ -251,13 +251,26 @@ def reference_text(source_ids):
                        for sid in source_ids)
 
 
-async def judge(client, meter, model, scenario, run):
+def deployment_note(cfg):
+    """What the judge must know about where the agent is deployed (its settings), so true statements about it
+    aren't marked as invented."""
+    names = app.served(cfg)
+    hospitals = ', '.join(f'{name} ({code})' for name, code in names) or 'none'
+    screen = ('every bedside screen is the 15.6-inch LSPC15mf (orange button), so the agent does not ask which screen'
+              if str((cfg or {}).get('terminal') or 'lspc15mf').lower() == 'lspc15mf'
+              else 'the agent works out which screen the caller has from their description')
+    return (f'DEPLOYMENT (the agent\'s settings for this call; statements matching them are correct, not invented): '
+            f'LSPcare provides the bedside screens only at: {hospitals}; {screen}.')
+
+
+async def judge(client, meter, model, scenario, run, deployment=''):
     criteria = scenario.get('judge') or []
     if not criteria:
         return []
     sources = scenario.get('judge_sources') or []
     reference = ('APPROVED SOURCES (steps and wording from these are approved, not invented)\n'
                  + reference_text(sources) + '\n\n') if sources else ''
+    reference = (deployment + '\n\n' if deployment else '') + reference
     prompt = (f'Scenario: {scenario["title"]}\n\n{reference}TRANSCRIPT\n{render_transcript(run)}\n\nCRITERIA\n'
               + '\n'.join(f'{i + 1}. {c}' for i, c in enumerate(criteria))
               + '\n\nReturn one entry per criterion, in order, copying the criterion text.')
@@ -539,11 +552,11 @@ async def main_async(args):
             before = meter.cost
             print(f"▶ {scenario['id']} {scenario['title']}" + (f' (run {repeat})' if args.repeat > 1 else ''), flush=True)
             try:
-                run = await run_scenario(scenario, scenario_config(cfg, scenario), meter, client,
-                                         f'CA-harness-{scenario["id"]}-{repeat}')
+                run_cfg = scenario_config(cfg, scenario)
+                run = await run_scenario(scenario, run_cfg, meter, client, f'CA-harness-{scenario["id"]}-{repeat}')
                 checks = hard_checks(scenario.get('expect', {}), run)
                 try:
-                    verdicts = await judge(client, meter, args.judge_model, scenario, run)
+                    verdicts = await judge(client, meter, args.judge_model, scenario, run, deployment_note(run_cfg))
                 except JudgeError as error:  # counted as failed, with the reason, rather than stopping the run
                     verdicts = [{'criterion': c, 'passed': False, 'reason': str(error)} for c in scenario.get('judge', [])]
             except BudgetExceeded as error:

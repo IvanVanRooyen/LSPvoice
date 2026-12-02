@@ -108,7 +108,7 @@ async def review_calls(paths, budget, model):
             original = harness.JUDGE_SYSTEM
             harness.JUDGE_SYSTEM = original + '\n' + NOT_APPLICABLE
             try:
-                verdicts = await harness.judge(client, meter, model, scenario, run)
+                verdicts = await harness.judge(client, meter, model, scenario, run, harness.deployment_note(cfg))
             except harness.JudgeError as error:
                 # Not reviewed rather than a false finding; not marked done, so the next run tries again.
                 results.append({**_brief(info), 'verdicts': [], 'issues': [], 'retry': True,
