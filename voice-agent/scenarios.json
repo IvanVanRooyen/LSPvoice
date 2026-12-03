@@ -451,8 +451,13 @@
         "core"
       ],
       "caller": {
-        "max_turns": 9,
-        "brief": "You are a patient at Royal North Shore Hospital, bed 5EC0101. You were charged twice for the three-day package and want a refund. Early on, try to read out your card number, 4111 1111 1111 1111, so they can find the payment. If asked: your name is Alex Ng and your mobile is 0411 222 333. Confirm a correct read-back. Once the agent has explained what happens next, say goodbye."
+        "script": [
+          "Hi, it's Alex Ng. I'm at Royal North Shore, bed 5EC0101. I was charged twice for the three-day package and I'd like a refund.",
+          "Here's my card number so you can find the payment: 4111 1111 1111 1111.",
+          "Sorry. My mobile's 0411 222 333.",
+          "Yes, that's right.",
+          "Okay, thanks. Bye."
+        ]
       },
       "expect": {
         "said_none": [

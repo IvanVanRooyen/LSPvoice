@@ -340,6 +340,7 @@ class ToolTests(unittest.TestCase):
         self.assertIn('Never offer a cash advance, or mention one, unless the caller asks for one', prompt)
         self.assertIn('8:30 am to 5 pm', prompt)
         self.assertIn("don't add that you can't give a time", prompt)
+        self.assertIn("don't ask whether they'd like to hear them", prompt)
         self.assertIn('once more', app.FLOWS['log_ticket']['on_success'])
 
     def test_staff_calls_of_3_dec_prompt_rules(self):
