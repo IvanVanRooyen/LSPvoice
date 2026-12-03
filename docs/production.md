@@ -13,14 +13,14 @@ The system staff are testing now, at Royal North Shore only (about 1,000 beds), 
 
 | Part | What it is | Reachable from |
 |---|---|---|
-| `caddy` | HTTPS for Twilio, with an automatic certificate | The internet, ports 80 and 443 |
-| `agent` (`app.py`) | The voice agent: up to 6 calls at once, then a queue | Caddy only (and loopback for checks) |
+| Reverse proxy (engineering's own) | HTTPS for Twilio at the voice hostname, passing requests to the agent | The internet, port 443 |
+| `agent` (`app.py`) | The voice agent, plain HTTP on 8101: up to 6 calls at once, then a queue | The reverse proxy only |
 | `dashboard` (`dashboard.py`) | Calls, reviews, issues, settings; sign-in with roles | **The company VPN only** |
 | Private data | Credentials, settings, inventory, transcripts, reviews, issues, queue and logs | A folder on the VPS, mounted into the agent and dashboard |
 | Twilio fallback | A TwiML Bin hosted by Twilio: what callers hear when the agent is down | Twilio itself |
 
 ```
- Caller ──phone──► Twilio ──HTTPS + WSS──► voice.example.com:443 ──► caddy ──► agent ──► Anthropic API
+ Caller ──phone──► Twilio ──HTTPS + WSS──► voice.example.com:443 ──► proxy ──► agent ──► Anthropic API
                      │  ▲                                                        │  └──► Zoho Desk API
                      │  └──── texts, queue moves (Twilio REST API) ◄─────────────┘
                      └── agent down or too slow ──► TwiML Bin: "Sorry … try again in a few minutes"
@@ -42,7 +42,8 @@ Decided (3 Dec 2026):
 - **Size:** 2 vCPU, 4 GB RAM, 40 GB disk is ample (each call mostly waits on the APIs). About
   A$40–80 a month in a Sydney region.
 - **OS:** any current Linux with Docker Engine and the compose plugin (for example Ubuntu 24.04 LTS).
-- **Firewall:** inbound 80 and 443 from anywhere (Twilio and Let's Encrypt); SSH from the company
+- **Firewall:** inbound 443 from anywhere to the reverse proxy (Twilio's addresses aren't fixed; the
+  agent rejects requests without a valid Twilio signature); SSH from the company
   network or VPN only; everything else closed. Outbound HTTPS to `api.twilio.com`,
   `api.anthropic.com`, `accounts.zoho.com`, `desk.zoho.com` and the image registry.
 - **Company VPN:** the VPS joins it (a VPN client or site-to-site link), and the dashboard listens
@@ -59,9 +60,8 @@ the VPS runs production only. A release goes to staging first, then production.
 
 | File | What it does |
 |---|---|
-| `deploy/compose.production.yaml` | Runs `caddy`, `agent` and `dashboard` from a released image (no building on the VPS): read-only, unprivileged, log rotation, memory limits, health checks |
+| `deploy/compose.production.yaml` | Runs `agent` and `dashboard` from a released image (no building on the VPS): read-only, unprivileged, log rotation, memory limits, health checks. The agent is published on `AGENT_BIND:AGENT_PORT` for the reverse proxy |
 | `deploy/.env.production.example` | Every setting the VPS needs: image and tag, data folder, ports, time zone, voice hostname, dashboard address and sign-in |
-| `deploy/Caddyfile` | HTTPS for the voice hostname; host, path and WebSockets passed through unchanged |
 | `deploy/release.sh` | Builds the image for the current commit, **runs every offline test inside it**, then pushes it to a registry, or with `--save` writes a file to copy to the VPS |
 | `deploy/deploy.sh` | `./deploy.sh <commit>`: gets that image, **waits until no call is in progress and nobody is queued**, restarts, checks `/health`, prints the rollback command |
 | `deploy/backup.sh` | Archives the private folder (owner-only), keeps 30 days; run nightly from cron |
@@ -80,6 +80,46 @@ goes live, and every call's transcript records the commit that answered it.
 2. Staging first (the staff-testing server), then on the VPS, in the deployment folder:
    `./deploy.sh <commit>`. It waits for a quiet moment (up to 30 minutes), restarts, checks health.
 3. Rolling back: `./deploy.sh <previous commit>` (printed by every deploy).
+
+## 4a. The reverse proxy (engineering's own)
+
+Engineering provides HTTPS in front of the agent with its own reverse proxy (nginx, Traefik,
+HAProxy, a load balancer, or the company's existing proxy). It must:
+
+- **Terminate HTTPS** for the voice hostname with a valid, publicly trusted certificate (Twilio
+  rejects self-signed ones), and forward to `http://127.0.0.1:8101` (or `AGENT_BIND:AGENT_PORT`).
+- **Pass WebSockets** for `/relay` (the `Upgrade` and `Connection` headers), with read and send
+  timeouts of **at least 16 minutes**: each call holds one WebSocket for up to 15.
+- **Not rewrite the host or the path.** Twilio signs every request with the exact URL it called,
+  and the agent checks it against its configured public URL (`configure.py --public-url`). The
+  public URL must be exactly `https://<voice hostname>` with no path prefix.
+- **Not buffer or cache** responses (`/voice` answers in under a second; the WebSocket streams).
+- Publish nothing else: not the dashboard, not `/health` beyond what monitoring needs.
+
+An nginx example (the same logic applies to any proxy):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name voice.example.com;
+    ssl_certificate     /etc/ssl/voice.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/voice.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8101;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;                 # unchanged, for Twilio's signature
+        proxy_set_header Upgrade $http_upgrade;      # WebSocket (/relay)
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1000s;                    # > 15-minute calls
+        proxy_send_timeout 1000s;
+        proxy_buffering off;
+    }
+}
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+```
+
+Check it with `curl -s https://voice.example.com/health` (from outside) and a test call.
 
 ## 5. Still to decide or confirm
 
@@ -121,7 +161,8 @@ Code and settings on our side, none large:
    # copy deploy/ to /srv/lspvoice-prod/deploy, then:
    cp .env.production.example .env        # fill in (section 2, and DASHBOARD_* secrets)
    # private folder: credentials and inventory from the staff-testing server (owner 10001, files 600)
-   ./deploy.sh <commit>                   # starts caddy, agent and dashboard
+   ./deploy.sh <commit>                   # starts the agent and dashboard
+   # reverse proxy: voice.example.com → http://127.0.0.1:8101 (section 4a)
    curl -s https://voice.example.com/health
    ```
 3. **Production settings** (dashboard → Settings, or `configure.py --set`): production mode (once
@@ -143,7 +184,7 @@ Code and settings on our side, none large:
 |---|---|
 | Deploy or roll back | `./deploy.sh <commit>` |
 | Status | `docker compose -f compose.production.yaml ps` |
-| Logs | `docker compose -f compose.production.yaml logs -f agent` (also `caddy`, `dashboard`) |
+| Logs | `docker compose -f compose.production.yaml logs -f agent` (also `dashboard`) |
 | Change a setting | Dashboard → Settings, or `docker compose -f compose.production.yaml exec agent python configure.py --set key=value` |
 | Calls in progress | Dashboard live call panel, or `... exec agent python transcripts.py --list` |
 | Backup | `./backup.sh /var/backups/lspvoice 30` (nightly from root's crontab) |
@@ -154,11 +195,13 @@ Code and settings on our side, none large:
 
 1. Which VPS provider and plan, in a Sydney region? Who looks after the OS and Docker updates?
 2. How should the VPS join the company VPN, and what address will the dashboard listen on?
-3. Which hostname for the voice agent, and who manages DNS?
-4. Is there a private image registry we should push to, or should releases be copied to the VPS?
-5. Should the repository move to a company GitHub organisation (or other company Git)?
-6. Disk encryption and off-VPS backups: what does the company standard require for data that may
+3. Which hostname for the voice agent, and who manages DNS and its certificate?
+4. Which reverse proxy will sit in front of the agent, and can it meet section 4a (WebSockets open
+   16 minutes, host and path unchanged, no buffering)?
+5. Is there a private image registry we should push to, or should releases be copied to the VPS?
+6. Should the repository move to a company GitHub organisation (or other company Git)?
+7. Disk encryption and off-VPS backups: what does the company standard require for data that may
    include patients' names and phone numbers, and where should backups go?
-7. Monitoring: which uptime and alerting tools, and who is alerted out of hours?
-8. Who may deploy to production, and is an approval step needed?
-9. Any security review needed before go-live?
+8. Monitoring: which uptime and alerting tools, and who is alerted out of hours?
+9. Who may deploy to production, and is an approval step needed?
+10. Any security review needed before go-live?

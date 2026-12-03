@@ -43,7 +43,7 @@ fi
 sed -i.bak -E "s/^LSPVOICE_TAG=.*/LSPVOICE_TAG=$TAG/" .env
 grep -qE '^LSPVOICE_TAG=' .env || echo "LSPVOICE_TAG=$TAG" >> .env
 
-compose up -d   # agent and dashboard on the new image; caddy is left as it is
+compose up -d   # agent and dashboard on the new image
 for _ in $(seq 1 30); do
   if compose exec -T agent python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8101/health", timeout=4)' 2>/dev/null; then
     echo "Deployed $TAG: the agent answers /health. Previous: ${previous:-none}."
