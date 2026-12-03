@@ -192,6 +192,28 @@ class NumberRoutingTests(unittest.TestCase):
             configure.point_number({**CFG, 'number_sid': 'PN2'}, client)
         self.assertEqual(updates[0][0], 'PN2')
 
+    def test_fallback_is_set_on_the_number_and_read_back(self):
+        updates = []
+        number = self.number()
+        class Handle:
+            def __init__(self, sid): self.sid = sid
+            def update(self, voice_fallback_url, voice_fallback_method):
+                updates.append((self.sid, voice_fallback_url, voice_fallback_method))
+                return SimpleNamespace(voice_fallback_url=voice_fallback_url, voice_fallback_method=voice_fallback_method)
+        class Numbers:
+            def list(self, limit): return [number]
+            def __call__(self, sid): return Handle(sid)
+        client = SimpleNamespace(incoming_phone_numbers=Numbers())
+        config = dict(CFG)
+        bin_url = 'https://handler.twilio.com/twiml/EH' + '0' * 32
+        with redirect_stdout(io.StringIO()) as out:
+            configure.set_fallback(config, bin_url, client)
+        self.assertEqual(updates, [('PN1', bin_url, 'POST')])
+        self.assertEqual(config['fallback_url'], bin_url); self.assertIn('3624', out.getvalue())
+        for bad in ('http://handler.twilio.com/twiml/x', CFG['public_base'] + '/down'):  # not https; our own server
+            with self.assertRaises(ValueError): configure.set_fallback(dict(CFG), bad, client)
+        self.assertEqual(len(updates), 1)
+
     def test_server_keeps_the_number_unless_forced(self):
         quick = {**CFG, 'public_base': 'https://word-word-word.trycloudflare.com'}
         server = SimpleNamespace(sid='PN1', phone_number='+61255503624', voice_url='https://voice.example.org/voice',

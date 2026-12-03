@@ -193,6 +193,34 @@ def point_number(config, client=None, force=False):
     print(f'Number ending {number.phone_number[-4:]} now routes calls to {url} (was {number.voice_url}).')
 
 
+def set_fallback(config, url, client=None):
+    """Set the number's fallback (Twilio: "Primary handler fails") to url and read it back.
+
+    Twilio fetches the fallback when /voice errors or doesn't answer in time, e.g. while the agent
+    restarts or the host is down. Point it at a TwiML Bin hosted by Twilio (deploy/twilio-fallback.xml),
+    so it still works when our server doesn't."""
+    parts = urlsplit(url)
+    if parts.scheme != 'https' or not parts.hostname or parts.username or parts.password:
+        raise ValueError('Use an https URL for the fallback (for example the TwiML Bin URL from the Twilio Console).')
+    if client is None:
+        from twilio.rest import Client
+        client = Client(config['account_sid'], config['auth_token'])
+    numbers = client.incoming_phone_numbers.list(limit=50)
+    if config.get('number_sid'):
+        numbers = [n for n in numbers if n.sid == config['number_sid']]
+    if len(numbers) != 1:
+        raise ValueError('Expected exactly one pilot number on the account; set "number_sid" in the private config.')
+    number = numbers[0]
+    if url.startswith(config.get('public_base') or '\0'):
+        raise ValueError('The fallback must not be on our own server: it is used when the server is down.')
+    updated = client.incoming_phone_numbers(number.sid).update(voice_fallback_url=url, voice_fallback_method='POST')
+    if (updated.voice_fallback_url, updated.voice_fallback_method) != (url, 'POST'):
+        raise ValueError('Twilio did not confirm the fallback; check the number in the Console.')
+    config['number_sid'] = number.sid
+    config['fallback_url'] = url
+    print(f'Number ending {number.phone_number[-4:]} now falls back to {url} when the agent does not answer.')
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -205,18 +233,22 @@ def main():
     modes.add_argument('--use-openai', action='store_true', help='Answer calls with OpenAI again')
     modes.add_argument('--set', action='append', metavar='KEY=VALUE',
                        help='Change a non-secret setting (repeatable): ' + ', '.join(SETTINGS))
+    modes.add_argument('--fallback-url', metavar='URL',
+                       help="Set the Twilio number's fallback (used when the agent is down) to a TwiML Bin URL")
     parser.add_argument('--force', action='store_true',
                         help='With --update-number: move the number even from a fixed address to a quick tunnel')
     args = parser.parse_args()
     if CONFIG.is_symlink() or CONFIG.parent.is_symlink():
         raise ValueError('Refusing symlink configuration')
-    if args.public_url or args.use_claude or args.use_openai or args.update_number or args.set:
+    if args.public_url or args.use_claude or args.use_openai or args.update_number or args.set or args.fallback_url:
         config = json.loads(CONFIG.read_text(encoding='utf-8'))
     if args.set:
         for pair in args.set:
             apply_setting(config, pair)
     elif args.update_number:
         point_number(config, force=args.force)
+    elif args.fallback_url:
+        set_fallback(config, args.fallback_url)
     elif args.public_url:
         config['public_base'] = validate_url(args.public_url)
     elif args.use_claude:

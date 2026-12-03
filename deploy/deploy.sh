@@ -15,8 +15,13 @@ compose() { docker compose -f compose.production.yaml "$@"; }
 previous="$(grep -E '^LSPVOICE_TAG=' .env | cut -d= -f2- || true)"
 echo "Running now: ${previous:-none}. Deploying: $TAG"
 
-# Pull first, while calls carry on: a missing image stops here without touching anything.
-LSPVOICE_TAG="$TAG" compose pull agent dashboard
+# Pull first, while calls carry on: a missing image stops here without touching anything. An image
+# copied over by hand (release.sh --save, then docker load) is used as it is.
+if ! LSPVOICE_TAG="$TAG" compose pull agent dashboard; then
+  img="$(grep -E '^LSPVOICE_IMAGE=' .env | cut -d= -f2-):$TAG"
+  docker image inspect "$img" >/dev/null 2>&1 || { echo "Image $img is neither in the registry nor on this VPS."; exit 1; }
+  echo "Using the image already on this VPS: $img"
+fi
 
 # Busy = a call in progress or someone waiting, read from the agent's own queue.json.
 is_idle() {
@@ -38,7 +43,7 @@ fi
 sed -i.bak -E "s/^LSPVOICE_TAG=.*/LSPVOICE_TAG=$TAG/" .env
 grep -qE '^LSPVOICE_TAG=' .env || echo "LSPVOICE_TAG=$TAG" >> .env
 
-compose up -d agent dashboard
+compose up -d   # agent and dashboard on the new image; caddy is left as it is
 for _ in $(seq 1 30); do
   if compose exec -T agent python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8101/health", timeout=4)' 2>/dev/null; then
     echo "Deployed $TAG: the agent answers /health. Previous: ${previous:-none}."

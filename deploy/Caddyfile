@@ -1,4 +1,4 @@
-# Ingress option B (docs/production.md): HTTPS for the voice agent on a host with a public IP.
+# HTTPS for the voice agent on the production VPS (docs/production.md).
 # Caddy gets and renews the certificate itself. Twilio checks request signatures against the exact
 # URL it called, so the Host header and path are passed through unchanged (Caddy's default), and
 # WebSockets (/relay) need no extra settings. The dashboard is deliberately not published here.

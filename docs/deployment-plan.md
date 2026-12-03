@@ -1,7 +1,7 @@
 # Deployment plan (draft for discussion)
 
 Status: draft for discussion with engineering. Owner: project lead. Superseded for the live deployment by
-[production.md](production.md) (3 Dec 2026: hosting options, prepared files, decisions, questions for
+[production.md](production.md) (3 Dec 2026: a VPS, the prepared files, decisions, questions for
 engineering); kept for the background and the original decisions table.
 
 ## 1. What is being deployed

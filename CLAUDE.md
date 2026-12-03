@@ -203,4 +203,4 @@ Every relay message is logged as a `relay` transcript event (private fields left
 `docs/flows.md` (flow engine, design history, test results), `docs/testing.md` (tests, harness,
 staff-testing loop, issue triage), `docs/knowledge.md` (changing reviewed knowledge and its
 fingerprints), `docs/business-rules.md`, `docs/home-server.md` (Docker runbook),
-`docs/deployment-plan.md`, `docs/production.md` (live deployment: `deploy/`, CI).
+`docs/deployment-plan.md`, `docs/production.md` (live deployment on a VPS: `deploy/`).

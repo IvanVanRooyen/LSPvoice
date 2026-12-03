@@ -1,13 +1,14 @@
-# LSPcare voice agent: production (and staging) on one Linux host with Docker.
+# LSPcare voice agent: production (and staging) on a VPS with Docker.
 # Runbook: docs/production.md. Settings come from deploy/.env (copy .env.production.example).
 #
-# Unlike compose.yaml (the staff-testing server, which builds from the checkout), this runs an
-# image that CI built and tested (.github/workflows/ci.yml), tagged with its commit:
+# Unlike compose.yaml (the staff-testing server, which builds from the checkout), this runs an image
+# built and tested by hand with release.sh, tagged with its commit:
 #
 #   ./deploy.sh <commit>        # pull, wait until no call is in progress, restart, check health
 #
-# Staging and production can share a host: give each its own folder, .env, COMPOSE_PROJECT_NAME,
-# data folder and loopback ports.
+# Public: only Caddy, on 80/443, for the voice hostname Twilio calls. The dashboard listens on the
+# VPS's company-VPN address only (DASHBOARD_BIND), never on the public interface.
+# Staging stays on the staff-testing server (compose.yaml, test number); this VPS runs production only.
 name: ${COMPOSE_PROJECT_NAME:-lspvoice-prod}
 
 x-image: &image
@@ -32,7 +33,7 @@ services:
     environment:
       TZ: ${TZ:-Australia/Sydney}
       LSPCARE_VERSION: ${LSPVOICE_TAG}
-    # Loopback only: Twilio reaches it through the tunnel or Caddy below, never directly.
+    # Loopback only, for checks on the VPS: Twilio reaches it through Caddy on the compose network.
     ports: ["127.0.0.1:${AGENT_PORT:-8101}:8101"]
     mem_limit: 1g
     stop_grace_period: 20s
@@ -49,8 +50,8 @@ services:
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env}
       DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env}
-    # Loopback only. Reach it through SSH, the company VPN, or Cloudflare Access (never public).
-    ports: ["127.0.0.1:${DASHBOARD_PORT:-8102}:8102"]
+    # The VPS's address on the company VPN (or 127.0.0.1 for SSH access only). Never 0.0.0.0.
+    ports: ["${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8102}:8102"]
     mem_limit: 512m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8102/login', timeout=4)"]
@@ -61,36 +62,15 @@ services:
       agent:
         condition: service_healthy
 
-  # Ingress option A (recommended): Cloudflare named tunnel. Outbound connections only, so no
-  # inbound firewall ports on an internal server or a VPS. Route the public hostname to
-  # http://agent:8101 in Cloudflare (and, optionally, a dashboard hostname to http://dashboard:8102
-  # behind Cloudflare Access). Start with: docker compose --profile tunnel up -d
-  cloudflared:
-    profiles: [tunnel]
-    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}   # pin a version tag once it runs
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env for the tunnel profile}
-    restart: unless-stopped
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    logging:
-      driver: json-file
-      options: {max-size: 10m, max-file: "3"}
-    depends_on:
-      agent:
-        condition: service_healthy
-
-  # Ingress option B: Caddy with an automatic Let's Encrypt certificate, for a host with a public
-  # IP and ports 80/443 open (e.g. a VPS). Start with: docker compose --profile caddy up -d
+  # HTTPS for Twilio, with an automatic Let's Encrypt certificate (ports 80 and 443 open to the
+  # internet; DNS for VOICE_HOST pointing at the VPS). Caddy passes the host, path and WebSockets
+  # through unchanged, as Twilio's request signatures need.
   caddy:
-    profiles: [caddy]
     image: caddy:${CADDY_VERSION:-2-alpine}
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:
-      VOICE_HOST: ${VOICE_HOST:?set VOICE_HOST in .env for the caddy profile}
+      VOICE_HOST: ${VOICE_HOST:?set VOICE_HOST in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
