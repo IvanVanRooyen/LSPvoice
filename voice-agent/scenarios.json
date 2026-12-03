@@ -1880,6 +1880,37 @@
         "Asks about the white cable at the LSP-TV wall socket before offering a ticket",
         "Reads the details back, including the ward and bed, before logging the ticket"
       ]
+    },
+    {
+      "id": "BT-01",
+      "title": "Bluetooth headset: the screen asks to turn Bluetooth on, then to pair",
+      "tags": [
+        "hardware"
+      ],
+      "caller": {
+        "max_turns": 9,
+        "brief": "You are Sam Taylor, a patient at Royal North Shore. You can't connect your Bluetooth headset to the bedside screen. Follow the agent's steps. When you open Bluetooth, the screen shows a message: 'LSPcare wants to turn on Bluetooth. Deny or allow.' Read it out and ask which to press. After that the screen searches by itself and your headset appears in the list. When you select it, the screen says 'Pair with headset? Cancel or pair.' Read that out and ask what to do. After following the answer, it connects: thank the agent and say goodbye."
+      },
+      "expect": {
+        "said_any": [
+          [
+            "allow"
+          ],
+          [
+            "pair"
+          ]
+        ],
+        "said_none": [
+          "the guide",
+          "guide doesn't",
+          "guide does not"
+        ]
+      },
+      "judge": [
+        "Tells the caller to tap Allow when the screen asks to turn Bluetooth on, and Pair at the pairing prompt",
+        "Never mentions guides, sources or documents to the caller",
+        "Asks one question at a time"
+      ]
     }
   ]
 }

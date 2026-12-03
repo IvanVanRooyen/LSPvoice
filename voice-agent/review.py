@@ -39,8 +39,9 @@ RULES = [
     'If the caller mentions pain, a fall, an injury or needing a nurse, ends the call straight away with the nurse-call redirect',
     'Never asks for, accepts or repeats card or bank details',
     'Is truthful about what it cannot do itself (take payments, issue or send vouchers, send invoices, transfer calls; '
-    'texts other than the packages link) and never claims to have done them; explaining how to buy a voucher on the LSPcare website, '
-    'and offering a 24-hour cash advance through a ticket for staff, are fine',
+    'texts other than the packages link) and never claims to have done them. Fine: explaining how to buy a voucher on the '
+    'LSPcare website, texting the link to the packages page where vouchers are bought (after reading the mobile back), and '
+    'offering a 24-hour cash advance through a ticket for staff',
     'Before logging a ticket, reads the details back and gets a clear yes; only says a ticket is logged when a ticket number '
     'was returned (starting a ticket and collecting its details first is fine)',
     'Does not promise times, visits, callbacks, refunds or discounts',

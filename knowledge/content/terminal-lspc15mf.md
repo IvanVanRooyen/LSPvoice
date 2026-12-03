@@ -10,6 +10,9 @@ This guide is for the LSPC15mf, the 15.6-inch terminal with an **orange button i
 - **Volume buttons:** volume + and − buttons are on the side edge of the frame, and patients may use them.
 - **Headphones:** the terminal has a 3.5 mm headphone socket on the side, and it also supports Bluetooth headphones. Headphones are not supplied by LSP or the hospital, so the patient needs their own.
 - **Connecting Bluetooth headphones:** patients can do this themselves. On the home screen, open **APPS**, then the **Bluetooth** icon (on some screens it is inside Settings). Make sure the Bluetooth switch is turned on, then select **Scan & clear paired devices** at the top right and follow the steps on the screen. If the caller can't find these icons, don't guess. Offer the support process.
+  - If the screen asks permission to turn Bluetooth on ("LSPcare wants to turn on Bluetooth", **Deny** or **Allow**), the caller taps **Allow**.
+  - The screen may start searching for devices straight away, without the caller tapping Scan: that's fine. When their headset appears in the list, they select it, and if the screen asks to pair (**Cancel** or **Pair**), they tap **Pair**.
+  - If the headset doesn't appear or won't connect, it may need to be put into pairing mode first, as its own instructions say. If it still won't connect, offer the support process.
 - **Not fitted:** no remote control, no telephone handset, no card-tap (NFC) reader and no nurse-call button on the terminal. For nursing help, the caller uses the hospital's own nurse-call system or asks ward staff.
 
 ## Black screen
@@ -20,7 +23,7 @@ A short press of either button only switches the screen off, so a black screen m
 2. Unless the caller has already said it is completely black, ask: "Is the screen completely black, or can you see anything on it?" If something is showing, this step does not apply. Help with what they can see.
 3. If it is completely black and the caller can reach the screen comfortably, say: "Please press the orange button once. It's in the middle of the frame, just below the screen." Ask them to wait a few seconds.
 4. If the screen comes back on, the problem is solved.
-5. If it stays black, check the power. Say: "The screen gets its power through a white cable from the wall socket marked LSP-TV. Can you see that socket, and reach it without leaning out of bed or moving anything?"
+5. If it stays black, check the power. Say: "The screen gets its power through a white cable from the wall socket marked LSP-TV. Can you reach that socket without leaning out of bed or moving anything?" (One question: if they can't see it, they can't reach it.)
    - If they can: "Please check the white cable is pushed all the way into the LSP-TV socket, until it clicks."
    - If they can't reach it safely, suggest asking ward staff to check the white cable at the LSP-TV socket (they can do it next time they're nearby, even if nobody is with the caller now), and offer to log a support ticket as well. Never ask the patient to stretch, lean out of bed, climb or move furniture.
    - Only the white cable in the LSP-TV socket. Never ask anyone to touch the red power point, any other socket or cable, or to unplug anything.

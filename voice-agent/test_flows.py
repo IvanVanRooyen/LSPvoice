@@ -335,6 +335,14 @@ class ToolTests(unittest.TestCase):
         runner = app.make_runner({**CLAUDE_CFG, 'sms': 'off'}, 'CA' + '3' * 32, {'caller_turns': 1})
         self.assertEqual(asyncio.run(runner('start_flow', {'flow_id': 'send_link', 'values': []}))['reason'], 'unknown_flow')
 
+    def test_staff_calls_of_3_dec_prompt_rules(self):
+        prompt = app.system_prompt(CLAUDE_CFG)
+        # 4150 and 6609: "The guide only covers…" was said to the caller.
+        self.assertIn('Never mention guides, sources or documents to the caller', prompt)
+        # 1772: concession rules were read out to a caller who hadn't asked.
+        self.assertIn('only when the caller asks about concessions', prompt)
+        self.assertNotIn('Concession Card condition for concession prices', prompt)
+
     def test_a_caller_who_cant_pay_is_offered_a_cash_advance_ticket(self):
         # Project lead, 2 Dec 2026: offer a 24-hour cash advance, logged as a ticket for staff.
         prompt = app.system_prompt(CLAUDE_CFG)

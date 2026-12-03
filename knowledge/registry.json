@@ -224,14 +224,14 @@
     {
       "id": "KB-TERMINAL-LSPC15MF",
       "name": "LSPC15mf 15.6-inch bedside terminal (orange button at the bottom centre)",
-      "version": "1.4",
+      "version": "1.6",
       "category": "hardware",
       "path": "content/terminal-lspc15mf.md",
       "scope": "LSPC15mf only, identified by the orange button at the bottom centre (caller description accepted; bed map not required). Other models use KB-UNKNOWN-HARDWARE",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
-      "reviewed_date": "2026-12-01",
-      "approval": "Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval",
+      "reviewed_date": "2026-12-03",
+      "approval": "Project lead 2026-12-03: Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval",
       "source_refs": [
         "SRC-ITERATION-1-MANIFEST"
       ],
@@ -241,7 +241,7 @@
       "export": true,
       "description": "The 15.6-inch LSPC15mf terminal (orange button in the middle, just below the screen): what each button does, a black screen including power through the white cable at the LSP-TV wall socket, volume, headphones and Bluetooth headphones. Use whenever the caller has this terminal.",
       "review_notes": "DOC-004. v1.1 (before any ingestion) adds Product owner 2026-11-25 answers: side volume buttons usable by patients; 3.5 mm jack works; Bluetooth headphones supported (pairing steps unconfirmed, not given); headphones not supplied; buttons normally reachable from bed. v1.2: Bluetooth pairing steps from Product owner 2026-11-25 (APPS > Bluetooth > switch on > Scan & clear paired devices); observed on MF15S as a BLUETOOTH tile in APPS (M46), inside Settings on WSLHD (S23).",
-      "content_sha256": "82dc616ab6e4f49b055eb03f895874628cdd7a93c11566f0c2d4d60f49b1e3c9",
+      "content_sha256": "944f7114f4b2e5c4a80620d89e343090cce2019ab8cf98df0c75f1bca41bdb2f",
       "upstream_source_refs": [
         "SRC-008",
         "SRC-023"
@@ -261,6 +261,20 @@
           "date": "2026-12-01",
           "approved_by": "Project lead",
           "note": "Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec)."
+        },
+        {
+          "version": "1.5",
+          "from": "1.4",
+          "date": "2026-12-03",
+          "approved_by": "Project lead",
+          "note": "The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval"
+        },
+        {
+          "version": "1.6",
+          "from": "1.5",
+          "date": "2026-12-03",
+          "approved_by": "Project lead",
+          "note": "Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval"
         }
       ]
     },
@@ -293,5 +307,5 @@
       "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository."
     }
   ],
-  "updated": "2026-12-02"
+  "updated": "2026-12-03"
 }
