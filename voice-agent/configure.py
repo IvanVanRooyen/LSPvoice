@@ -25,6 +25,7 @@ SETTINGS = {
     'tickets': {'dry_run', 'live', 'off'},
     'sms': {'dry_run', 'live', 'off'},  # texting the website link (send_link flow)
     'queue': {'on', 'off'},  # callers wait in a queue when every line is taken (call_queue.py)
+    'display_timezone': None,  # dashboard times are shown in this zone (Australia/Brisbane); empty = the server's
     'max_calls': None,  # calls taken at once (1-20; default app.MAX_CALLS); lower it to test the queue
     'transcripts': {'on', 'off'},
     'call_reference': {'on', 'off'},
@@ -69,6 +70,12 @@ def apply_setting(config, pair):
         raise ValueError(f'{key} must be one of: ' + ', '.join(sorted(allowed)))
     if key in RANGES:
         check_range(key, value)
+    if key == 'display_timezone':
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError('display_timezone must be a time zone name such as Australia/Brisbane or Australia/Sydney')
     config[key] = value
     print(f'{key} set to {value!r}.')
 

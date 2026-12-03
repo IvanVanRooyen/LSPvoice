@@ -56,13 +56,16 @@
 {%- else %}<p class="muted">The document text is unchanged.</p>{% endif -%}
 {%- endmacro -%}
 
-{#- The calls table (dashboard.calls_rows; headers from the Calls page's sort links). -#}
-{%- macro calls_table(rows, headers) -%}
+{#- The calls table (dashboard.calls_rows; headers from the Calls page's sort links). grouped: a heading
+    row per day (days: that day's totals), each day shown or hidden with static/calls.js. -#}
+{%- macro calls_table(rows, headers, grouped=False, days={}) -%}
 {%- if not rows %}<div class="empty">No calls match. Calls are saved while <code>transcripts</code> is on.</div>
 {%- else %}<table><tr>
 {%- for h in headers %}<th>{% if h['href'] %}<a href="{{ h['href'] }}" style="color:inherit">{{ h['label'] }}{{ h['arrow'] }}</a>{% else %}{{ h['label'] }}{% endif %}</th>{% endfor -%}
 </tr>
-{%- for r in rows %}<tr style="cursor:pointer" onclick="location.href='{{ r['url'] }}'"><td><a href="{{ r['url'] }}">{{ r['at']|when }}</a></td>
+{%- for r in rows %}
+{%- if grouped and (loop.first or r['day'] != loop.previtem['day']) %}{% set d = days.get(r['day'], {}) %}<tr class="day-head" data-day="{{ r['day'] }}"><td colspan="{{ headers|length }}"><button type="button" class="day-toggle" aria-expanded="true"><span class="chev"></span><b>{{ r['day_label'] }}</b> <span class="muted">· {{ d.get('calls', 0) }} call{{ '' if d.get('calls', 0) == 1 else 's' }}{% if d.get('tickets') %} · {{ d['tickets'] }} ticket{{ '' if d['tickets'] == 1 else 's' }}{% endif %}</span></button></td></tr>{% endif %}
+<tr class="call-row" data-day="{{ r['day'] }}" style="cursor:pointer" onclick="location.href='{{ r['url'] }}'"><td><b>{{ r['name'] or '–' }}</b></td><td class="nowrap"><a href="{{ r['url'] }}">{{ (r['at']|when)[11:] if grouped else r['at']|when }}</a></td>
         <td><b>{{ r['reference'] or '–' }}</b></td><td>…{{ r['caller'] or '???' }}</td><td>{{ r['duration'] }}</td><td>{{ r['turns'] }}</td>
         <td class="{{ 'warn' if r['slow'] else '' }}">{{ r['first'] }}</td><td>{% if r['ticket'] %}#{{ r['ticket'] }}{% else %}<span class="muted">–</span>{% endif %}</td>
         <td>{{ '–' if r['cost'] is none else '$%.3f'|format(r['cost']) }}</td>

@@ -21,7 +21,8 @@
     <p class="muted" style="margin:8px 0"><b>{{ summary['shown'] }}</b> of {{ summary['total'] }} calls · {{ summary['minutes'] }} min in total · avg first word {{ summary['first'] }} · {{ summary['tickets'] }} tickets
 {%- if summary['costed'] %} · AI cost US${{ '%.2f'|format(summary['cost']) }} ({{ summary['costed'] }} costed){% endif -%}
 </p>
-    {{ calls_table(rows, headers) }}
+    {{ calls_table(rows, headers, grouped, days) }}
+    {%- if grouped and rows %}<script src="{{ asset('calls.js') }}"></script>{% endif %}
 {%- if pages > 1 %}<div class="toolbar" style="justify-content:center;margin-top:10px">
 {%- if newer %}<a class="btn ghost" href="{{ newer }}">← Newer</a>{% endif -%}
 <span class="muted">page {{ page_number }} of {{ pages }}</span>

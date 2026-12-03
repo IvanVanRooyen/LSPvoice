@@ -13,6 +13,7 @@ import argparse
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -151,6 +152,37 @@ def _calls():
     return sorted(FOLDER.glob('*.jsonl')) if FOLDER.is_dir() else []
 
 
+# The intro words in any case; the name itself capitalised, as speech recognition writes names.
+_NAME = r"([A-Z][a-zA-Z'’-]+(?:\s+[A-Z][a-zA-Z'’-]+)?)"
+_NAME_INTRO = re.compile(r"\b(?i:my name is|my name's|name's|it's|it is|this is|i'm|i am|call me)\s+" + _NAME)
+_NAME_ONLY = re.compile(r"\s*(?i:hi|hello|hey|yeah|yes)?[,.!]?\s*" + _NAME + r"\s*[.!]?\s*")
+_NAME_HERE = re.compile(r"\s*(?i:hi|hello|hey|yeah|yes)?[,.!]?\s*" + _NAME + r"\s+(?i:here|speaking)\b")
+_NOT_NAMES = {'hi', 'hello', 'hey', 'yes', 'yeah', 'no', 'okay', 'ok', 'sorry', 'thanks', 'thank', 'royal', 'north',
+              'shore', 'calling', 'here', 'just', 'um', 'uh', 'well', 'good', 'morning', 'afternoon', 'my', 'the', 'not',
+              'having', 'trying', 'ringing', 'looking', 'wondering', 'from', 'on', 'at', 'in', 'a', 'an'}
+
+
+def caller_name(records):
+    """The caller's name: what the agent recorded on a ticket (flow or create_ticket), else what the caller
+    said when the greeting asked for it ("It's Priya", "Sam Taylor"). '' when neither says."""
+    for r in records:
+        if r.get('kind') != 'tool':
+            continue
+        args = r.get('args') or {}
+        if r.get('name') in ('start_flow', 'flow_record'):
+            for item in args.get('values') or ():
+                if isinstance(item, dict) and item.get('field') == 'caller_name' and str(item.get('value', '')).strip():
+                    return ' '.join(str(item['value']).split())[:60]
+        if r.get('name') == 'create_ticket' and str(args.get('caller_name', '')).strip():
+            return ' '.join(str(args['caller_name']).split())[:60]
+    first = next((r.get('text', '') for r in records if r.get('kind') == 'caller'), '')
+    match = _NAME_INTRO.search(first) or _NAME_ONLY.fullmatch(first) or _NAME_HERE.match(first)
+    if not match:
+        return ''
+    words = [w for w in match.group(1).split() if w.lower().strip("'’") not in _NOT_NAMES]
+    return ' '.join(words) if words else ''
+
+
 def summary(path):
     """Reference, caller digits, version, flags and length of one saved call."""
     records = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
@@ -158,7 +190,7 @@ def summary(path):
     closed = next((r for r in records if r.get('kind') == 'closed'), {})
     reports = [r['args'].get('description') for r in records if r.get('kind') == 'tool' and r.get('name') == 'report_problem']
     return {'file': path.name, 'at': started.get('at', ''), 'reference': started.get('reference', ''),
-            'caller': started.get('caller', ''), 'version': started.get('version', {}),
+            'caller': started.get('caller', ''), 'version': started.get('version', {}), 'name': caller_name(records),
             'turns': sum(r.get('kind') == 'caller' for r in records), 'ended': closed.get('reason'),
             'flagged': bool(reports) or bool(closed.get('flagged')), 'reports': reports, 'records': records}
 

@@ -31,8 +31,11 @@ for admins and owners and the ticket logged for each (urgent, "Callback request 
 
 - **Overview:** what needs attention (new issues, calls not yet reviewed, problems reported by
   voice, the last test run), trends over the last weeks, and the latest calls.
-- **Calls:** every call, newest first, with filters. Open one to read the whole conversation, see
-  how long each reply took, and read its automatic review.
+- **Calls:** every call, newest first, with filters, grouped by day: click a day to show or hide its
+  calls (the dashboard remembers which you hid). The first column is the caller's name, as the
+  assistant recorded it on a ticket, or as the caller gave it when greeted. Open a call to read the
+  whole conversation, see how long each reply took, and read its automatic review. Times are shown in
+  the time zone set under Settings → Deployment → Time zone shown.
 - **Reports:** problems testers reported during a call by saying "I want to report a problem".
 - **Reviews:** the automatic review marks each new call against the assistant's rules (for
   example: one question at a time, no invented steps, honest about what it can't do). Calls with

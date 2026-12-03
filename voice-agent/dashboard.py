@@ -228,8 +228,60 @@ def token_field():
     return f'<input type="hidden" name="token" value="{TOKEN}">'
 
 
+# Call records are stamped with the server's local time (its TZ setting: Adelaide on the staff-testing
+# server). The dashboard shows them in the display_timezone setting (Settings, Deployment), e.g. where
+# the people reading it are; empty = the server's own zone, unchanged.
+def _zone(name):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        return ZoneInfo(name) if name else None
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+
+
+SERVER_ZONE = _zone(os.environ.get('TZ', ''))  # the zone the agent wrote its local times in
+_shown_zone = {'mtime': object(), 'zone': None}
+
+
+def shown_zone():
+    """The display_timezone setting, re-read only when the private config changes."""
+    try:
+        mtime = configure.CONFIG.stat().st_mtime
+    except OSError:
+        mtime = None
+    if _shown_zone['mtime'] != mtime:
+        _shown_zone.update(mtime=mtime, zone=_zone(str(read_config().get('display_timezone') or '')))
+    return _shown_zone['zone']
+
+
+def to_shown(iso):
+    """A stored time (naive = the server's local time, or with an offset) in the display zone, naive; None if unreadable."""
+    try:
+        moment = datetime.fromisoformat(str(iso))
+    except ValueError:
+        return None
+    zone = shown_zone()
+    if zone is None:
+        return moment if moment.tzinfo is None else moment.astimezone().replace(tzinfo=None)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=SERVER_ZONE) if SERVER_ZONE else moment.astimezone()
+    return moment.astimezone(zone).replace(tzinfo=None)
+
+
+def day_of(iso):
+    """YYYY-MM-DD of a stored time, in the display zone."""
+    moment = to_shown(iso)
+    return moment.date().isoformat() if moment else str(iso or '')[:10]
+
+
+def today_shown():
+    zone = shown_zone()
+    return datetime.now(zone).date() if zone else datetime.now().date()
+
+
 def when_text(iso):
-    return str(iso or '')[:16].replace('T', ' ')
+    moment = to_shown(iso) if iso else None
+    return moment.strftime('%Y-%m-%d %H:%M') if moment else str(iso or '')[:16].replace('T', ' ')
 
 
 # In templates: {{ token_field() }} and {{ x|when }} (Jinja escapes, so these return plain text or Markup).
@@ -543,11 +595,11 @@ TREND_DAYS = (14, 30, 90)
 def trends(rows, runs, days, today=None):
     """Per-day figures for the last `days` days: calls, average first word, AI cost per call; and test pass rates."""
     from datetime import date, timedelta
-    today = today or date.today()
+    today = today or today_shown()
     span = [today - timedelta(days=n) for n in range(days - 1, -1, -1)]
     per_day = {d.isoformat(): {'calls': 0, 'firsts': [], 'costs': []} for d in span}
     for r in rows:
-        day = per_day.get(r['at'][:10])
+        day = per_day.get(day_of(r['at']))
         if day is None:
             continue
         s = transcripts.stats(r['records'])
@@ -651,7 +703,7 @@ async def overview(days: int = 14):
     status = await asyncio.to_thread(pilot_status)
     cfg = read_config()
     rows = calls()
-    today = datetime.now().strftime('%Y-%m-%d')
+    today = today_shown().isoformat()
     reports = pilot_log.read_reports()
     runs = harness_runs()
     unreviewed = sum(1 for r in rows if r['review'] is None and r['turns'])
@@ -667,7 +719,7 @@ async def overview(days: int = 14):
         pass
     charts, daily = trend_charts(rows, runs, days)
     return view('pages/overview.html', 'Overview', '/', status=status, options=options, cfg=cfg,
-                live=len(active_calls()), busy=busy_counts(), queued=queue_counts(), max_calls=voice_app.max_calls(cfg), today_calls=sum(1 for r in rows if r['at'].startswith(today)),
+                live=len(active_calls()), busy=busy_counts(), queued=queue_counts(), max_calls=voice_app.max_calls(cfg), today_calls=sum(1 for r in rows if day_of(r['at']) == today),
                 saved=len(rows), reports=len(reports), new_issues=new_issues, open_issues=open_issues,
                 unreviewed=unreviewed, last=runs[0] if runs else None, trend_days=TREND_DAYS, days=days,
                 charts=charts, daily=daily, latest=calls_rows(rows[:8]) if rows else [], headers=call_headers())
@@ -682,7 +734,7 @@ def with_stats(rows):
     return rows
 
 
-CALL_COLUMNS = [('when', 'When'), (None, 'Ref'), (None, 'Caller'), ('length', 'Length'), ('turns', 'Turns'),
+CALL_COLUMNS = [(None, 'Name'), ('when', 'When'), (None, 'Ref'), (None, 'Caller'), ('length', 'Length'), ('turns', 'Turns'),
                  ('first', 'Avg first word'), (None, 'Ticket'), ('cost', 'AI cost'), (None, 'Ended'), (None, 'Status'), (None, 'Version')]
 
 
@@ -691,7 +743,10 @@ def calls_rows(rows):
     out, live = [], {p.name for p in active_calls()}
     for r in with_stats(rows):
         s = r['stats']
+        moment = to_shown(r['at'])
         out.append({'url': call_url(r['file']), 'at': r['at'], 'reference': r['reference'], 'caller': r['caller'],
+                    'name': r.get('name', ''), 'day': day_of(r['at']),
+                    'day_label': f"{moment:%A} {moment.day} {moment:%B}" if moment else '',
                     'duration': duration_text(s['duration_s']), 'turns': r['turns'],
                     'slow': bool(s['first_word_avg_ms'] and s['first_word_avg_ms'] > SLOW_MS),
                     'first': seconds_text(s['first_word_avg_ms']), 'ticket': s['ticket']['number'] if s['ticket'] else None,
@@ -726,13 +781,13 @@ def filter_calls(rows, f):
         rows = [r for r in rows if q in (r['reference'], r['caller']) or q == r['file'][:8] or said(r)]
     start, end = f.get('start', ''), f.get('end', '')
     if f.get('range') == 'today':
-        start = end = date.today().isoformat()
+        start = end = today_shown().isoformat()
     elif f.get('range') in ('7', '30'):
-        start, end = (date.today() - timedelta(days=int(f['range']) - 1)).isoformat(), ''
+        start, end = (today_shown() - timedelta(days=int(f['range']) - 1)).isoformat(), ''
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', start or ''):
-        rows = [r for r in rows if r['at'][:10] >= start]
+        rows = [r for r in rows if day_of(r['at']) >= start]
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', end or ''):
-        rows = [r for r in rows if r['at'][:10] <= end]
+        rows = [r for r in rows if day_of(r['at']) <= end]
     show = f.get('show', 'all')
     if show == 'attention':
         rows = [r for r in rows if r['flagged'] or (r['review'] and r['review']['issues'])]
@@ -763,6 +818,13 @@ async def calls_page(request: Request, page_number: int = Query(1, alias='page')
     pages = max(1, -(-len(rows) // PAGE_SIZE))
     page_number = min(max(1, page_number), pages)
     shown = rows[(page_number - 1) * PAGE_SIZE: page_number * PAGE_SIZE]
+    # Calls newest (or oldest) first are grouped by day, each group shown or hidden (static/calls.js).
+    grouped = (f.get('sort') or 'when') == 'when'
+    days = {}
+    for r in rows:
+        d = days.setdefault(day_of(r['at']), {'calls': 0, 'tickets': 0})
+        d['calls'] += 1
+        d['tickets'] += bool(r['stats']['ticket'])
 
     def link(**changes):
         values = {**{k: v for k, v in f.items() if v}, **changes}
@@ -787,7 +849,7 @@ async def calls_page(request: Request, page_number: int = Query(1, alias='page')
                 csv_href='/calls.csv' + link(page='')[len('/calls'):], show_options=SHOW, slow_s=f'{SLOW_MS / 1000:.1f}',
                 endings=[(x, x) for x in endings], versions=[(x, x) for x in versions],
                 active_filters=any(f.get(k) for k in CALL_FILTERS if k not in ('sort', 'dir')),
-                rows=calls_rows(shown) if shown else [], headers=call_headers(sort_link),
+                rows=calls_rows(shown) if shown else [], headers=call_headers(sort_link), grouped=grouped, days=days,
                 pages=pages, page_number=page_number,
                 newer=link(page=page_number - 1) if page_number > 1 else None,
                 older=link(page=page_number + 1) if page_number < pages else None)
@@ -800,11 +862,11 @@ async def calls_csv(request: Request):
     f = {k: request.query_params.get(k, '') for k in CALL_FILTERS}
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(['started', 'reference', 'caller_digits', 'length_s', 'caller_turns', 'avg_first_word_ms', 'max_first_word_ms',
+    writer.writerow(['started', 'name', 'reference', 'caller_digits', 'length_s', 'caller_turns', 'avg_first_word_ms', 'max_first_word_ms',
                      'ticket', 'ai_cost_usd', 'tokens_in', 'tokens_out', 'ended', 'reported', 'review_issues', 'version'])
     for r in filter_calls(calls(), f):
         s, t = r['stats'], r['stats']['tokens'] or {}
-        writer.writerow([r['at'], r['reference'], r['caller'], s['duration_s'], r['turns'], s['first_word_avg_ms'], s['first_word_max_ms'],
+        writer.writerow([when_text(r['at']), r.get('name', ''), r['reference'], r['caller'], s['duration_s'], r['turns'], s['first_word_avg_ms'], s['first_word_max_ms'],
                          (s['ticket'] or {}).get('number', ''), '' if r['cost'] is None else f"{r['cost']:.4f}",
                          t.get('input', 0) + t.get('cache_read', 0) + t.get('cache_write', 0) if t else '', t.get('output', '') if t else '',
                          r['ended'] or 'hung up', 'yes' if r['flagged'] else '', len(r['review']['issues']) if r['review'] else '',
@@ -1051,6 +1113,8 @@ SETTING_INFO = {
     'effort': ('AI model', 'Effort', 'How hard the model works on each reply. Higher is slower and costs more.', 'low'),
     'thinking': ('AI model', 'Thinking', 'between_tools = no thinking before speaking (fastest); adaptive = may think first (slower).',
                  'between_tools where the model allows it'),
+    'display_timezone': ('Deployment', 'Time zone shown', 'The dashboard shows call times in this time zone, for example '
+                         'Australia/Brisbane or Australia/Sydney. Empty = the server\'s time zone.', ''),
     'served_hospitals': ('Deployment', 'Hospitals served', 'Hospital codes from the inventory, comma-separated (RNS, RAH), '
                          'or all. Callers at any other hospital are told straight away; with one hospital it is '
                          'recorded on tickets without asking.', 'RNS'),
@@ -1828,10 +1892,10 @@ def queue_counts():
         events = pilot_log.read_queue()
     except (OSError, ValueError):
         events = []
-    today = datetime.now().date()
+    today = today_shown()
     def age(e):
         try:
-            return (today - datetime.fromisoformat(e['at']).date()).days
+            return (today - to_shown(e['at']).date()).days
         except (ValueError, KeyError):
             return 99
     todays = [e for e in events if age(e) == 0]
@@ -1857,8 +1921,8 @@ def busy_counts():
         busy = pilot_log.read_busy()
     except (OSError, ValueError):
         return {'today': 0, 'week': 0, 'last': None}
-    today = datetime.now().date()
-    days = [(today - datetime.fromisoformat(b['at']).date()).days for b in busy]
+    today = today_shown()
+    days = [(today - to_shown(b['at']).date()).days for b in busy]
     return {'today': sum(d == 0 for d in days), 'week': sum(0 <= d < 7 for d in days), 'last': busy[-1]['at'] if busy else None}
 
 

@@ -232,3 +232,12 @@ table.reviews tr.attn td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 /* Callers waiting in the queue (call_queue.py): a badge on the live tab, a line at the top of the panel */
 .lb-waiting{background:var(--amber);color:#fff;border-radius:9px;padding:2px 6px;font-size:11px;font-weight:800;writing-mode:horizontal-tb}
 .queue-waiting{background:var(--amber-soft);border:1px solid #efd7a6;border-radius:var(--radius);padding:8px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* Calls page: a heading row per day (static/calls.js shows or hides its calls) */
+tr.day-head td{background:var(--soft);padding:0;border-bottom:1px solid var(--line)}
+tr.day-head:hover td{background:#eef1f6}
+.day-toggle{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:0;color:var(--ink);
+  padding:8px 12px;font-weight:400;text-align:left;cursor:pointer}
+.day-toggle:hover{background:none;color:var(--ink)}
+.day-toggle .chev{width:7px;height:7px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg);transition:transform .15s}
+tr.day-head.closed .chev{transform:rotate(-45deg)}

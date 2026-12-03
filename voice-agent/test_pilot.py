@@ -72,6 +72,14 @@ class PilotTests(unittest.TestCase):
         ws.send_json({'type':'setup','accountSid':CFG['account_sid'],'callSid':self.sid,
                       'customParameters':{'nonce':nonce}})
 
+    def test_the_voice_says_lspcare_as_letters(self):
+        # 3 Dec: the voice ran "LSPcare" together ("LS care"). Only what is spoken changes.
+        self.assertEqual(app.for_voice("Thanks for calling LSPcare. LSPcare's line"), "Thanks for calling L S P care. L S P care's line")
+        relay = fromstring(self.post('/voice').text).find('Connect/ConversationRelay')
+        self.assertIn('L S P care', relay.attrib['welcomeGreeting']); self.assertNotIn('LSPcare', relay.attrib['welcomeGreeting'])
+        self.assertIn('L S P care', self.post('/end').text)
+        self.assertIn('LSPcare', app.WELCOME)  # transcripts and history keep the name as written
+
     def test_invalid_signature_and_wrong_account_rejected(self):
         self.assertEqual(self.client.post('/voice',data={}).status_code,403)
         self.assertEqual(self.post('/voice',{'AccountSid':'AC-other'}).status_code,403)

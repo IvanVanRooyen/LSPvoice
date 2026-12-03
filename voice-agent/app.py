@@ -70,6 +70,15 @@ GREETING_REPROMPT = "Sorry, I didn't catch that. Could I get your name?"
 # Spoken by code (never generated) as soon as a ticket is being written: Zoho Desk takes several seconds.
 TICKET_HOLD_LINE = 'One moment while I log that for you.'
 # ConversationRelay speech settings; each can be overridden in the private config.
+# The voice ran "LSPcare" together into something like "LS care" (staff calls, 3 Dec 2026). Everything sent to
+# a voice says the letters; transcripts, history and tickets keep "LSPcare".
+_BRAND = re.compile(r"\bLSP\s?care\b", re.IGNORECASE)
+
+
+def for_voice(text):
+    return _BRAND.sub('L S P care', text)
+
+
 SAY_VOICE = 'Polly.Olivia-Neural'  # Twilio <Say> voice for the fixed final words (Australian English)
 VOICE_DEFAULTS = {'language': 'en-AU', 'ttsProvider': 'ElevenLabs', 'voice': '56bWURjYFHyYyVf490Dp',
                   'hints': 'LSPcare,RAH,Royal Adelaide,RNS,RNSH,Royal North Shore,LSPC15mf,concession,Device ID',
@@ -443,7 +452,7 @@ def xml(message=None,cfg=None):
     root=Element('Response')
     if message:
         say=SubElement(root,'Say',language='en-AU',voice=str((cfg or {}).get('say_voice') or SAY_VOICE))
-        say.text=message
+        say.text=for_voice(message)
     SubElement(root,'Hangup')
     return Response(tostring(root,encoding='unicode'),media_type='application/xml')
 
@@ -492,7 +501,7 @@ async def voice(request:Request):
     root=Element('Response')
     connect=SubElement(root,'Connect',action=cfg['public_base']+'/end',method='POST')
     relay=SubElement(connect,'ConversationRelay',url=cfg['public_base'].replace('https://','wss://',1)+'/relay',
-        welcomeGreeting=WELCOME,
+        welcomeGreeting=for_voice(WELCOME),
         interruptible='true',**{k:str(cfg.get(k,v)) for k,v in VOICE_DEFAULTS.items() if cfg.get(k,v)})
     SubElement(relay,'Parameter',name='nonce',value=sessions[sid]['nonce'])
     return Response(tostring(root,encoding='unicode'),media_type='application/xml')
@@ -531,7 +540,7 @@ def kick_queue():
 
 def say(root,text,cfg):
     element=SubElement(root,'Say',language='en-AU',voice=str((cfg or {}).get('say_voice') or SAY_VOICE))
-    element.text=text
+    element.text=for_voice(text)
     return element
 
 
@@ -731,7 +740,7 @@ async def relay(ws:WebSocket):
 
     async def send_token(delta):
         speaking(delta)
-        await ws.send_json({'type':'text','token':delta,'last':False})
+        await ws.send_json({'type':'text','token':for_voice(delta),'last':False})
 
     def cancel_silence():
         nonlocal silence
@@ -762,7 +771,7 @@ async def relay(ws:WebSocket):
             if transcript:transcript.event('silence',{'seconds':listening.SILENCE_SECONDS,'timed_from':timed_from})
             if not convo.reprompt(text):return
             playing['fresh']=True;speaking(text)
-            await ws.send_json({'type':'text','token':text,'last':True})
+            await ws.send_json({'type':'text','token':for_voice(text),'last':True})
         silence=asyncio.create_task(wait())
 
     async def stop_generation(heard=None):

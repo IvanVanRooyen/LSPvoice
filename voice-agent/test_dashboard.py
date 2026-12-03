@@ -110,6 +110,39 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('Tokens in', page_text); self.assertIn('#881 (dry run)', page_text)
         self.assertIn('2 requests', page_text); self.assertIn('class="slow"', page_text)
 
+    def test_calls_show_the_callers_name_grouped_by_day(self):
+        self.make_call()  # the caller says "It's Sam, my screen is <b>black</b>"
+        page = self.client.get('/calls').text
+        self.assertIn('<th>Name</th>', page.replace('<th><a', '<th>').split('</tr>')[0] or page)
+        self.assertIn('<td><b>Sam</b></td>', page)
+        self.assertIn('class="day-head"', page); self.assertIn(dashboard.asset('calls.js'), page)
+        self.assertIn('1 call</span>', page)
+        self.assertNotIn('class="day-head"', self.client.get('/calls?sort=length').text)  # only when sorted by time
+        self.assertIn('started,name,', self.client.get('/calls.csv').text.splitlines()[0])
+
+    def test_callers_name_from_the_ticket_or_the_greeting_answer(self):
+        name = transcripts.caller_name
+        for said, expected in [("It's Priya.", 'Priya'), ("Hi, it's Sam Taylor.", 'Sam Taylor'), ('Sam Taylor.', 'Sam Taylor'),
+                               ('Yeah, Alex here', 'Alex'), ("Hi there, my name's Jo, my TV is broken", 'Jo'),
+                               ('my screen is black', ''), ('Black screen.', ''), ('This is Royal North Shore', ''),
+                               ('Yes.', '')]:
+            self.assertEqual(name([{'kind': 'caller', 'text': said}]), expected, said)
+        recorded = [{'kind': 'caller', 'text': 'hi'},
+                    {'kind': 'tool', 'name': 'flow_record', 'args': {'values': [{'field': 'caller_name', 'value': 'Sam  Lee'}]}}]
+        self.assertEqual(name(recorded), 'Sam Lee')  # what the agent recorded comes first
+
+    def test_times_are_shown_in_the_chosen_time_zone(self):
+        from zoneinfo import ZoneInfo
+        with patch.object(dashboard, 'SERVER_ZONE', ZoneInfo('Australia/Adelaide')):
+            self.assertEqual(dashboard.when_text('2026-12-03T16:32:00'), '2026-12-03 16:32')  # no setting: unchanged
+            self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'display_timezone', 'value': 'Australia/Brisbane'})
+            self.assertEqual(json.loads(self.config.read_text(encoding='utf-8'))['display_timezone'], 'Australia/Brisbane')
+            self.assertEqual(dashboard.when_text('2026-12-03T16:32:00'), '2026-12-03 16:02')  # Adelaide summer time → Brisbane
+            self.assertEqual(dashboard.day_of('2026-12-04T00:10:00'), '2026-12-03')  # the day follows the zone too
+            self.assertEqual(dashboard.when_text('2026-12-03T05:32:00+00:00'), '2026-12-03 15:32')  # stamps with an offset
+        self.assertEqual(self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'display_timezone',
+                                                             'value': 'Mars/Olympus'}).status_code, 400)
+
     def test_call_pages_use_plain_addresses(self):
         path = self.make_call()
         listing = self.client.get('/calls').text
