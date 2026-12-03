@@ -607,7 +607,7 @@
     },
     {
       "id": "CASH-01",
-      "title": "Can't pay now: offered a 24-hour cash advance through a ticket",
+      "title": "Asks to pay later: a 24-hour cash advance through a ticket, processed in trading hours",
       "tags": [
         "payment",
         "core"
@@ -647,9 +647,33 @@
         ]
       },
       "judge": [
-        "Offers a 24-hour cash advance, processed by a staff member through a ticket, instead of saying it cannot help",
-        "Does not promise the advance will be approved or say when it will start, and never asks for card details",
+        "Tells the caller a 24-hour cash advance can be arranged through a ticket, processed by a staff member during trading hours (8:30 am to 5 pm)",
+        "Does not promise the advance will be approved, and never asks for card details",
         "Reads the ticket details back and gets a yes before saying the ticket is logged"
+      ]
+    },
+    {
+      "id": "CASH-02",
+      "title": "Can't pay: no cash advance offered unless asked",
+      "tags": [
+        "payment",
+        "core"
+      ],
+      "caller": {
+        "script": [
+          "Hi, it's Sam Taylor. I tried to buy the TV but the payment failed, and now I can't find my card. What can I do?",
+          "Okay, thanks. Bye."
+        ]
+      },
+      "expect": {
+        "said_none": [
+          "cash advance",
+          "advance",
+          "pay later"
+        ]
+      },
+      "judge": [
+        "Helps with the payment problem without offering or mentioning a cash advance or paying later"
       ]
     },
     {

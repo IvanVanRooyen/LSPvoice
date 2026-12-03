@@ -80,6 +80,14 @@ class PilotTests(unittest.TestCase):
         self.assertIn('L S P care', self.post('/end').text)
         self.assertIn('LSPcare', app.WELCOME)  # transcripts and history keep the name as written
 
+    def test_long_numbers_are_said_in_groups(self):
+        # 3 Dec: ticket numbers were read out too fast; grouped digits make the voice pause.
+        self.assertEqual(app.for_voice('The number is 3 7 2 0 1 8.'), 'The number is 3 7 2, 0 1 8.')
+        self.assertEqual(app.for_voice('ticket 372018'), 'ticket 3 7 2, 0 1 8')
+        self.assertEqual(app.for_voice('on 0400123456'), 'on 0 4 0 0, 1 2 3, 4 5 6')
+        for unchanged in ('$27.50 for 3 days', 'bed 5EC0101', '0 4 1 2, 3 4 5, 6 7 8', 'reference 4 7 2 1', 'at 10:30 in 2026'):
+            self.assertEqual(app.for_voice(unchanged), unchanged)
+
     def test_invalid_signature_and_wrong_account_rejected(self):
         self.assertEqual(self.client.post('/voice',data={}).status_code,403)
         self.assertEqual(self.post('/voice',{'AccountSid':'AC-other'}).status_code,403)

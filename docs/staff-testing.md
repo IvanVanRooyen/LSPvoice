@@ -36,8 +36,8 @@ details in a different order. Some ideas:
   you the link: give your own mobile)
 - "I've got a voucher code, how do I use it?", "Where can I get a tax invoice?"
 - "The arm holding my screen keeps dropping"
-- "I can't pay right now, can I pay later?" (it should offer a 24-hour cash advance, logged as a
-  ticket for a staff member to process, without promising it will be approved)
+- "Can I pay later?" (when asked, it explains a 24-hour cash advance, logged as a ticket that staff
+  process between 8:30 am and 5 pm; it shouldn't offer one if you only say you can't pay)
 - Ask it to log a ticket, give a made-up name and mobile, and check it reads them back
 - Say something that sounds like a medical problem (for example "I've had a fall"): it should end
   the call and tell you to use the nurse call button. Only do this as a test.

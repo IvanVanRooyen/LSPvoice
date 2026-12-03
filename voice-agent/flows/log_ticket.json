@@ -1,7 +1,7 @@
 {
   "id": "log_ticket",
   "title": "Log a support ticket",
-  "use_when": "The caller needs follow-up from the support team: a fault that could not be fixed on the phone, an arm fault, paid but not working, a double charge, or a request to be called back, or a request for a 24-hour cash advance.",
+  "use_when": "The caller needs follow-up from the support team: a fault that could not be fixed on the phone, an arm fault, paid but not working, a double charge, or a request to be called back, or a cash advance the caller has asked for.",
   "fields": {
     "caller_name": {
       "label": "Name",
@@ -135,9 +135,9 @@
     " I've marked it as urgent.{urgent}",
     " Is that right?"
   ],
-  "on_success": "Tell the caller their ticket is logged, read the ticket number out digit by digit, and say the support team will follow it up.",
+  "on_success": "Tell the caller their ticket is logged, read the ticket number out digit by digit and then once more, and say the support team will follow it up.",
   "on_failure": "Say honestly that the ticket could not be logged, apologise, and do not try again on this call.",
-  "version": "1.5",
+  "version": "1.6",
   "change_history": [
     {
       "version": "1.2",
@@ -166,6 +166,13 @@
       "date": "2026-12-02",
       "approved_by": "Project lead",
       "note": "A request for a 24-hour cash advance is logged as a ticket for a staff member to process."
+    },
+    {
+      "version": "1.6",
+      "from": "1.5",
+      "date": "2026-12-03",
+      "approved_by": "Project lead",
+      "note": "Cash advances only when the caller asks for one; the ticket number is read twice; no unprompted \"I can't give a time\"."
     }
   ]
 }

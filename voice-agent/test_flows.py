@@ -335,6 +335,13 @@ class ToolTests(unittest.TestCase):
         runner = app.make_runner({**CLAUDE_CFG, 'sms': 'off'}, 'CA' + '3' * 32, {'caller_turns': 1})
         self.assertEqual(asyncio.run(runner('start_flow', {'flow_id': 'send_link', 'values': []}))['reason'], 'unknown_flow')
 
+    def test_cash_advance_only_when_asked_and_no_time_disclaimer(self):
+        prompt = app.system_prompt(CLAUDE_CFG)
+        self.assertIn('Never offer a cash advance, or mention one, unless the caller asks for one', prompt)
+        self.assertIn('8:30 am to 5 pm', prompt)
+        self.assertIn("don't add that you can't give a time", prompt)
+        self.assertIn('once more', app.FLOWS['log_ticket']['on_success'])
+
     def test_staff_calls_of_3_dec_prompt_rules(self):
         prompt = app.system_prompt(CLAUDE_CFG)
         # 4150 and 6609: "The guide only covers…" was said to the caller.
@@ -347,7 +354,7 @@ class ToolTests(unittest.TestCase):
         # Project lead, 2 Dec 2026: offer a 24-hour cash advance, logged as a ticket for staff.
         prompt = app.system_prompt(CLAUDE_CFG)
         self.assertIn('24-hour cash advance', prompt); self.assertIn('log_ticket flow', app.CASH_ADVANCE)
-        self.assertIn('24-hour cash advance', app.FLOWS['log_ticket']['use_when'])
+        self.assertIn('cash advance the caller has asked for', app.FLOWS['log_ticket']['use_when'])
         self.assertNotIn('24-hour cash advance', app.system_prompt({**CLAUDE_CFG, 'tickets': 'off'}))  # no ticket, no offer
 
     def test_start_flow_takes_details_already_given(self):

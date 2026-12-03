@@ -75,8 +75,26 @@ TICKET_HOLD_LINE = 'One moment while I log that for you.'
 _BRAND = re.compile(r"\bLSP\s?care\b", re.IGNORECASE)
 
 
+# Ticket numbers and other long numbers ran together when read out (staff calls, 3 Dec 2026): five or more
+# digits, written together or one by one, are said in groups ("3 7 2, 0 1 8"), so the voice pauses between
+# them. A 10-digit number starting with 0 is grouped as a phone number (0 4 1 2, 3 4 5, 6 7 8). Shorter
+# numbers, prices, times and codes with letters are left alone; read-backs already grouped by code too.
+_DIGITS = re.compile(r"(?<![\w.,$/:])(\d(?: \d){4,}|\d{5,})(?![\w.,]?\d)(?!\w)")
+
+
+def _grouped(match):
+    digits = match.group(1).replace(' ', '')
+    if len(digits) == 10 and digits[0] == '0':
+        groups = [digits[:4], digits[4:7], digits[7:]]
+    else:
+        groups = [digits[i:i + 3] for i in range(0, len(digits), 3)]
+        if len(groups) > 1 and len(groups[-1]) == 1:  # no lone digit at the end: 3 7, 2 0, 1 8 9 rather than …, 9
+            groups[-2:] = [groups[-2][:2], groups[-2][2:] + groups[-1]]
+    return ', '.join(' '.join(group) for group in groups)
+
+
 def for_voice(text):
-    return _BRAND.sub('L S P care', text)
+    return _DIGITS.sub(_grouped, _BRAND.sub('L S P care', text))
 
 
 SAY_VOICE = 'Polly.Olivia-Neural'  # Twilio <Say> voice for the fixed final words (Australian English)
@@ -202,7 +220,8 @@ request). First collect hospital, bed or Device ID, the caller's name, an Austra
 callback number and a short description of the problem; read them back and get a
 clear yes. Say a ticket is logged only when the tool returns a ticket number, then
 read the number out. If it fails, say so honestly and do not retry. One ticket per
-call. Never put card or bank details in a ticket. If the caller asks when they'll hear back, say the support team will follow it up and you can't give a time.
+call. Never put card or bank details in a ticket. After a ticket is logged, say the support team will follow it up; only if
+the caller asks when, say they'll be in touch as soon as they can, without naming a time.
 {ticket_codes}'''
 # Tool results carry short codes, never wording (instructions inside a tool result can look like a
 # prompt injection, and the model reads them out). What each code means for the caller is here.
@@ -228,7 +247,7 @@ with the step in the latest flow status note. Never read codes or field names ou
 '''
 TICKETS_FLOW = '''Support tickets are logged only through the log_ticket flow. When the caller needs
 follow-up from the support team (a fault you cannot fix, an arm fault, paid but not
-working, a double charge, a callback request, a 24-hour cash advance), call start_flow with log_ticket, with any
+working, a double charge, a callback request, a cash advance the caller asked for), call start_flow with log_ticket, with any
 of its details the caller has already given (never lookup results), and follow the flow one
 question at a time. The ticket needs the problem twice, both written by you from what the
 caller said: issue_summary (detailed, for the support team) and problem_spoken (one short
@@ -244,10 +263,11 @@ names still needed, what was recorded, and codes for values not accepted. Record
 it, recording only what the caller said (not lookup results). When a read-back is given
 (in the status note or a flow tool result), say it word for word, wait for the caller's
 answer, then call flow_confirm. Say a ticket is logged only when
-flow_confirm returns a ticket number, then read it out digit by digit. If it fails, say
-so honestly and do not retry. One ticket per call. Never record card or bank details.
-If the caller asks when they'll hear back, say the support team will follow it up and you
-can't give a time.
+flow_confirm returns a ticket number, then read it out digit by digit, and once more so the
+caller can note it down. If it fails, say so honestly and do not retry. One ticket per call.
+Never record card or bank details. After a ticket is logged, say the support team will follow
+it up; don't add that you can't give a time. Only if the caller asks when, say they'll be in
+touch as soon as they can, without naming a time.
 {ticket_codes}'''
 
 
@@ -259,12 +279,15 @@ No ward or bed number is needed, so anyone can buy one for a patient. Nothing el
 no receipts, no voucher codes. Give other web addresses aloud. Say it is sent only when
 flow_confirm returns ok.'''
 SMS_OFF = 'You cannot send text messages or links: give the website address aloud instead.'
-# Project lead, 2 Dec 2026: a caller who can't pay now is offered a 24-hour cash advance, processed by staff.
-CASH_ADVANCE = '''If the caller can't pay right now, or asks to pay later, tell them LSPcare can arrange a
-24-hour cash advance: if they'd like one, you'll log a ticket and a staff member will process it.
-If they want it, log it through the log_ticket flow, with the problem as a request for a 24-hour
-cash advance. Don't promise it will be approved or say when it will start, don't ask why they
-can't pay, and never take card details.'''
+# Project lead, 2 Dec 2026: a 24-hour cash advance, processed by staff. 3 Dec: only when the caller asks for one
+# (calls 1772 and 0813 were offered one unasked), and staff process them during trading hours.
+CASH_ADVANCE = '''Never offer a cash advance, or mention one, unless the caller asks for one: to pay later,
+for credit, or for a cash advance. A caller who only says they can't pay, has no card, or had
+a payment problem is helped with that, without an advance being mentioned. If the caller asks
+for one, tell them LSPcare can arrange a 24-hour cash advance: you'll log a ticket, and a staff
+member processes it during standard trading hours, 8:30 am to 5 pm. If they want it, log it
+through the log_ticket flow, with the problem as a request for a 24-hour cash advance. Don't
+promise it will be approved, don't ask why they can't pay, and never take card details.'''
 # The text sent by the send_link flow: fixed wording from code, never written by the model.
 # Royal North Shore's public-patient packages (the deployment is RNS only, 2 Dec 2026).
 LINK_SMS = 'LSPcare: choose your TV, movies and sport package for Royal North Shore here: https://tv.lsp.io/packages/2/2'

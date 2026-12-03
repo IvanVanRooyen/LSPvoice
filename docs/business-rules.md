@@ -29,9 +29,9 @@ Proposals are not approved policy.
 | DEC-09 | Route A (patient pays later): entertainment starts when the voucher is **redeemed**. | Which backend event confirms redemption; sending an SMS or opening a link is not redemption |
 | DEC-10 | Route B (family/friend pays): handled by the backend integration owner; service activates only after payment. | Endpoint, schema, authentication, payment confirmation, activation contract |
 
-Cash advance (project lead, 2 Dec 2026): a caller who can't pay now is offered a 24-hour cash advance.
-The voice agent logs it as a support ticket (log_ticket flow) for a staff member to process; it doesn't
-promise approval or a start time. (The website terms, clause 9, give 12 hours to pay an advance: to be
+Cash advance (project lead, 2 and 3 Dec 2026): only when the caller asks for one (to pay later, credit
+or an advance), never offered unasked. The voice agent logs it as a support ticket (log_ticket flow) for
+a staff member to process during standard trading hours, 8:30 am to 5 pm; it doesn't promise approval. (The website terms, clause 9, give 12 hours to pay an advance: to be
 aligned.) For the voucher pathway below: ask the reason, explain both options, agree a specific
 payment date, confirm the required details, and get a clear yes to the full terms before
 sending. Confirm the recipient. Resend once after checking the number, then log a failed
