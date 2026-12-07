@@ -461,10 +461,17 @@ class DashboardTests(unittest.TestCase):
         import os
         import subprocess
         import sys
-        env = {**os.environ, 'LSPVOICE_VERSION': 'abc1234', 'LSPVOICE_RUNS_DIR': str(self.root / 'runs-elsewhere')}
-        out = subprocess.run([sys.executable, '-c', 'import pilot_log, harness; print(pilot_log.CODE_VERSION, harness.RUNS.name)'],
+        env = {**os.environ, 'LSPVOICE_RUNS_DIR': str(self.root / 'runs-elsewhere')}
+        out = subprocess.run([sys.executable, '-c', 'import harness; print(harness.RUNS.name)'],
                              capture_output=True, text=True, env=env, cwd=str(Path(dashboard.__file__).parent), timeout=60)
-        self.assertEqual(out.stdout.split()[-2:], ['abc1234', 'runs-elsewhere'], out.stderr)
+        self.assertEqual(out.stdout.split()[-1:], ['runs-elsewhere'], out.stderr)
+        # The code version comes from VERSION, which git archive fills in (images are built from it).
+        version = self.root / 'VERSION'
+        version.write_text('$Format:%H$\n', encoding='utf-8')
+        self.assertEqual(pilot_log.release_version(version), '')  # a checkout: git gives the version
+        version.write_text('6a07164c0ffee0123456789abcdef0123456789a\n', encoding='utf-8')
+        self.assertEqual(pilot_log.release_version(version), '6a07164')
+        self.assertEqual(pilot_log.release_version(self.root / 'missing'), '')
 
     def test_call_becomes_scenario(self):
         path = self.make_call()

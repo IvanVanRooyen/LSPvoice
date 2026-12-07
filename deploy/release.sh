@@ -15,7 +15,7 @@ set -euo pipefail
 
 TARGET="${1:?usage: ./release.sh <registry image> | --save}"
 cd "$(dirname "$0")/.."
-COMMIT="$(git rev-parse --short=7 HEAD)"
+COMMIT="$(git rev-parse HEAD | cut -c1-7)"   # the same 7 characters as VERSION
 LOCAL="lspvoice:$COMMIT"
 [ -z "$(git status --porcelain)" ] || echo "Note: the checkout has local changes or untracked files; the image is built from commit $COMMIT only."
 
@@ -23,8 +23,11 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 git archive --format=tar HEAD | tar -x -C "$WORK"
 # PYTHON_IMAGE=python:3.14-slim@sha256:<digest> ./release.sh ... pins the base image (Dockerfile).
-docker build --pull --build-arg GIT_COMMIT="$COMMIT" --build-arg PYTHON_IMAGE="${PYTHON_IMAGE:-python:3.14-slim}" \
+docker build --pull --build-arg PYTHON_IMAGE="${PYTHON_IMAGE:-python:3.14-slim}" \
   -t "$LOCAL" "$WORK"
+# git archive wrote the commit into VERSION (export-subst); every call records it as the code version.
+stamped="$(docker run --rm --network none "$LOCAL" cut -c1-7 /app/VERSION)"
+[ "$stamped" = "$COMMIT" ] || { echo "The image's VERSION says '$stamped', not $COMMIT: is VERSION export-subst in .gitattributes?"; exit 1; }
 
 echo "Voice-agent tests inside the image (no network, no private data)..."
 docker run --rm --network none --tmpfs /tmp -w /app/voice-agent \

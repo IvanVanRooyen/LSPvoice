@@ -1,15 +1,13 @@
 # LSPvoice staff-testing server: agent + Cloudflare named tunnel + dashboard.
 # Setup and operation: docs/home-server.md. Settings come from .env (copy .env.example).
 #
-#   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
+#
+# Build the image from the committed code, then start or restart:
+#   git archive HEAD | docker build -t lspvoice - && docker compose up -d
 name: lspvoice
 
 x-image: &image
-  build:
-    context: .
-    args:
-      GIT_COMMIT: ${GIT_COMMIT:-unknown}
-  image: lspvoice:${GIT_COMMIT:-unknown}
+  image: lspvoice
 
 x-hardening: &hardening
   read_only: true          # the code cannot be changed at run time; data goes to /data only
@@ -19,8 +17,8 @@ x-hardening: &hardening
   environment:
     TZ: ${TZ:-Australia/Adelaide}
   volumes:
-    - ${LSPVOICE_DATA:-${LSPCARE_DATA:-./data}}/private:/data/private   # credentials, inventory, transcripts, reviews, issues
-    - ${LSPVOICE_DATA:-${LSPCARE_DATA:-./data}}/runs:/data/runs         # test-run results
+    - ${LSPVOICE_DATA:-./data}/private:/data/private   # credentials, inventory, transcripts, reviews, issues
+    - ${LSPVOICE_DATA:-./data}/runs:/data/runs         # test-run results
 
 services:
   agent:
@@ -56,7 +54,7 @@ services:
       LSPVOICE_EDITING: "off"   # knowledge/flows/scenarios are part of the image: edit on a PC, commit, rebuild
       # Sign-in (see .env.example): one login:role:password entry per account, roles owner, admin
       # and viewer. The dashboard reads these on startup; an account or password change needs
-      # `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --no-deps dashboard` to apply.
+      # `docker compose up -d --no-deps dashboard` to apply.
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env (head -c 32 /dev/urandom | base64)}
       DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env (login:role:password, comma-separated)}

@@ -10,3 +10,7 @@
 *.jpg  binary
 *.docx binary
 *.zip  binary
+
+# git archive writes the commit into VERSION, the code version every call records (pilot_log.py).
+# Releases and the staff-testing server build from git archive, so no build setting is needed.
+VERSION export-subst

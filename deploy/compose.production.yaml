@@ -33,7 +33,6 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Sydney}
-      LSPVOICE_VERSION: ${LSPVOICE_TAG}
       # Conversation text stays out of Docker's logs (outside the data folder, its backups and retention);
       # each call's transcript in the data folder is unaffected.
       LSPVOICE_LOG_CALL_TEXT: "off"
@@ -49,7 +48,6 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Sydney}
-      LSPVOICE_VERSION: ${LSPVOICE_TAG}
       LSPVOICE_AGENT_HEALTH: http://agent:8101/health
       LSPVOICE_EDITING: "off"   # knowledge, flows and scenarios are part of the image
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}

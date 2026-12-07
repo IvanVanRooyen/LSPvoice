@@ -38,9 +38,19 @@ def _git_version():
         return 'unknown'
 
 
-# Taken when the server starts, i.e. the code actually loaded. A container image has no git
-# history: its build passes the commit in LSPVOICE_VERSION instead (LSPCARE_VERSION, the old name, still works).
-CODE_VERSION = (os.environ.get('LSPVOICE_VERSION') or os.environ.get('LSPCARE_VERSION') or '').strip() or _git_version()
+def release_version(path=REPO / 'VERSION'):
+    """Short commit that git archive wrote into VERSION, or '' outside an export (the file then
+    still holds its placeholder). Images are built from git archive, so they carry it."""
+    try:
+        text = path.read_text(encoding='utf-8').strip()
+    except OSError:
+        return ''
+    return text[:7] if re.fullmatch(r'[0-9a-f]{7,64}', text) else ''
+
+
+# Taken when the server starts, i.e. the code actually loaded: an image has no git history but
+# has VERSION; a development checkout has git.
+CODE_VERSION = release_version() or _git_version()
 
 
 def _fingerprint(text):

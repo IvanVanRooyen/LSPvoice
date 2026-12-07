@@ -50,13 +50,14 @@ the code, knowledge, flows and scenarios; the dashboard's editing is off in the 
 change is: edit in the checkout → tests → commit → rebuild:
 
 ```
-export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
+git archive HEAD | docker build -t lspvoice - && docker compose up -d
 ```
 
 - Rebuild only when no call is in progress (the dashboard's live call panel, or
   `docker compose exec agent python transcripts.py --list`). A restart cuts live calls.
-- Deploy committed code: every transcript is stamped with `GIT_COMMIT`, and uncommitted changes
-  would carry the previous commit's stamp.
+- Build from `git archive`, never straight from the checkout: git writes the commit into
+  `VERSION` (`export-subst` in `.gitattributes`), which every transcript records as the version,
+  and uncommitted changes can't reach the image. An image built from a checkout records "unknown".
 - Tests run against the checkout using the image's dependencies, without the private data. The
   server has no Python of its own, so this is the way (from the repository root, using the
   deployed image):
@@ -73,8 +74,8 @@ export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
   `.env` value is missing.)
   The same with `-w /src/mock-backend` and `test_static_inventory test_vouchers`, and with
   `python latency_probe.py` for the speed probe. `--network none` guarantees no API calls. If
-  `requirements.txt` changed, build first (`docker compose build`) and set `IMAGE` to the new
-  `lspvoice:<commit>` image. Counts on 29 Nov 2026: 173 voice-agent tests (1 skipped)
+  `requirements.txt` changed, build the image first (`git archive HEAD | docker build -t lspvoice -`) and
+  set `IMAGE=lspvoice`. Counts on 29 Nov 2026: 173 voice-agent tests (1 skipped)
   and 35 mock-backend tests.
 - Harness and reviews need the API key, so they run in the agent container:
   `docker compose exec agent python harness.py --only TIX-01 --repeat 2`. Results go to `/data/runs`.

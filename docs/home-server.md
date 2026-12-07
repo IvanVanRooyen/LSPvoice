@@ -86,14 +86,15 @@ rm -rf ~/private-config-incoming
 ## 5. Build and start
 
 ```sh
-export GIT_COMMIT=$(git rev-parse --short HEAD)
-docker compose up -d --build                  # with the container tunnel: docker compose --profile tunnel up -d --build
+git archive HEAD | docker build -t lspvoice -
+docker compose up -d         # with the container tunnel: docker compose --profile tunnel up -d
 docker compose ps            # agent and dashboard should become "healthy"
 docker compose logs -f agent
 ```
 
-`GIT_COMMIT` is written into every call transcript as the version and tags the image, so an
-earlier version can be started again.
+The image is built from the committed code only (`git archive`), and git writes the commit into
+the image's `VERSION` file, which every call transcript records as the version. Uncommitted
+changes never reach the image.
 
 ## 6. Point the agent and the Twilio number at the fixed address
 
@@ -128,8 +129,8 @@ the PC only to move the number back on purpose.
 | Logs | `docker compose logs -f agent` (also `cloudflared`, `dashboard`) |
 | Restart | `docker compose restart agent` |
 | Change a setting | Dashboard → Settings, or `docker compose exec agent python configure.py --set tickets=dry_run` |
-| Update to new code | `git pull && export GIT_COMMIT=$(git rev-parse --short HEAD) && docker compose up -d --build` |
-| Roll back | `git checkout <commit>` then the update command (or `GIT_COMMIT=<commit> docker compose up -d` if that image is still on the server) |
+| Update to new code | `git pull && git archive HEAD \| docker build -t lspvoice - && docker compose up -d` |
+| Roll back | `git archive <commit> \| docker build -t lspvoice - && docker compose up -d` |
 | Stop | `docker compose down` (the number then fails until it points somewhere else) |
 | Back to the PC | On the PC: `run.ps1`, then `configure.py --update-number --force` |
 

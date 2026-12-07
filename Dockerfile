@@ -1,6 +1,10 @@
 # LSPvoice: one image for the voice agent and the dashboard (different commands).
 #
-#   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
+#   git archive HEAD | docker build -t lspvoice -
+#
+# Build from a git archive export (as above, or deploy/release.sh): git writes the commit into
+# VERSION, which every call records as the code version. Built straight from a checkout, the
+# image works the same but records the version as "unknown".
 #
 # Secrets, call records and test results are never in the image: they are mounted at /data
 # (see compose.yaml and docs/home-server.md).
@@ -29,14 +33,12 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r voice-agent/requir
 COPY knowledge knowledge
 COPY mock-backend/private_files.py mock-backend/static_inventory.py mock-backend/
 COPY docs docs
-COPY README.md README.md
+COPY README.md VERSION ./
 COPY voice-agent voice-agent
 
-ARG GIT_COMMIT=unknown
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    LSPVOICE_VERSION=${GIT_COMMIT} \
     LSPVOICE_PRIVATE_DIR=/data/private \
     LSPVOICE_RUNS_DIR=/data/runs \
     TZ=Australia/Sydney
