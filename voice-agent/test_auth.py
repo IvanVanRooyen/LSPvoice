@@ -113,6 +113,23 @@ class CookieTests(unittest.TestCase):
         self.assertIsNone(auth.read_cookie(self.cfg, '@@@.@@@', generation=1))
 
 
+class PasswordHashTests(unittest.TestCase):
+    def test_hashed_and_plain_passwords(self):
+        # Engineering review, 7 Dec: passwords in .env may be stored as hashes.
+        hashed = auth.hash_password('correct horse battery', iterations=1000)
+        self.assertTrue(hashed.startswith('pbkdf2-sha256.1000.'))
+        self.assertNotIn(':', hashed); self.assertNotIn(',', hashed); self.assertNotIn('$', hashed)
+        accounts = auth.parse_accounts(f'owner:owner:{hashed},viewer:viewer:plain-password-1')
+        cfg = auth.AuthConfig(secret=b'x' * 32, accounts=accounts, allowed_hosts={'localhost'})
+        self.assertTrue(auth.check_password(cfg, 'owner', 'correct horse battery'))
+        self.assertFalse(auth.check_password(cfg, 'owner', 'wrong'))
+        self.assertFalse(auth.check_password(cfg, 'owner', hashed))  # the hash itself is not the password
+        self.assertTrue(auth.check_password(cfg, 'viewer', 'plain-password-1'))  # plain still works
+        broken = auth.AuthConfig(secret=b'x' * 32, accounts={'owner': {'role': 'owner', 'password': 'pbkdf2-sha256.x.y'}},
+                                 allowed_hosts={'localhost'})
+        self.assertFalse(auth.check_password(broken, 'owner', 'anything'))
+
+
 class RateLimitTests(unittest.TestCase):
     def setUp(self):
         auth.LOGIN_ATTEMPTS.clear()
@@ -178,7 +195,7 @@ class EndToEndTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         (root / 'transcripts').mkdir(); (root / 'reviews').mkdir(); (root / 'runs').mkdir()
-        config = root / 'twilio-pilot.json'
+        config = root / 'lspvoice.json'
         configure.save_config({**test_pilot.CFG, 'provider': 'anthropic', 'anthropic_model': 'claude-sonnet-5-5',
                                'effort': 'low', 'anthropic_api_key': 'sk-ant-synthetic-never-shown',
                                'transcripts': 'on'}, config)

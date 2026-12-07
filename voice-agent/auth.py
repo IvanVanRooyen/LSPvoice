@@ -154,10 +154,28 @@ def read_cookie(cfg: AuthConfig, value: str, generation: int, now: Optional[floa
 
 # ---- Password check ------------------------------------------------------------------------
 
+HASH_PREFIX = 'pbkdf2-sha256'
+HASH_ITERATIONS = 600_000
+
+
+def hash_password(password: str, iterations: int = HASH_ITERATIONS, salt: Optional[bytes] = None) -> str:
+    """A password hash for DASHBOARD_ACCOUNTS: pbkdf2-sha256.<iterations>.<salt>.<hash>, base64url."""
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, iterations)
+    return f'{HASH_PREFIX}.{iterations}.{_b64url_encode(salt)}.{_b64url_encode(digest)}'
+
+
 def check_password(cfg: AuthConfig, login: str, password: str) -> bool:
     expected = (cfg.accounts.get(login) or {}).get('password', '')
     if not expected or not password:
         return False
+    if expected.startswith(HASH_PREFIX + '.'):
+        try:
+            _, iterations, salt, digest = expected.split('.')
+            actual = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), _b64url_decode(salt), int(iterations))
+            return secrets.compare_digest(actual, _b64url_decode(digest))
+        except (ValueError, base64.binascii.Error):
+            return False
     return secrets.compare_digest(password.encode('utf-8'), expected.encode('utf-8'))
 
 
@@ -275,3 +293,14 @@ def requires(role: str):
         if not role_allows(current, role):
             raise HTTPException(403, f'This action needs the {ROLE_LABELS.get(role, role)} role.')
     return Depends(dep)
+
+
+if __name__ == '__main__':  # python auth.py --hash: a password hash for DASHBOARD_ACCOUNTS
+    if sys.argv[1:] == ['--hash']:
+        import getpass
+        first = getpass.getpass('Password for the dashboard account (hidden): ')
+        if len(first) < 12 or first != getpass.getpass('Again: '):
+            raise SystemExit('Not hashed: the two entries differ, or the password is shorter than 12 characters.')
+        print(hash_password(first))
+    else:
+        raise SystemExit('Usage: python auth.py --hash')

@@ -64,7 +64,7 @@ export GIT_COMMIT=$(git rev-parse --short HEAD); docker compose up -d --build
   IMAGE=$(docker ps --filter label=com.docker.compose.project=lspvoice \
     --filter label=com.docker.compose.service=agent --format '{{.Image}}')
   docker run --rm --network none --tmpfs /tmp -v "$PWD":/src:ro -w /src/voice-agent \
-    -e LSPCARE_PRIVATE_DIR=/tmp/p -e LSPCARE_RUNS_DIR=/tmp/r -e PYTHONDONTWRITEBYTECODE=1 \
+    -e LSPVOICE_PRIVATE_DIR=/tmp/p -e LSPVOICE_RUNS_DIR=/tmp/r -e PYTHONDONTWRITEBYTECODE=1 \
     "$IMAGE" python -m unittest test_pilot test_claude test_stages test_harness \
     test_pilot_loop test_dashboard test_flows test_knowledge_edit test_flow_edit test_listening \
     test_auth

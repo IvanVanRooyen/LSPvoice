@@ -1,4 +1,4 @@
-# LSPcare voice agent: production (and staging) on a VPS with Docker.
+# LSPvoice: production on a VPS with Docker.
 # Runbook: docs/production.md. Settings come from deploy/.env (copy .env.production.example).
 #
 # Unlike compose.yaml (the staff-testing server, which builds from the checkout), this runs an image
@@ -24,8 +24,8 @@ x-hardening: &hardening
     driver: json-file
     options: {max-size: 10m, max-file: "5"}   # logs can contain call text when transcripts are on
   volumes:
-    - ${LSPCARE_DATA:?set LSPCARE_DATA in .env}/private:/data/private   # credentials, inventory, transcripts, reviews, queue
-    - ${LSPCARE_DATA}/runs:/data/runs                                    # test-run results
+    - ${LSPVOICE_DATA:?set LSPVOICE_DATA in .env}/private:/data/private   # credentials, inventory, transcripts, reviews, queue
+    - ${LSPVOICE_DATA}/runs:/data/runs                                    # test-run results
 
 services:
   agent:
@@ -33,7 +33,10 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Sydney}
-      LSPCARE_VERSION: ${LSPVOICE_TAG}
+      LSPVOICE_VERSION: ${LSPVOICE_TAG}
+      # Conversation text stays out of Docker's logs (outside the data folder, its backups and retention);
+      # each call's transcript in the data folder is unaffected.
+      LSPVOICE_LOG_CALL_TEXT: "off"
     # Plain HTTP for the reverse proxy only: 127.0.0.1 when the proxy runs on this VPS, or a private
     # address the proxy can reach. Never a public interface: Twilio must come in through HTTPS.
     ports: ["${AGENT_BIND:-127.0.0.1}:${AGENT_PORT:-8101}:8101"]
@@ -46,9 +49,9 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Sydney}
-      LSPCARE_VERSION: ${LSPVOICE_TAG}
-      LSPCARE_AGENT_HEALTH: http://agent:8101/health
-      LSPCARE_EDITING: "off"   # knowledge, flows and scenarios are part of the image
+      LSPVOICE_VERSION: ${LSPVOICE_TAG}
+      LSPVOICE_AGENT_HEALTH: http://agent:8101/health
+      LSPVOICE_EDITING: "off"   # knowledge, flows and scenarios are part of the image
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env}
       DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env}

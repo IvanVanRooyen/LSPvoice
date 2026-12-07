@@ -85,7 +85,7 @@
     <rect x="739" y="296" width="115" height="44" rx="7" fill="#fff" stroke="#9ccfd0"/><text x="796" y="314" text-anchor="middle" font-size="10" font-weight="600" fill="#14213d">tickets · zoho_desk</text><text x="796" y="329" text-anchor="middle" font-size="9" fill="#5b6475">guards + Zoho API</text>
     <rect x="616" y="348" width="238" height="52" rx="7" fill="#fbf0dc" stroke="#e7c98f"/>
     <text x="735" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#14213d">knowledge/ · static_inventory (lookup)</text>
-    <text x="735" y="384" text-anchor="middle" font-size="9.2" fill="#5b6475">private-config/: twilio-pilot.json · zoho-desk.json</text>
+    <text x="735" y="384" text-anchor="middle" font-size="9.2" fill="#5b6475">private-config/: lspvoice.json · zoho-desk.json</text>
     <text x="735" y="396" text-anchor="middle" font-size="9.2" fill="#5b6475">inventory · transcripts/ · dry-run log (owner-only)</text>
     <!-- outbound -->
     <rect x="920" y="50" width="150" height="100" rx="12" fill="#ece9f6" stroke="#c4bce4"/>
@@ -117,7 +117,7 @@
   <div class="grid" style="grid-template-columns: repeat(4, 1fr); gap:3mm; margin-top:2mm;">
     <div class="card"><h3>Inbound trust</h3><p>Every <code>/voice</code>, <code>/end</code> and <code>/relay</code> request must carry a valid Twilio signature for the <b>configured</b> public URL and your Account SID. The relay also needs a one-time nonce issued in <code>/voice</code>.</p></div>
     <div class="card"><h3>State</h3><p>Call state lives in memory: the session (nonce, end reason, ticket status) and the <code>Conversation</code> (history). Between calls, nothing is remembered. Only transcripts (when on) and the dry-run log are saved. A restart clears active calls.</p></div>
-    <div class="card"><h3>Config</h3><p>Read from <code>private-config/twilio-pilot.json</code> on every request, so model, effort, voice and ticket mode apply on the next call without a restart. Code changes need a restart.</p></div>
+    <div class="card"><h3>Config</h3><p>Read from <code>private-config/lspvoice.json</code> on every request, so model, effort, voice and ticket mode apply on the next call without a restart. Code changes need a restart.</p></div>
     <div class="card"><h3>Launcher</h3><p><code>run.ps1</code> starts the tunnel, saves its URL, starts uvicorn and moves the number's webhook. It retries three times, then shows a READY or NOT READY banner.</p></div>
   </div>
   <div class="foot"><span>LSPcare · Twilio voice agent · technical reference</span><span>26 Nov 2026 · 1</span></div>

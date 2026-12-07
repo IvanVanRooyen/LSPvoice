@@ -99,7 +99,7 @@ Docker suits this service well:
 What it means for the code (small, known changes):
 - A `Dockerfile` (Python 3.14 slim, non-root user, `uvicorn app:app --workers 1`) and a
   `docker-compose.yml` for staging (service, volume for call records, secret file mount).
-- Read the private folder from a mounted path (already supported: `LSPCARE_PRIVATE_DIR`).
+- Read the private folder from a mounted path (already supported: `LSPVOICE_PRIVATE_DIR`).
   Optionally also accept secrets as environment variables.
 - `run.ps1` and the Cloudflare tunnel are not used on the server; the fixed address replaces them.
 - The `.gitattributes` line-ending rule keeps knowledge fingerprints valid in the image.

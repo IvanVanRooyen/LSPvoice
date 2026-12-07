@@ -39,8 +39,8 @@ def _git_version():
 
 
 # Taken when the server starts, i.e. the code actually loaded. A container image has no git
-# history: its build passes the commit in LSPCARE_VERSION instead.
-CODE_VERSION = os.environ.get('LSPCARE_VERSION', '').strip() or _git_version()
+# history: its build passes the commit in LSPVOICE_VERSION instead (LSPCARE_VERSION, the old name, still works).
+CODE_VERSION = (os.environ.get('LSPVOICE_VERSION') or os.environ.get('LSPCARE_VERSION') or '').strip() or _git_version()
 
 
 def _fingerprint(text):

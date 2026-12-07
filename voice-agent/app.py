@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT / 'mock-backend'))
 from static_inventory import StaticInventory
 from private_files import is_private, private_path
 
-app = FastAPI(title='LSPcare Twilio staff comparison pilot')
+app = FastAPI(title='LSPvoice')
 inventory = StaticInventory(private_path('lspcare-inventory.json'))
 library = Library()
 FLOWS = flows.load_flows()  # invalid flow files stop the service at start-up
@@ -499,14 +499,24 @@ async def verified_form(request):
 async def health():
     tickets_mode=None
     with suppress(Exception):tickets_mode=config().get('tickets','dry_run')
-    return {'service':'lspcare-twilio-comparison','credentials_present':CONFIG.is_file(),
+    return {'service':'lspvoice','credentials_present':CONFIG.is_file(),
             'inventory':inventory.summary(),'tickets':tickets_mode,
             'business_writes_enabled':tickets_mode=='live'}
+
+
+DRAIN_FILE = private_path('draining')  # deploy.sh: no new calls while it waits to restart
+
+
+@app.on_event('startup')
+async def clear_drain():
+    with suppress(OSError):DRAIN_FILE.unlink()
 
 
 @app.post('/voice')
 async def voice(request:Request):
     cfg,form=await verified_form(request)
+    if DRAIN_FILE.exists():  # about to restart for a deploy: Twilio plays the fallback message instead
+        raise HTTPException(503,'Restarting for an update')
     knowledge()  # Refuse calls if local approved source versions no longer match.
     now=time.monotonic()
     tidy_sessions()

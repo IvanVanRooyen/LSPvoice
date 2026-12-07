@@ -1,4 +1,4 @@
-# Testing the LSPcare phone assistant: guide for staff
+# Testing LSPvoice, the LSPcare phone assistant: guide for staff
 
 Thank you for helping test the new LSPcare phone support assistant. It is an AI that answers
 calls, helps with the bedside entertainment screens and logs support tickets. Your calls tell

@@ -12,6 +12,7 @@ saved to private-config/transcripts/<time>-<call>.jsonl (readable by your user o
 import argparse
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -122,7 +123,9 @@ def format_event(record):
 
 class CallTranscript:
     """Per-call transcript writer. Does nothing when disabled."""
-    def __init__(self, sid, enabled, echo=True, folder=None, details=None):
+    def __init__(self, sid, enabled, echo=None, folder=None, details=None):
+        if echo is None:  # off in production: container logs sit outside the data folder and its retention
+            echo = os.environ.get('LSPVOICE_LOG_CALL_TEXT', 'on').lower() != 'off'
         self.enabled, self.echo = enabled, echo
         self.path = None
         if not enabled:

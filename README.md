@@ -1,4 +1,4 @@
-# LSPcare Voice Agent
+# LSPvoice
 
 AI phone support for LSPcare bedside entertainment. Callers reach a Twilio number. The agent
 works out what they need, helps with buying, prices and screen problems using reviewed
@@ -42,12 +42,12 @@ Full technical reference: [`docs/technical-reference.pdf`](docs/technical-refere
 ## Private data stays outside the repo
 
 Credentials, the hospital inventory, call transcripts and dry-run ticket logs live in a folder
-named `private-config` **next to** the repository folder (or set `LSPCARE_PRIVATE_DIR`). The
+named `private-config` **next to** the repository folder (or set `LSPVOICE_PRIVATE_DIR`). The
 folder and its files are restricted to the current user. Never copy them into the repo.
 
 | File in `private-config/` | Created by |
 |---|---|
-| `twilio-pilot.json` | `voice-agent/configure.py` (Twilio + AI keys, settings) |
+| `lspvoice.json` | `voice-agent/configure.py` (Twilio + AI keys, settings) |
 | `zoho-desk.json` | `scripts/setup_zoho_desk.py` |
 | `lspcare-inventory.json` | Approved, sanitised inventory export (supplied separately) |
 | `transcripts/`, `pilot-dry-run-tickets.jsonl` | The running agent |

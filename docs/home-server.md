@@ -17,11 +17,11 @@ both with the real names (kept out of this repository).
 | `cloudflared` | Optional (profile `tunnel`): Cloudflare named tunnel `https://voice.example.com` → `http://agent:8101` | Outbound connection to Cloudflare only |
 | `dashboard` | The admin dashboard, with knowledge/flow/scenario editing **off** | `127.0.0.1:8102` on the server only, through SSH |
 
-Data lives outside the image, in `./data` next to `compose.yaml` (or `LSPCARE_DATA`):
+Data lives outside the image, in `./data` next to `compose.yaml` (or `LSPVOICE_DATA`):
 
 | Folder | Contents |
 |---|---|
-| `data/private/` | `twilio-pilot.json`, `zoho-desk.json`, `lspcare-inventory.json`, and everything written during calls: `transcripts/`, `reviews/`, `issues.json`, `feedback.jsonl`, `settings-log.jsonl` |
+| `data/private/` | `lspvoice.json`, `zoho-desk.json`, `lspcare-inventory.json`, and everything written during calls: `transcripts/`, `reviews/`, `issues.json`, `feedback.jsonl`, `settings-log.jsonl` |
 | `data/runs/` | Test-run results from the dashboard's Tests page |
 
 The containers run as uid **10001** with a read-only filesystem. The agent refuses credentials
@@ -70,7 +70,7 @@ cp .env.example .env && chmod 600 .env
 ## 4. Private data
 
 Copy the private folder from the PC that ran the pilot (`...\Twilio AI\private-config\`) to the
-server. At least `twilio-pilot.json`, `zoho-desk.json` and `lspcare-inventory.json`; copy
+server. At least `lspvoice.json`, `zoho-desk.json` and `lspcare-inventory.json`; copy
 `transcripts/`, `reviews/`, `issues.json` and `feedback.jsonl` too to keep the call history.
 Use `scp` (never email, chat or a shared drive). Then:
 

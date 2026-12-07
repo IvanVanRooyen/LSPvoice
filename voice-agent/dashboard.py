@@ -48,11 +48,12 @@ from private_files import make_private_dir, private_path, restrict  # path set u
 HOST, PORT = '127.0.0.1', 8102
 TOKEN = secrets.token_urlsafe(24)  # per-form CSRF token; regenerated on every restart
 HERE = Path(__file__).resolve().parent
-PILOT_HEALTH = os.environ.get('LSPCARE_AGENT_HEALTH', 'http://127.0.0.1:8101/health')  # in compose: http://agent:8101/health
+PILOT_HEALTH = (os.environ.get('LSPVOICE_AGENT_HEALTH') or os.environ.get('LSPCARE_AGENT_HEALTH')
+                or 'http://127.0.0.1:8101/health')  # in compose: http://agent:8101/health
 # Knowledge, flow and scenario edits change files in the repository. In a container those files are
-# part of the image (lost on rebuild, never committed), so the server sets LSPCARE_EDITING=off and
+# part of the image (lost on rebuild, never committed), so the server sets LSPVOICE_EDITING=off and
 # edits are made on a development PC, committed, and deployed by rebuilding the image.
-EDITING = os.environ.get('LSPCARE_EDITING', 'on').lower() != 'off'
+EDITING = (os.environ.get('LSPVOICE_EDITING') or os.environ.get('LSPCARE_EDITING') or 'on').lower() != 'off'
 EDITING_OFF = ('Editing is off on this server: knowledge, flows and test scenarios are part of the deployed image. '
                'Make the change on a development PC, commit it, and rebuild the image here.')
 
@@ -84,7 +85,7 @@ def require_editing():
         raise HTTPException(403, EDITING_OFF)
 JOBS = {}  # job id -> {'title', 'command', 'started', 'lines', 'done', 'code'}
 
-app = FastAPI(title='LSPcare voice agent dashboard', docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title='LSPvoice dashboard', docs_url=None, redoc_url=None, openapi_url=None)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 

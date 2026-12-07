@@ -1,6 +1,6 @@
 # What the phone assistant can and can't do
 
-The LSPcare phone assistant is an AI that answers support calls about the bedside entertainment
+LSPvoice, the LSPcare phone assistant, is an AI that answers support calls about the bedside entertainment
 screens. This page lists what it does today, so testers know what to expect and what counts as a
 problem worth reporting.
 

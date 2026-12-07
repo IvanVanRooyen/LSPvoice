@@ -1,4 +1,4 @@
-"""Private credentials for the isolated, read-only Twilio comparison pilot."""
+"""LSPvoice's private configuration: Twilio and AI credentials, the public URL and the settings."""
 import argparse
 from getpass import getpass
 import http.client
@@ -15,7 +15,9 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'mock-backend'))
 from private_files import make_private_dir, private_path, restrict
 
-CONFIG = private_path('twilio-pilot.json')
+# lspvoice.json; a private folder set up before the rename (twilio-pilot.json) keeps its file.
+_CONFIG_OLD = private_path('twilio-pilot.json')
+CONFIG = _CONFIG_OLD if _CONFIG_OLD.exists() and not private_path('lspvoice.json').exists() else private_path('lspvoice.json')
 DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
 # Non-secret settings that --set may change, with the values each accepts (None = free text).
 SETTINGS = {
@@ -103,7 +105,7 @@ def validate_url(value):
     return value.rstrip('/')
 
 
-SERVICE = 'lspcare-twilio-comparison'
+SERVICE = 'lspvoice'  # what /health reports, to recognise our own agent
 
 
 class _EdgeConnection(http.client.HTTPSConnection):

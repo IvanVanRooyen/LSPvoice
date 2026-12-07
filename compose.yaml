@@ -1,4 +1,4 @@
-# LSPcare voice agent on one server: agent + Cloudflare named tunnel + dashboard.
+# LSPvoice staff-testing server: agent + Cloudflare named tunnel + dashboard.
 # Setup and operation: docs/home-server.md. Settings come from .env (copy .env.example).
 #
 #   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
@@ -19,8 +19,8 @@ x-hardening: &hardening
   environment:
     TZ: ${TZ:-Australia/Adelaide}
   volumes:
-    - ${LSPCARE_DATA:-./data}/private:/data/private   # credentials, inventory, transcripts, reviews, issues
-    - ${LSPCARE_DATA:-./data}/runs:/data/runs         # test-run results
+    - ${LSPVOICE_DATA:-${LSPCARE_DATA:-./data}}/private:/data/private   # credentials, inventory, transcripts, reviews, issues
+    - ${LSPVOICE_DATA:-${LSPCARE_DATA:-./data}}/runs:/data/runs         # test-run results
 
 services:
   agent:
@@ -52,8 +52,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Adelaide}
-      LSPCARE_AGENT_HEALTH: http://agent:8101/health
-      LSPCARE_EDITING: "off"   # knowledge/flows/scenarios are part of the image: edit on a PC, commit, rebuild
+      LSPVOICE_AGENT_HEALTH: http://agent:8101/health
+      LSPVOICE_EDITING: "off"   # knowledge/flows/scenarios are part of the image: edit on a PC, commit, rebuild
       # Sign-in (see .env.example): one login:role:password entry per account, roles owner, admin
       # and viewer. The dashboard reads these on startup; an account or password change needs
       # `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --no-deps dashboard` to apply.

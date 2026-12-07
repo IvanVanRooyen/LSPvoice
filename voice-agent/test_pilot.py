@@ -88,6 +88,31 @@ class PilotTests(unittest.TestCase):
         for unchanged in ('$27.50 for 3 days', 'bed 5EC0101', '0 4 1 2, 3 4 5, 6 7 8', 'reference 4 7 2 1', 'at 10:30 in 2026'):
             self.assertEqual(app.for_voice(unchanged), unchanged)
 
+    def test_draining_sends_new_calls_to_the_fallback(self):
+        # Engineering review, 7 Dec: deploy.sh drains first, so no call starts between its idle check and the restart.
+        with patch.object(app, 'DRAIN_FILE', self.private / 'draining'):
+            (self.private / 'draining').touch()
+            self.assertEqual(self.post('/voice').status_code, 503)  # Twilio plays the fallback URL on a 5xx
+            self.assertFalse(app.sessions)
+            asyncio.run(app.clear_drain())  # the agent clears it when it starts
+            self.assertFalse((self.private / 'draining').exists())
+            self.assertIn('ConversationRelay', self.post('/voice').text)
+
+    def test_call_text_can_be_kept_out_of_the_log(self):
+        folder = self.private / 'transcripts'
+        with patch.dict('os.environ', {'LSPVOICE_LOG_CALL_TEXT': 'off'}), contextlib.redirect_stderr(io.StringIO()) as err:
+            t = app.transcripts.CallTranscript('CA' + '5' * 32, True, folder=folder)
+            t.event('caller', {'text': 'My name is Sam Taylor'})
+        self.assertEqual(err.getvalue(), '')
+        self.assertIn('Sam Taylor', t.path.read_text(encoding='utf-8'))  # the transcript keeps it
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            app.transcripts.CallTranscript('CA' + '6' * 32, True, folder=folder).event('caller', {'text': 'Hello'})
+        self.assertIn('Hello', err.getvalue())  # on by default (staff testing)
+
+    def test_health_names_the_service_lspvoice(self):
+        self.assertEqual(self.client.get('/health').json()['service'], 'lspvoice')
+        self.assertEqual(app.configure.SERVICE if hasattr(app, 'configure') else configure.SERVICE, 'lspvoice')
+
     def test_invalid_signature_and_wrong_account_rejected(self):
         self.assertEqual(self.client.post('/voice',data={}).status_code,403)
         self.assertEqual(self.post('/voice',{'AccountSid':'AC-other'}).status_code,403)

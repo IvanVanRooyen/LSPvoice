@@ -44,7 +44,7 @@ class DashboardTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         (root / 'transcripts').mkdir(); (root / 'reviews').mkdir(); (root / 'runs').mkdir()
-        self.config = root / 'twilio-pilot.json'
+        self.config = root / 'lspvoice.json'
         configure.save_config({**test_pilot.CFG, 'provider': 'anthropic', 'anthropic_model': 'claude-sonnet-5-5',
                                'effort': 'low', 'anthropic_api_key': 'sk-ant-synthetic-never-shown',
                                'transcripts': 'on'}, self.config)
@@ -252,7 +252,7 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(pdf.headers['content-type'], 'application/pdf')
             self.assertTrue(pdf.headers['content-disposition'].startswith('inline'))
             self.assertEqual(self.client.get('/docs/file/page.html').headers['content-security-policy'], 'sandbox')
-            for url in ['/docs/view/..%2F..%2Ftwilio-pilot.json', '/docs/file/missing.pdf', '/docs/view/twilio-pilot.json']:
+            for url in ['/docs/view/..%2F..%2Flspvoice.json', '/docs/file/missing.pdf', '/docs/view/lspvoice.json']:
                 self.assertEqual(self.client.get(url).status_code, 404, url)
         scenarios = self.client.get('/docs/scenarios?tag=core').text
         self.assertIn('X-1', scenarios); self.assertIn('Scripted caller', scenarios)
@@ -302,7 +302,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('Not answering calls', self.client.get('/').text)
 
     def test_paths_cannot_escape_their_folders(self):
-        for url in ['/calls/..%2Ftwilio-pilot.json', '/calls/nothing.jsonl', '/calls/nothing', '/calls/..%2Ftwilio-pilot/raw', '/tests/..%2F..%2Fprivate-config', '/tests/20261126', '/reviews?file=../x.md']:
+        for url in ['/calls/..%2Flspvoice.json', '/calls/nothing.jsonl', '/calls/nothing', '/calls/..%2Flspvoice/raw', '/tests/..%2F..%2Fprivate-config', '/tests/20261126', '/reviews?file=../x.md']:
             self.assertIn(self.client.get(url).status_code, (403, 404), url)
 
     def test_actions_need_the_token(self):
@@ -461,7 +461,7 @@ class DashboardTests(unittest.TestCase):
         import os
         import subprocess
         import sys
-        env = {**os.environ, 'LSPCARE_VERSION': 'abc1234', 'LSPCARE_RUNS_DIR': str(self.root / 'runs-elsewhere')}
+        env = {**os.environ, 'LSPVOICE_VERSION': 'abc1234', 'LSPVOICE_RUNS_DIR': str(self.root / 'runs-elsewhere')}
         out = subprocess.run([sys.executable, '-c', 'import pilot_log, harness; print(pilot_log.CODE_VERSION, harness.RUNS.name)'],
                              capture_output=True, text=True, env=env, cwd=str(Path(dashboard.__file__).parent), timeout=60)
         self.assertEqual(out.stdout.split()[-2:], ['abc1234', 'runs-elsewhere'], out.stderr)

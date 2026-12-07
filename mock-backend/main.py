@@ -36,7 +36,7 @@ HOSPITALS = {"general hospital", "gh", "mercy hospital", "mercy", "st andrews pr
 # One simulated stay per hospital/device for the life of this process.
 ADVANCES: dict[tuple[str, str], dict[str, Any]] = {}
 STATE_LOCK = Lock()
-INVENTORY = StaticInventory(os.environ.get('LSPCARE_INVENTORY_PATH')
+INVENTORY = StaticInventory((os.environ.get('LSPVOICE_INVENTORY_PATH') or os.environ.get('LSPCARE_INVENTORY_PATH'))
                             or private_path('lspcare-inventory.json'))
 
 app = FastAPI(title="LSPcare mock API", version="0.1.0")

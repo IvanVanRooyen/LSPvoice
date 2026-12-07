@@ -1,10 +1,14 @@
-# LSPcare voice agent: one image for the voice agent and the dashboard (different commands).
+# LSPvoice: one image for the voice agent and the dashboard (different commands).
 #
 #   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
 #
 # Secrets, call records and test results are never in the image: they are mounted at /data
 # (see compose.yaml and docs/home-server.md).
-FROM python:3.14-slim
+# The base image: pin it to a digest for production releases, e.g.
+#   docker build --build-arg PYTHON_IMAGE=python:3.14-slim@sha256:<digest> ...
+# (release.sh records each release's own image digest in release-log.txt).
+ARG PYTHON_IMAGE=python:3.14-slim
+FROM ${PYTHON_IMAGE}
 
 # tzdata: transcripts and tickets use local time (TZ is set in compose.yaml).
 RUN apt-get update \
@@ -32,10 +36,10 @@ ARG GIT_COMMIT=unknown
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    LSPCARE_VERSION=${GIT_COMMIT} \
-    LSPCARE_PRIVATE_DIR=/data/private \
-    LSPCARE_RUNS_DIR=/data/runs \
-    TZ=Australia/Adelaide
+    LSPVOICE_VERSION=${GIT_COMMIT} \
+    LSPVOICE_PRIVATE_DIR=/data/private \
+    LSPVOICE_RUNS_DIR=/data/runs \
+    TZ=Australia/Sydney
 
 WORKDIR /app/voice-agent
 USER 10001:10001

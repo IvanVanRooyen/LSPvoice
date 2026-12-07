@@ -94,7 +94,7 @@ def build_body(args, phone, call_sid, location, subject_prefix):
         ('Location check', verified),
         ('Caller', clean['caller_name']), ('Callback number', phone),
         ('Urgent', 'Yes' if args.get('urgent') else 'No'),
-        ('Source', f'LSPcare voice agent (staff pilot), call {call_sid}'),
+        ('Source', f'LSPvoice, call {call_sid}'),
     ]
     body = {
         'subject': f"{subject_prefix}{clean['hospital']} {place}: {clean['issue_summary']}"[:250],
@@ -116,7 +116,7 @@ def callback_body(phone, waited, hospital, call_sid, subject_prefix):
         ('Callback number', phone),
         ('Waited', f'{waited // 60}:{waited % 60:02d}'),
         ('Hospital', hospital or '-'),
-        ('Source', f'LSPcare voice agent call queue, call {call_sid}'),
+        ('Source', f'LSPvoice call queue, call {call_sid}'),
     ]
     return {
         'subject': f'{subject_prefix}Callback request from the call queue'[:250],

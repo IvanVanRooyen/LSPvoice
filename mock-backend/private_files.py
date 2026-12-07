@@ -2,7 +2,7 @@
 
 The private folder defaults to "private-config" next to the repository folder
 (e.g. ...\\Twilio AI\\private-config when the repo is ...\\Twilio AI\\<repo>).
-Set LSPCARE_PRIVATE_DIR to use a different folder.
+Set LSPVOICE_PRIVATE_DIR to use a different folder (LSPCARE_PRIVATE_DIR, the old name, still works).
 
 POSIX uses mode 0600/0700. Windows ignores those modes, so the same protection
 is applied and checked with an owner-only ACL through icacls.
@@ -13,7 +13,8 @@ from pathlib import Path
 import subprocess
 
 AGENT_ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_DIR = Path(os.environ.get('LSPCARE_PRIVATE_DIR') or AGENT_ROOT.parent / 'private-config')
+PRIVATE_DIR = Path(os.environ.get('LSPVOICE_PRIVATE_DIR') or os.environ.get('LSPCARE_PRIVATE_DIR')
+                   or AGENT_ROOT.parent / 'private-config')
 WINDOWS = os.name == 'nt'
 # Root-equivalent principals, plus OWNER RIGHTS (the owner), which Python 3.13+
 # itself adds when creating a mode-0700 folder on Windows.

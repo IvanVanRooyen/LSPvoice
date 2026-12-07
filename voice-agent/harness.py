@@ -40,7 +40,8 @@ import tickets
 HERE = Path(__file__).resolve().parent
 SCENARIOS = HERE / 'scenarios.json'
 # Test run results; a container points this at a persistent volume.
-RUNS = Path(os.environ['LSPCARE_RUNS_DIR']) if os.environ.get('LSPCARE_RUNS_DIR') else HERE.parent / 'build' / 'harness'
+_RUNS_DIR = os.environ.get('LSPVOICE_RUNS_DIR') or os.environ.get('LSPCARE_RUNS_DIR')  # old name still works
+RUNS = Path(_RUNS_DIR) if _RUNS_DIR else HERE.parent / 'build' / 'harness'
 CALLER_MODEL = 'claude-haiku-5-5'
 JUDGE_MODEL = 'claude-haiku-5-5'
 # US$ per million tokens: input, output, cache read, cache write (5-minute). List prices, Nov 2026.

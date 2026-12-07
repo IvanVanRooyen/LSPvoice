@@ -1,4 +1,4 @@
-# Run the Twilio ConversationRelay comparison pilot on Windows in ONE terminal:
+# Run LSPvoice (Twilio ConversationRelay) on Windows in ONE terminal:
 # starts a Cloudflare quick tunnel to 127.0.0.1:8101, saves its URL with
 # configure.py --public-url, serves app.py, and once the tunnel answers /health
 # points the Twilio number's own Voice webhook at it. Ctrl+C stops both.
@@ -34,7 +34,7 @@ if (-not $NoTunnel -and -not $cloudflared) {
 
 $tunnel = $null
 $server = $null
-$log = Join-Path ([IO.Path]::GetTempPath()) ("lspcare-twilio-tunnel-" + [guid]::NewGuid() + ".log")
+$log = Join-Path ([IO.Path]::GetTempPath()) ("lspvoice-tunnel-" + [guid]::NewGuid() + ".log")
 try {
     if (-not $NoTunnel) {
         $tunnel = Start-Process -FilePath $cloudflared -NoNewWindow -PassThru -RedirectStandardError $log `

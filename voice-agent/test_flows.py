@@ -113,7 +113,7 @@ class EngineTests(unittest.TestCase):
     def test_spoken_characters(self):
         self.assertEqual(flows.say_characters('7G13101'), '7 G 1 3 1 0 1')
         self.assertEqual(flows.say_characters('lsp-00a1'), 'L S P, 0 0 A 1')
-        self.assertEqual(flows.spoken_value({'type': 'au_phone'}, '+61489273624'), '0 4 8 9, 2 7 3, 6 2 4')
+        self.assertEqual(flows.spoken_value({'type': 'au_phone'}, '+61491570156'), '0 4 9 1, 5 7 0, 1 5 6')
         self.assertEqual(flows.spoken_value({'type': 'au_phone'}, '+61298765432'), '0 2, 9 8 7 6, 5 4 3 2')
 
     def test_results_are_data_only(self):
