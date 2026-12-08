@@ -155,6 +155,18 @@ def _calls():
     return sorted(FOLDER.glob('*.jsonl')) if FOLDER.is_dir() else []
 
 
+_REF_IN_NAME = re.compile(r'-ref(\d{4})-')
+
+
+def saved_references(folder=None):
+    """References of the calls with a saved transcript (each file name carries it), so a new call doesn't
+    reuse one: reference 5912 was given to two calls, on 28 Nov and 9 Dec 2026."""
+    folder = Path(folder or FOLDER)
+    if not folder.is_dir():
+        return set()
+    return {m.group(1) for path in folder.glob('*-ref*-*.jsonl') if (m := _REF_IN_NAME.search(path.name))}
+
+
 # The intro words in any case; the name itself capitalised, as speech recognition writes names.
 _NAME = r"([A-Z][a-zA-Z'’-]+(?:\s+[A-Z][a-zA-Z'’-]+)?)"
 _NAME_INTRO = re.compile(r"\b(?i:my name is|my name's|name's|it's|it is|this is|i'm|i am|call me)\s+" + _NAME)

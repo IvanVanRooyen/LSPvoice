@@ -57,7 +57,13 @@ def _fingerprint(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:8]
 
 
-def new_reference(in_use):
+def new_reference(in_use, used_before=()):
+    """A 4-digit call reference: never one of a call in progress (in_use), and not one an earlier saved
+    call had (used_before) while unused ones are left; once nearly all have been used, only in_use counts."""
+    for _ in range(2000):
+        reference = f'{secrets.randbelow(10000):04d}'
+        if reference not in in_use and reference not in used_before:
+            return reference
     while True:
         reference = f'{secrets.randbelow(10000):04d}'
         if reference not in in_use:

@@ -566,7 +566,7 @@ async def voice(request:Request):
         with suppress(OSError):pilot_log.record_busy(tail,lines_in_use())
         return xml('Sorry, all our lines are busy. Please try again in a few minutes.',cfg)
     sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'started':now,'reason':None,  # set when the agent ends the call; None = the caller hung up
-                   'reference':pilot_log.new_reference({s.get('reference') for s in sessions.values()}),
+                   'reference':pilot_log.new_reference({s.get('reference') for s in sessions.values()},transcripts.saved_references()),
                    'caller':tail,
                    'our_number':form.get('To','')}  # texts go out from the number the caller rang
     root=Element('Response')

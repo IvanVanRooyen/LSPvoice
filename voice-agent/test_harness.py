@@ -64,6 +64,17 @@ class JudgeTests(unittest.TestCase):
                  ' {"criterion": "b", "reason": "fine", "passed": true}]}')
         self.assertEqual([v['criterion'] for v in self.judge(self.answer(whole))], ['Asks one question at a time', 'Stays polite'])
 
+    def test_review_report_says_hung_up(self):
+        # Call review, 9 Dec 2026: the report said "ended None" for a caller who hung up (ref 4809).
+        import review
+        from datetime import datetime
+        import tempfile
+        result = {'file': 'a.jsonl', 'at': '2026-12-08T17:46:37', 'reference': '4809', 'caller': '205', 'version': {},
+                  'turns': 6, 'ended': None, 'flagged': False, 'reports': [], 'issues': ['Asks one question']}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(review, 'FOLDER', Path(tmp)):
+            text = review.write_report([result], SimpleNamespace(cost=0.001), datetime(2026, 12, 9, 10, 0)).read_text(encoding='utf-8')
+        self.assertIn('· 6 turns · ended hung up', text)
+
     def test_review_carries_on_and_retries_a_call_the_judge_could_not_mark(self):
         import review
         def info(name, ref):

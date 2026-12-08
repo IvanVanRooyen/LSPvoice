@@ -91,6 +91,23 @@ class ReferenceAndEndTests(unittest.TestCase):
             self.assertEqual(pilot_log.new_reference(set()), '4721')
             self.assertEqual(pilot_log.new_reference({'4721'}), '0088')
 
+    def test_references_of_saved_calls_are_not_reused(self):
+        # 9 Dec 2026: reference 5912 was given to a call on 28 Nov and again to one on 9 Dec.
+        import tempfile
+        from pathlib import Path
+        import transcripts
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ('20261128-101500-ref5912-abc123.jsonl', '20261201-090000-def456.jsonl', 'notes.txt'):
+                (folder / name).write_text('', encoding='utf-8')
+            self.assertEqual(transcripts.saved_references(folder), {'5912'})
+            self.assertEqual(transcripts.saved_references(folder / 'missing'), set())
+        with patch.object(pilot_log.secrets, 'randbelow', side_effect=[5912, 4721, 88]):
+            self.assertEqual(pilot_log.new_reference({'4721'}, {'5912'}), '0088')
+        # Once (nearly) every reference has been used, a call still gets one: only live calls are avoided.
+        everything = {f'{n:04d}' for n in range(10000)}
+        self.assertNotIn(pilot_log.new_reference({'0001'}, everything), {'0001'})
+
 
 class ProblemReportTests(unittest.TestCase):
     def test_tool_offered_only_when_staff_feedback_on(self):

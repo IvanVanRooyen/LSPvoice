@@ -142,7 +142,7 @@ def write_report(results, meter, started):
              '`harness.py --from-transcript <reference>` before fixing.', '']
     for r in attention:
         head = f"## {'⚑ Reported' if r['flagged'] else '! Possible issue'}: ref {r['reference'] or '----'} · {r['at'][:16].replace('T', ' ')} · caller …{r['caller'] or '???'}"
-        lines += [head, '', f"Version {r['version'].get('code')} · {r['version'].get('model')} · thinking {r['version'].get('thinking')} · {r['turns']} turns · ended {r['ended']}", '']
+        lines += [head, '', f"Version {r['version'].get('code')} · {r['version'].get('model')} · thinking {r['version'].get('thinking')} · {r['turns']} turns · ended {r['ended'] or 'hung up'}", '']
         for report in r['reports']:
             lines.append(f'- ⚑ Caller reported: "{report}"')
         for issue in r['issues']:
