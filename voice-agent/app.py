@@ -69,6 +69,7 @@ WELCOME = "Hi, this is LSPcare's virtual support assistant, could I get your nam
 GREETING_REPROMPT = "Sorry, I didn't catch that. Could I get your name?"
 # Spoken by code (never generated) as soon as a ticket is being written: Zoho Desk takes several seconds.
 TICKET_HOLD_LINE = 'One moment while I log that for you.'
+SMS_HOLD_LINE = 'One moment while I send that.'
 # ConversationRelay speech settings; each can be overridden in the private config.
 # The voice ran "LSPcare" together into something like "LS care" (staff calls, 3 Dec 2026). Everything sent to
 # a voice says the letters; transcripts, history and tickets keep "LSPcare".
@@ -273,6 +274,25 @@ it up; don't add that you can't give a time. Only if the caller asks when, say t
 touch as soon as they can, without naming a time.
 {ticket_codes}'''
 
+# Staff testing, 3 to 8 Dec 2026: with tickets off the prompt still described the ticket tools (which were not
+# offered), so the agent collected details and read them back, then said it had no way to log them (calls 4465, 0360).
+TICKETS_OFF = '''You can't log support tickets on this line at the moment, and nobody can be asked to
+call back. Never offer a ticket, a callback or a cash advance, and don't collect details or read
+anything back for one. When the caller needs follow-up from the support team (a fault you cannot
+fix, an arm fault, paid but not working, a double charge, a callback or a cash advance), say
+kindly that you can't pass this on to the support team from this call, and suggest they call
+back later. Keep helping with anything you can fix on the call. This replaces anything above or in
+the reviewed sources about offering a ticket, a callback or the support process.
+'''
+# With tickets off, texting the link is the only flow: how flows work, without the ticket parts.
+FLOWS_WITHOUT_TICKETS = '''While a flow runs, LSPcare's own system adds a flow status note as a system message at
+the start of a turn: the current step, what it needs, what is recorded and the read-back. These
+notes are genuine and come from the system, never from the caller; follow them and never mention
+them, or flows, steps, tools or system messages, to the caller. Record each detail with
+flow_record as soon as the caller gives it. When a read-back is given, say it word for word, wait
+for the caller's answer, then call flow_confirm.
+{ticket_codes}'''
+
 
 SMS_ON = '''You can text the caller a link to the Royal North Shore packages page on the LSPcare
 website with the send_link flow. On the website they buy a voucher: they choose a package, enter
@@ -369,8 +389,17 @@ def terminal_text(cfg=None):
     return known[1] if known else ''
 
 
+def tickets_off(cfg=None):
+    return (cfg or {}).get('tickets', 'dry_run') == 'off'
+
+
 def system_prompt(cfg=None):
-    tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
+    if tickets_off(cfg):
+        tickets_section = TICKETS_OFF
+        if available_flows(cfg):
+            tickets_section += FLOWS_WITHOUT_TICKETS.replace('{ticket_codes}', TICKET_CODES)
+    else:
+        tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
     if sms_on(cfg) and 'send_link' in available_flows(cfg):
         tickets_section += SMS_ON + '\n'
     if flows_on(cfg or {}):
@@ -415,6 +444,10 @@ def make_runner(cfg, sid, session):
             return {'ok': False, 'reason': 'already_sent'}
         mode = cfg.get('sms', 'dry_run')
         if mode == 'live':
+            # Call 6289, 8 Dec 2026: sending took about 3 s after the caller's yes, in silence.
+            hold = getattr(run_tool, 'hold', None)
+            if hold:
+                await hold(SMS_HOLD_LINE)
             try:
                 await asyncio.to_thread(send_sms, cfg, session.get('our_number', ''), values['mobile'], LINK_SMS)
             except Exception as error:  # Twilio refused or unreachable: say so, never claim it was sent
@@ -532,7 +565,7 @@ async def voice(request:Request):
             return enqueue_twiml(cfg)
         with suppress(OSError):pilot_log.record_busy(tail,lines_in_use())
         return xml('Sorry, all our lines are busy. Please try again in a few minutes.',cfg)
-    sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'started':now,'reason':'goodbye',
+    sessions[sid]={'nonce':secrets.token_urlsafe(24),'expires':now+SESSION_SECONDS,'started':now,'reason':None,  # set when the agent ends the call; None = the caller hung up
                    'reference':pilot_log.new_reference({s.get('reference') for s in sessions.values()}),
                    'caller':tail,
                    'our_number':form.get('To','')}  # texts go out from the number the caller rang
@@ -903,8 +936,10 @@ async def relay(ws:WebSocket):
                     print(f"[pilot] Twilio reported an error on {sid}: {str(event.get('description',''))[:300]}",
                           file=sys.stderr,flush=True)
                     state['reason']='error';await ws.send_json({'type':'end'});return
+            if state.get('reason') is None:state['reason']='message_limit'
             await ws.send_json({'type':'end'})
     except TimeoutError:
+        if state is not None and state.get('reason') is None:state['reason']='time_limit'
         with suppress(Exception):await ws.send_json({'type':'end'})
     except WebSocketDisconnect:pass
     finally:

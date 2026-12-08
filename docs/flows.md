@@ -212,6 +212,23 @@ finished, rather than a silence timer alone. The timing values `speechTimeout` (
 `turnMinSilence` (100-2000 ms) and `eotThreshold` (0.5-0.9) stay at Twilio's defaults unless set on the
 Settings page; values outside Twilio's ranges are refused, as they would stop calls connecting.
 
+### Staff calls of 4-8 Dec and fixes
+
+Ten calls on 6a07164, all with tickets switched off (by mistake, from 3 Dec 17:53 to 8 Dec 15:53).
+
+- **Tickets offered while off (5 calls; 4465 and 0360 got as far as a confirmed read-back).** With
+  tickets off, neither ticket tool is offered, but the prompt still had the direct-ticket section, so
+  the agent took details and only then said it had no ticket tool. With tickets off the prompt now says
+  so (`TICKETS_OFF`): no ticket, callback or cash advance is offered and no details are taken; texting
+  the link keeps the flow rules it needs (`FLOWS_WITHOUT_TICKETS`).
+- **Hang-ups recorded as "goodbye" (8108, 7174).** The end reason started as `goodbye`; it now starts
+  empty (shown as "hung up") and is set when the agent ends the call, or to `time_limit` /
+  `message_limit`.
+- **Silence while a text is sent (6289, about 3 s).** A fixed holding line, "One moment while I send
+  that.", is said before the text goes, as for tickets.
+- Not changed: in 8108 (poor audio, 7 interruptions) the guide was fetched four times, because an
+  interrupted turn keeps none of its tool rounds.
+
 ### CEO test call 7938 and the RNS check run (1 Dec)
 
 The CEO's call (on the version before the RNS changes) was refused a ticket after about 8 turns: he

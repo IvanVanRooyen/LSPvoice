@@ -284,6 +284,22 @@ class ToolTests(unittest.TestCase):
         self.assertIn('start_flow with log_ticket', app.system_prompt(CLAUDE_CFG))
         self.assertIn('use create_ticket', app.system_prompt({**CLAUDE_CFG, 'flows': 'off'}))
 
+    def test_with_tickets_off_the_prompt_says_so(self):
+        # Call review, 8 Dec 2026: with tickets off the prompt still described logging tickets, so the agent
+        # took details and read them back before saying it couldn't log them (calls 4465 and 0360).
+        for cfg in ({**CLAUDE_CFG, 'tickets': 'off'}, {**CLAUDE_CFG, 'tickets': 'off', 'sms': 'off'},
+                    {**CLAUDE_CFG, 'tickets': 'off', 'flows': 'off'}):
+            prompt = app.system_prompt(cfg)
+            self.assertIn("You can't log support tickets on this line", prompt)
+            for ticket_rule in ('start_flow with log_ticket', 'use create_ticket', '24-hour cash advance'):
+                self.assertNotIn(ticket_rule, prompt)
+            self.assertNotIn('create_ticket', {t['name'] for t in app.tool_specs(cfg)})
+        # Texting the link still works as a flow, so how flows work stays in the prompt.
+        prompt = app.system_prompt({**CLAUDE_CFG, 'tickets': 'off'})
+        self.assertIn('send_link flow', prompt); self.assertIn('then call flow_confirm', prompt)
+        self.assertIn('not_au_mobile:', prompt)
+        self.assertNotIn('flow_confirm', app.system_prompt({**CLAUDE_CFG, 'tickets': 'off', 'sms': 'off'}))
+
     def test_website_link_is_texted_only_after_the_number_is_read_back(self):
         sent = []
         session = {'caller_turns': 1, 'our_number': '+61200000000'}
@@ -298,9 +314,13 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(run('flow_confirm', {'answer': 'yes'})['reason'], 'readback_not_answered')
             self.assertEqual(sent, [])
             session['caller_turns'] = 2
+            held = []
+            async def hold(text):held.append(text)
+            runner.hold = hold
             done = run('flow_confirm', {'answer': 'yes'})
             self.assertEqual(done['result'], {'ok': True, 'text_sent': True})
             self.assertEqual(sent, [('+61200000000', '+61412345678', app.LINK_SMS)])  # fixed wording, from the number rung
+            self.assertEqual(held, [app.SMS_HOLD_LINE])  # call 6289: no silence while it sends
             # Call 6128: the caller talked over the outcome and the model confirmed again. It must hear
             # that the text was sent, not no_active_flow (it told the caller nothing had been sent).
             again = run('flow_confirm', {'answer': 'yes'})

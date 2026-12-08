@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -306,6 +307,26 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(ws.receive_json()['type'],'end')
         end=self.post('/end');self.assertIn('nurse call button',end.text)
         self.assertIsNotNone(fromstring(end.text).find('Hangup'))
+
+    def test_a_caller_who_hangs_up_is_not_recorded_as_goodbye(self):
+        # Call review, 8 Dec 2026: calls 8108 and 7174 were hung up by the caller but listed as "goodbye".
+        nonce=self.begin()
+        with patch.object(conversation,'AsyncOpenAI',return_value=FakeClient([])):
+            with self.ws() as ws:
+                self.setup(ws,nonce)
+        state=app.sessions[self.sid]
+        for _ in range(50):
+            if 'relay_closed' in state:break
+            time.sleep(0.02)
+        self.assertIsNone(state['reason'])  # shown as "hung up" on the dashboard
+        call=SimpleNamespace(type='function_call',name='finish_call',call_id='end-1',arguments='{"reason":"goodbye"}')
+        self.sid='CA'+'3'*32;nonce=self.begin()
+        with patch.object(conversation,'AsyncOpenAI',return_value=FakeClient([FakeStream(calls=[call])])):
+            with self.ws() as ws:
+                self.setup(ws,nonce)
+                ws.send_json({'type':'prompt','last':True,'voicePrompt':'That is all, bye.'})
+                self.assertEqual(ws.receive_json()['type'],'end')
+        self.assertEqual(app.sessions[self.sid]['reason'],'goodbye')
 
     def test_url_rejects_credentials_and_paths(self):
         for url in ['http://host','https://user:secret@host','https://host/voice','https://host?key=x']:
