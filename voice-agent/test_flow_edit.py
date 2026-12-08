@@ -52,7 +52,7 @@ class FlowEditTests(unittest.TestCase):
         self.assertEqual((saved['version'], saved['fields']['bed_id']['label']), (flow_edit.bump(version), 'Bed or room'))
         self.assertEqual(saved['change_history'][-1]['from'], version)
         self.assertTrue((self.dir / 'archive' / f'log_ticket-v{version}.json').is_file())
-        self.assertEqual(list(flows.load_flows(self.dir)), ['log_ticket', 'send_link'])  # the archive folder is not loaded
+        self.assertEqual(list(flows.load_flows(self.dir)), ['log_ticket', 'send_link', 'send_ticket_number'])  # the archive folder is not loaded
         labels = [what for what, _, _ in change['changes']]
         self.assertIn('Field Bed: label', labels); self.assertIn('Step "Where is the screen": instruction', labels)
         with self.assertRaises(flow_edit.EditError):  # opened before that save

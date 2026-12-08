@@ -1,0 +1,51 @@
+{
+  "id": "send_ticket_number",
+  "title": "Text the ticket number",
+  "use_when": "Only after a ticket has been logged on this call, and only when the caller asks to be sent the ticket number (by text, email or similar). Never offer it unasked. It can only go by text.",
+  "fields": {
+    "mobile": {
+      "label": "Mobile",
+      "type": "au_mobile",
+      "ask": "the Australian mobile number to text the ticket number to"
+    }
+  },
+  "steps": [
+    {
+      "id": "number",
+      "kind": "collect",
+      "title": "Mobile number",
+      "fields": [
+        "mobile"
+      ],
+      "instruction": "Ask which mobile number to text the ticket number to. If the callback number on the ticket is a mobile, you may ask whether to use that one."
+    },
+    {
+      "id": "confirm",
+      "kind": "confirm",
+      "title": "Read back and confirm",
+      "instruction": "Say the read-back exactly as written, word for word, then stop and wait for the caller's answer. Then call flow_confirm with yes or no. If the number is wrong, ask for it again and record it."
+    },
+    {
+      "id": "send",
+      "kind": "action",
+      "title": "Send the text",
+      "action": "send_ticket_sms",
+      "instruction": "The system sends the text after a yes."
+    }
+  ],
+  "readback": [
+    "I'll text your ticket number to {mobile}.",
+    " Is that right?"
+  ],
+  "on_success": "If the result says test_only, say only that this is a test line, so no text was actually sent; don't say it is on its way. Otherwise tell the caller the text with their ticket number is on its way from LSPcare, and that it may take a minute to arrive.",
+  "on_failure": "If the reason is no_ticket, say no ticket has been logged on this call, so there is no number to send. Otherwise say sorry, the text couldn't be sent, and read the ticket number out again, digit by digit. Don't try again.",
+  "version": "1.0",
+  "change_history": [
+    {
+      "version": "1.0",
+      "date": "2026-12-09",
+      "approved_by": "Project lead",
+      "note": "After a ticket is logged, a caller who asks for the ticket number by text or email can have it texted (call 1821 asked). Only on request; text only, no email. The text's wording and number come from code."
+    }
+  ]
+}

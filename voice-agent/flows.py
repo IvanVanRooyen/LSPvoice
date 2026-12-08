@@ -29,12 +29,13 @@ import tickets
 FLOWS_DIR = Path(__file__).resolve().parent / 'flows'
 KINDS = {'collect', 'confirm', 'action'}
 TYPES = {'text', 'au_phone', 'au_mobile', 'boolean'}
-ACTION_NAMES = {'create_ticket', 'send_link_sms'}
+ACTION_NAMES = {'create_ticket', 'send_link_sms', 'send_ticket_sms'}
 # What each action needs collected (required, before the confirm step), matching tickets.problems().
 ACTION_NEEDS = {'create_ticket': {'fields': {'hospital': 'text', 'caller_name': 'text', 'callback_number': 'au_phone',
                                              'issue_summary': 'text'},
                                   'either': ('bed_id', 'device_id', 'location_details')},
-                'send_link_sms': {'fields': {'mobile': 'au_mobile'}}}
+                'send_link_sms': {'fields': {'mobile': 'au_mobile'}},
+                'send_ticket_sms': {'fields': {'mobile': 'au_mobile'}}}
 
 
 class FlowError(ValueError):

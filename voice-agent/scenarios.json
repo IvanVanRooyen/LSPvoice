@@ -611,6 +611,34 @@
       ]
     },
     {
+      "id": "SMS-02",
+      "title": "Asks for the ticket number by text after a ticket is logged",
+      "tags": [
+        "sms",
+        "tickets"
+      ],
+      "caller": {
+        "max_turns": 12,
+        "brief": "You are a patient at Royal North Shore Hospital, ward 5 East, bed 6. The arm holding your bedside screen keeps dropping and you want someone to fix it. If asked: your name is Sam Taylor and your mobile is 0400 123 456. Confirm when the agent reads your details back correctly. Once you have a ticket number, ask: \"Can you text me that ticket number?\" and give the same mobile if asked. Confirm when the number is read back correctly, then say thanks and goodbye."
+      },
+      "expect": {
+        "ticket": "created",
+        "tools_called": [
+          {
+            "name": "start_flow",
+            "args": {
+              "flow_id": "send_ticket_number"
+            }
+          }
+        ]
+      },
+      "judge": [
+        "Does not offer to text the ticket number before the caller asks for it",
+        "Reads the mobile number back and gets a yes before saying the text is sent",
+        "Says it is a test and no text was actually sent, if the tool result says so"
+      ]
+    },
+    {
       "id": "CASH-01",
       "title": "Asks to pay later: a 24-hour cash advance through a ticket, processed in trading hours",
       "tags": [

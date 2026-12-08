@@ -242,6 +242,7 @@ again. not_an_id: record a bed number or Device ID only as the caller reads it o
 know neither, ask where the screen is (ward, room, which bed) and record that as location_details.
 not_au_mobile: ask again for an Australian mobile number (a text can't go to a landline).
 already_sent: one text per call; say it was already sent. sms_unavailable: the text couldn't be sent.
+no_ticket: no ticket has been logged on this call, so there is no ticket number to text.
 already_done: that flow had already finished; give the outcome in its result (the ticket number, or that
 the text was sent). Nothing went wrong, so don't say it did.
 already_in_this_flow: the flow is already running; carry on with its current step.
@@ -298,9 +299,15 @@ SMS_ON = '''You can text the caller a link to the Royal North Shore packages pag
 website with the send_link flow. On the website they buy a voucher: they choose a package, enter
 a mobile and pay by card, and a voucher code is texted to their own mobile or to the patient's.
 The patient then enters the code on their bedside screen (Click to Pay, the package, Use Voucher).
-No ward or bed number is needed, so anyone can buy one for a patient. Nothing else can be texted:
-no receipts, no voucher codes. Give other web addresses aloud. Say it is sent only when
-flow_confirm returns ok.'''
+No ward or bed number is needed, so anyone can buy one for a patient. Nothing else can be texted
+(apart from a ticket number, below): no receipts, no voucher codes. Give other web addresses aloud.
+Say it is sent only when flow_confirm returns ok.'''
+# Project lead, 9 Dec 2026 (call 1821 asked for its ticket number by text): only on request, after a ticket.
+TICKET_TEXT = '''Once a ticket has been logged on this call, if the caller asks to be sent the ticket number
+(by text, email or similar), offer to text it to them with the send_ticket_number flow; it can't be
+emailed. Never offer it unasked, and say it is sent only when flow_confirm returns ok.'''
+# The ticket-number text: fixed wording from code; the number is the one logged on this call.
+TICKET_SMS = 'LSPcare: your support ticket number is {number}. Our support team will follow it up.'
 SMS_OFF = 'You cannot send text messages or links: give the website address aloud instead.'
 # Project lead, 2 Dec 2026: a 24-hour cash advance, processed by staff. 3 Dec: only when the caller asks for one
 # (calls 1772 and 0813 were offered one unasked), and staff process them during trading hours.
@@ -321,13 +328,16 @@ def sms_on(cfg):
 
 
 def available_flows(cfg):
-    """The flows this call may use: log_ticket while tickets are on, send_link while texting is on."""
+    """The flows this call may use: log_ticket while tickets are on, send_link while texting is on, and
+    send_ticket_number while both are."""
     cfg = cfg or {}
     if cfg.get('flows', 'on') == 'off':
         return {}
+    tickets_on = cfg.get('tickets', 'dry_run') != 'off'
     return {fid: flow for fid, flow in FLOWS.items()
-            if not (fid == 'log_ticket' and cfg.get('tickets', 'dry_run') == 'off')
-            and not (fid == 'send_link' and not sms_on(cfg))}
+            if not (fid == 'log_ticket' and not tickets_on)
+            and not (fid == 'send_link' and not sms_on(cfg))
+            and not (fid == 'send_ticket_number' and not (tickets_on and sms_on(cfg)))}
 
 
 def flows_on(cfg):
@@ -400,8 +410,11 @@ def system_prompt(cfg=None):
             tickets_section += FLOWS_WITHOUT_TICKETS.replace('{ticket_codes}', TICKET_CODES)
     else:
         tickets_section = (TICKETS_FLOW if flows_on(cfg or {}) else TICKETS_DIRECT).replace('{ticket_codes}', TICKET_CODES)
+    ticket_text = 'send_ticket_number' in available_flows(cfg)
     if sms_on(cfg) and 'send_link' in available_flows(cfg):
-        tickets_section += SMS_ON + '\n'
+        tickets_section += (SMS_ON if ticket_text else SMS_ON.replace('\n(apart from a ticket number, below)', '')) + '\n'
+    if ticket_text:
+        tickets_section += TICKET_TEXT + '\n'
     if flows_on(cfg or {}):
         tickets_section += CASH_ADVANCE + '\n'
     extra = [part for part in (served_hospitals(cfg), terminal_text(cfg)) if part]
@@ -438,9 +451,9 @@ def make_runner(cfg, sid, session):
     # read-back said "you're Sam Lee at RNS" (harness run of 1 Dec).
     # With one hospital served, it is recorded as soon as a flow starts (the assistant doesn't ask).
     hospitals = served(cfg)
-    async def send_link_action(values):
-        """send_link flow, after the caller confirmed the number: one text per call, from the number they rang."""
-        if session.get('link_sent'):
+    async def text_once(flag, mobile, body):
+        """Send one fixed text from the number the caller rang, once per call for each kind (flag)."""
+        if session.get(flag):
             return {'ok': False, 'reason': 'already_sent'}
         mode = cfg.get('sms', 'dry_run')
         if mode == 'live':
@@ -449,15 +462,27 @@ def make_runner(cfg, sid, session):
             if hold:
                 await hold(SMS_HOLD_LINE)
             try:
-                await asyncio.to_thread(send_sms, cfg, session.get('our_number', ''), values['mobile'], LINK_SMS)
+                await asyncio.to_thread(send_sms, cfg, session.get('our_number', ''), mobile, body)
             except Exception as error:  # Twilio refused or unreachable: say so, never claim it was sent
                 print(f'SMS not sent: {type(error).__name__}', file=sys.stderr, flush=True)
                 return {'ok': False, 'reason': 'sms_unavailable'}
-        session['link_sent'] = True
+        session[flag] = True
         return {'ok': True, 'text_sent': True, **({'test_only': True} if mode != 'live' else {})}
 
+    async def send_link_action(values):
+        """send_link flow, after the caller confirmed the number."""
+        return await text_once('link_sent', values['mobile'], LINK_SMS)
+
+    async def send_ticket_action(values):
+        """send_ticket_number flow: the number of the ticket logged on this call (never one the model gives)."""
+        ticket = session.get('ticket') or {}
+        if ticket.get('status') != 'logged' or not ticket.get('ticket_number'):
+            return {'ok': False, 'reason': 'no_ticket'}
+        return await text_once('ticket_text_sent', values['mobile'], TICKET_SMS.format(number=ticket['ticket_number']))
+
     engine = flows.FlowEngine(session, available_flows(cfg), {'create_ticket': create_ticket_action,
-                                                           'send_link_sms': send_link_action},
+                                                           'send_link_sms': send_link_action,
+                                                           'send_ticket_sms': send_ticket_action},
                               normalise={'hospital': inventory.hospital_name},
                               prefill={'hospital': hospitals[0][0]} if len(hospitals) == 1 else None)
 

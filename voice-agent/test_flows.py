@@ -338,6 +338,46 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(len(sent), 1)  # one text per call
         self.assertIn('https://tv.lsp.io/packages/2/2', app.LINK_SMS)  # Royal North Shore, public patient
 
+    def test_ticket_number_is_texted_only_after_a_ticket_and_on_request(self):
+        # Project lead, 9 Dec 2026: call 1821 asked for its ticket number by text.
+        sent = []
+        cfg = {**CLAUDE_CFG, 'sms': 'live', 'tickets': 'live', 'account_sid': 'AC' + '0' * 32, 'auth_token': 'x'}
+
+        def text_it(session):
+            runner = app.make_runner(cfg, 'CA' + '1' * 32, session)
+            run = lambda name, args: asyncio.run(runner(name, args))
+            status = run('start_flow', {'flow_id': 'send_ticket_number', 'values': [{'field': 'mobile', 'value': '0412 345 678'}]})
+            self.assertEqual(status['readback'], "I'll text your ticket number to 0 4 1 2, 3 4 5, 6 7 8. Is that right?")
+            session['caller_turns'] += 1
+            return run('flow_confirm', {'answer': 'yes'}), run
+
+        with patch.object(app, 'send_sms', lambda c, sender, to, body: sent.append((sender, to, body))):
+            done, _ = text_it({'caller_turns': 1, 'our_number': '+61200000000'})
+            self.assertEqual(done['result'], {'ok': False, 'reason': 'no_ticket'})  # nothing logged on this call
+            self.assertEqual(sent, [])
+            session = {'caller_turns': 5, 'our_number': '+61200000000',
+                       'ticket': {'status': 'logged', 'ticket_number': '373057'}}
+            done, run = text_it(session)
+            self.assertEqual(done['result'], {'ok': True, 'text_sent': True})
+            self.assertEqual(sent, [('+61200000000', '+61412345678',
+                                     'LSPcare: your support ticket number is 373057. Our support team will follow it up.')])
+            self.assertEqual(transcripts._tool_summary('flow_confirm', {'answer': 'yes'}, done),
+                             'flow confirmed → ticket number text sent')
+            # The packages link can still be texted on the same call: they are separate texts.
+            run('start_flow', {'flow_id': 'send_link', 'values': [{'field': 'mobile', 'value': '0412 345 678'}]})
+            session['caller_turns'] += 1
+            self.assertEqual(run('flow_confirm', {'answer': 'yes'})['result'], {'ok': True, 'text_sent': True})
+            self.assertEqual(len(sent), 2)
+        # Offered only when tickets and texting are both on, and only on request.
+        self.assertIn('send_ticket_number', app.available_flows(cfg))
+        self.assertIn('Never offer it unasked', app.system_prompt(cfg))
+        for off in ({**cfg, 'tickets': 'off'}, {**cfg, 'sms': 'off'}):
+            self.assertNotIn('send_ticket_number', app.available_flows(off))
+            self.assertNotIn('send_ticket_number', app.system_prompt(off))
+            self.assertNotIn('apart from a ticket number', app.system_prompt(off))
+        self.assertIn('Nothing else can be texted\n(apart from a ticket number, below)', app.system_prompt(cfg))
+        self.assertIn('Nothing else can be texted: no receipts', app.system_prompt({**cfg, 'tickets': 'off'}))
+
     def test_website_link_in_test_mode_and_off(self):
         session = {'caller_turns': 1}
         with patch.object(app, 'send_sms', side_effect=AssertionError('nothing is sent in dry_run')):

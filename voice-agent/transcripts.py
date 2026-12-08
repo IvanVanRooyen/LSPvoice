@@ -54,7 +54,8 @@ def _tool_summary(name, args, result):
         if inner.get('ticket_logged'):
             return f"flow confirmed → ticket #{inner.get('ticket_number')}" + (' (dry run)' if inner.get('dry_run') else '') + again
         if inner.get('text_sent'):
-            return 'flow confirmed → text ' + ('not sent (test only)' if inner.get('test_only') else 'sent') + again
+            what = 'ticket number text ' if result.get('action') == 'send_ticket_sms' else 'text '
+            return 'flow confirmed → ' + what + ('not sent (test only)' if inner.get('test_only') else 'sent') + again
         return f"flow confirmed → {result.get('action')} failed: {inner.get('reason')}" + again
     if name == 'flow_cancel':
         return f"flow cancelled: {args.get('reason')}"

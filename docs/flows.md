@@ -99,6 +99,16 @@ through every step but sends nothing and the agent says it is a test, and `off` 
 flow; the agent then gives the address aloud. Tests never send real texts (the harness keeps
 `sms` at `dry_run` or `off`). Harness: SMS-01 (buying for someone else, link by text), NA-01 (texting off).
 
+## The ticket-number text flow (`flows/send_ticket_number.json`)
+
+Project lead, 9 Dec 2026 (call 1821 asked for its ticket number by text): once a ticket has been logged
+on the call, a caller who asks for the ticket number by text, email or similar can have it texted. Only
+on request (the prompt says never to offer it), and by text only. The same `mobile` field, read-back and
+yes as the link flow. The action `send_ticket_sms` sends the fixed text `app.TICKET_SMS` with the number
+of the ticket logged on this call (taken from the call's own state, never from the model); with no
+ticket logged it returns `no_ticket`. One such text per call, separate from the link text. Available
+only while both `tickets` and `sms` are on. Harness: SMS-02.
+
 ## Changing a flow in the dashboard
 
 Flows → **Edit**. The form changes the wording (what the agent is told at each step, how each
