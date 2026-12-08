@@ -117,7 +117,7 @@ def format_event(record):
                    f'thinking {version.get("thinking")} · prompt {version.get("prompt")} · knowledge {version.get("knowledge")}'
                    if version else ''))
     if kind == 'closed':
-        return f'──── call ended ({record.get("reason") or "hang-up"}){" · ⚑ FLAGGED by caller" if record.get("flagged") else ""} ────'
+        return f'──── call ended ({record.get("reason") or "hung up"}){" · ⚑ FLAGGED by caller" if record.get("flagged") else ""} ────'
     return f'{at}  {kind}'
 
 
@@ -309,7 +309,7 @@ def main():
         for path in _calls():
             s = summary(path)
             print(f"{s['at'][:16].replace('T', ' ')}  ref {s['reference'] or '----'}  caller …{s['caller'] or '???'}  "
-                  f"{s['turns']:>2} turns  ended {s['ended'] or '?':8} {'⚑ ' + '; '.join(s['reports']) if s['flagged'] else ''}")
+                  f"{s['turns']:>2} turns  ended {s['ended'] or 'hung up':8} {'⚑ ' + '; '.join(s['reports']) if s['flagged'] else ''}")
     elif args.find:
         matches = find(args.find)
         if not matches:

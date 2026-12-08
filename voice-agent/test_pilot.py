@@ -319,6 +319,8 @@ class PilotTests(unittest.TestCase):
             if 'relay_closed' in state:break
             time.sleep(0.02)
         self.assertIsNone(state['reason'])  # shown as "hung up" on the dashboard
+        # Test call 5912, 9 Dec: --find said "hang-up" and --list "?"; all three now say "hung up".
+        self.assertIn('call ended (hung up)', app.transcripts.format_event({'kind': 'closed', 'reason': None}))
         call=SimpleNamespace(type='function_call',name='finish_call',call_id='end-1',arguments='{"reason":"goodbye"}')
         self.sid='CA'+'3'*32;nonce=self.begin()
         with patch.object(conversation,'AsyncOpenAI',return_value=FakeClient([FakeStream(calls=[call])])):
