@@ -1,16 +1,16 @@
 # LSPvoice: one image for the voice agent and the dashboard (different commands).
 #
-#   git archive HEAD | docker build -t lspvoice -
+#   git archive HEAD | docker build -t lspvoice -     (staff-testing server, from a checkout)
+#   docker compose up -d --build                       (production, in a release zip's folder)
 #
-# Build from a git archive export (as above, or deploy/release.sh): git writes the commit into
-# VERSION, which every call records as the code version. Built straight from a checkout, the
-# image works the same but records the version as "unknown".
+# Both build from a git archive export (a release zip is one, made by deploy/make_release.py): git
+# writes the commit into VERSION, which every call records as the code version. Built straight from
+# a checkout, the image works the same but records the version as "unknown".
 #
 # Secrets, call records and test results are never in the image: they are mounted at /data
-# (see compose.yaml and docs/home-server.md).
-# The base image: pin it to a digest for production releases, e.g.
+# (see compose.yaml, docs/home-server.md and docs/production.md).
+# The base image can be pinned to a digest, e.g.
 #   docker build --build-arg PYTHON_IMAGE=python:3.14-slim@sha256:<digest> ...
-# (release.sh records each release's own image digest in release-log.txt).
 ARG PYTHON_IMAGE=python:3.14-slim
 FROM ${PYTHON_IMAGE}
 

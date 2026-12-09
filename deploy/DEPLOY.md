@@ -1,0 +1,91 @@
+# Deploying LSPvoice (production)
+
+This folder is one release of LSPvoice: everything needed to build and run it with Docker. The
+development team owns the code, testing and releases; each release arrives as `lspvoice-<commit>.zip`
+(already tested), and production builds and deploys it from this folder. No git, registry or other
+tools are needed. The full design and its reasons are in `docs/production.md`.
+
+## What the VPS needs
+
+- Linux with **Docker CE** and its **compose plugin** (`docker compose version` should print v2.x).
+  This folder's `compose.yaml` describes the two containers; you don't need to write or edit any.
+- `unzip`, `curl`, and `age` for encrypted backups (`apt install unzip curl age` on Ubuntu).
+- The reverse proxy, firewall, VPN and DNS described in `docs/production.md` (sections 3 and 5a).
+
+## Layout on the VPS
+
+Everything lives under `/srv/lspvoice` (another place works: set `LSPVOICE_HOME` when running
+`deploy.sh`, and use that path below):
+
+```
+/srv/lspvoice/
+  .env                    settings, kept for every release (from .env.example; owner root, mode 600)
+  data/                   ALL of LSPvoice's data: never inside a container or a release folder
+    private/              credentials, settings, inventory, transcripts, reviews, issues, queue, call logs
+    runs/                 test-run results
+  releases/
+    lspvoice-<commit>/    one folder per release, unzipped as delivered
+  current -> releases/lspvoice-<commit>/   the live release (deploy.sh sets it)
+```
+
+**Data and logs stay outside the containers.** The containers are read-only: everything LSPvoice
+writes goes to `/srv/lspvoice/data`, which is mounted in. Container logs go to the host's journal.
+So a new release, a rebuild, or removing the containers (`docker compose down`) never touches the
+data or the logs. Back up `/srv/lspvoice/data` and `/srv/lspvoice/.env`.
+
+## First install (once)
+
+```sh
+sudo mkdir -p /srv/lspvoice/releases /srv/lspvoice/data/private /srv/lspvoice/data/runs
+sudo chown -R 10001:10001 /srv/lspvoice/data          # the containers run as uid 10001
+sudo chmod 700 /srv/lspvoice/data /srv/lspvoice/data/private /srv/lspvoice/data/runs
+```
+
+1. Unzip the first release (next section, steps 1 to 3), then copy its `.env.example` to
+   `/srv/lspvoice/.env`, fill it in (`chmod 600`), and keep `LSPVOICE_DATA=/srv/lspvoice/data`.
+2. Put the private files the development team sends (through the channel you choose, never email)
+   into `/srv/lspvoice/data/private/`: `lspvoice.json`, `zoho-desk.json`, `lspcare-inventory.json`.
+   Then `sudo chown 10001:10001 /srv/lspvoice/data/private/*` and `sudo chmod 600 /srv/lspvoice/data/private/*`
+   (the agent refuses credentials that others can read).
+3. Run `./deploy.sh` in the release folder (below). The development team then points the Twilio
+   number at the voice hostname.
+
+## Deploying a release
+
+1. Copy `lspvoice-<commit>.zip` to the VPS and check its SHA-256 against the one the development team
+   sent: `sha256sum lspvoice-<commit>.zip`.
+2. `cd /srv/lspvoice/releases && unzip /path/to/lspvoice-<commit>.zip`
+3. `cd lspvoice-<commit>`
+4. `./deploy.sh`
+
+`deploy.sh` links `.env` to `/srv/lspvoice/.env`, builds the image `lspvoice:<commit>` while calls
+carry on, then stops new calls (they hear the fallback message), waits until no call is in progress
+and nobody is queued (up to 30 minutes), restarts both containers on the new image, and checks that
+the agent reports the new version, the dashboard answers and the public path works. It ends by
+printing the command to roll back.
+
+Without the script, the same is `ln -s /srv/lspvoice/.env .env && docker compose up -d --build` in the
+release folder, but that restarts at once and cuts any call in progress.
+
+## Rolling back
+
+Run `./deploy.sh --force` in the previous release's folder (the exact command is printed by every
+deploy). Its image is still on the VPS, so nothing is rebuilt; `--force` restarts without waiting.
+
+## Everyday commands
+
+Run these in `/srv/lspvoice/current`:
+
+| Task | Command |
+|---|---|
+| Status | `docker compose ps` (both should be "healthy") |
+| Which release is live | `curl -s http://127.0.0.1:8101/health` (`"version"`) |
+| Logs | `docker compose logs -f agent` (or `dashboard`); also `journalctl CONTAINER_TAG=lspvoice-prod-agent-1` |
+| Restart (cuts calls in progress) | `docker compose restart agent` |
+| Stop | `docker compose down` (data and logs are kept; callers hear the fallback message) |
+| Dashboard password hash | `docker compose run --rm --no-deps dashboard python auth.py --hash`, then put it in `.env` and `docker compose up -d dashboard` |
+| Nightly backup (cron, as root) | `30 2 * * * /srv/lspvoice/current/backup.sh /srv/lspvoice-backups` (encrypted to `BACKUP_AGE_RECIPIENT`; copy them off the VPS) |
+| Tidy old releases | keep the last two; `docker image rm lspvoice:<old commit>` and remove its folder |
+
+Don't edit files in a release folder: changes come as a new release from the development team. The
+only file you edit is `/srv/lspvoice/.env` (then `docker compose up -d` in `current` applies it).

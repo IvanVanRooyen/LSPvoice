@@ -112,6 +112,7 @@ class PilotTests(unittest.TestCase):
 
     def test_health_names_the_service_lspvoice(self):
         self.assertEqual(self.client.get('/health').json()['service'], 'lspvoice')
+        self.assertEqual(self.client.get('/health').json()['version'], app.pilot_log.CODE_VERSION)  # deploy.sh checks it
         self.assertEqual(app.configure.SERVICE if hasattr(app, 'configure') else configure.SERVICE, 'lspvoice')
 
     def test_invalid_signature_and_wrong_account_rejected(self):

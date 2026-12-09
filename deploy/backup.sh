@@ -3,10 +3,11 @@
 # queue and settings logs): ./backup.sh <backup folder> [days to keep]
 #
 # The archive holds API keys and call text, so it is encrypted with age (https://age-encryption.org)
-# to the public key in BACKUP_AGE_RECIPIENT (deploy/.env); keep the private key off the VPS. Copy the
+# to the public key in BACKUP_AGE_RECIPIENT (.env); keep the private key off the VPS. Copy the
 # encrypted files off the VPS as engineering decides. ./backup.sh --unencrypted <folder> writes plain
 # tar.gz instead, only for a folder that is itself encrypted and owner-only.
-# Run as root from cron or a systemd timer. The archive is consistent enough for this data
+# Run as root from cron or a systemd timer, as /srv/lspvoice/current/backup.sh (the live release).
+# The archive is consistent enough for this data
 # (append-only logs and small JSON files written atomically).
 set -euo pipefail
 

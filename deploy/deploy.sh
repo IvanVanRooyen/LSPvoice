@@ -1,45 +1,54 @@
 #!/usr/bin/env bash
-# Deploy (or roll back to) one released image: ./deploy.sh [--force] <commit>
+# Build and deploy the release in this folder: ./deploy.sh [--force]
 #
-# 1. Gets the image release.sh made for that commit (registry pull, or one already loaded).
-# 2. Drains the agent: from now on new calls get Twilio's fallback message (the agent answers /voice
-#    with 503 while /data/private/draining exists), so no call can start before the restart.
-# 3. Waits until no call is in progress and nobody is in the queue (up to WAIT_MINUTES, default 30).
+# Run it from an unpacked release (the folder lspvoice-<commit>/ from lspvoice-<commit>.zip), usually
+# under /srv/lspvoice/releases/. No git or registry is needed. Steps (DEPLOY.md has the whole runbook):
+# 1. Links .env here to the settings kept outside the releases (/srv/lspvoice/.env, or $LSPVOICE_HOME/.env)
+#    and checks the data folder it names.
+# 2. Builds the image lspvoice:<commit> from this folder while calls carry on.
+# 3. Drains the running agent: from now on new calls get Twilio's fallback message (the agent answers
+#    /voice with 503 while /data/private/draining exists), so no call starts before the restart.
+# 4. Waits until no call is in progress and nobody is in the queue (up to WAIT_MINUTES, default 30).
 #    --force skips the wait, e.g. to roll back a broken release; calls in progress are cut.
-# 4. Restarts agent and dashboard on the new image (the agent removes the drain file when it starts),
-#    then checks the agent, the dashboard and, if VOICE_PUBLIC_URL is set in .env, the public path.
-# The previous commit is printed first, so a rollback is: ./deploy.sh --force <previous commit>
+# 5. Starts agent and dashboard on the new image, checks them (and the public path, if VOICE_PUBLIC_URL
+#    is set), and points /srv/lspvoice/current at this folder.
+# Rolling back is the same command in the previous release's folder (printed at the end): its image is
+# still on the VPS, so nothing is rebuilt.
 set -euo pipefail
 
 FORCE=0
 if [ "${1:-}" = "--force" ]; then FORCE=1; shift; fi
-TAG="${1:?usage: ./deploy.sh [--force] <commit>}"
 WAIT_MINUTES="${WAIT_MINUTES:-30}"
+HOME_DIR="${LSPVOICE_HOME:-/srv/lspvoice}"
 cd "$(dirname "$0")"
-[ -f .env ] || { echo "deploy/.env is missing (copy .env.production.example)"; exit 1; }
-compose() { docker compose -f compose.production.yaml "$@"; }
-env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- || true; }
+HERE="$(pwd)"
+RELEASE="$(cut -c1-7 VERSION)"
+case "$RELEASE" in *[!0-9a-f]*|'') echo "VERSION is not a release commit: deploy from a release zip, not a checkout."; exit 1;; esac
 
-previous="$(env_value LSPVOICE_TAG)"
-echo "Running now: ${previous:-none}. Deploying: $TAG"
-
-# Get the image first, while calls carry on: a missing image stops here without touching anything.
-image="$(env_value LSPVOICE_IMAGE):$TAG"
-if ! LSPVOICE_TAG="$TAG" compose pull agent dashboard; then
-  docker image inspect "$image" >/dev/null 2>&1 || { echo "Image $image is neither in the registry nor on this VPS."; exit 1; }
-  echo "Using the image already on this VPS: $image"
+if [ ! -e .env ]; then
+  [ -f "$HOME_DIR/.env" ] || { echo "No settings: create $HOME_DIR/.env from .env.example first (DEPLOY.md)."; exit 1; }
+  ln -s "$HOME_DIR/.env" .env
 fi
-echo "Image digest: $(docker image inspect --format '{{index .RepoDigests 0}}' "$image" 2>/dev/null || docker image inspect --format '{{.Id}}' "$image")"
+env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- || true; }
+DATA="$(env_value LSPVOICE_DATA)"
+case "$DATA" in /*) ;; *) echo "LSPVOICE_DATA in .env must be an absolute path outside the release folders."; exit 1;; esac
+[ -d "$DATA/private" ] || { echo "No data folder at $DATA/private (DEPLOY.md, first install)."; exit 1; }
 
-running=0
-compose ps --status running --services 2>/dev/null | grep -qx agent && running=1
-if [ "$running" = 1 ]; then
-  compose exec -T agent sh -c 'touch /data/private/draining'
-  undrain() { compose exec -T agent sh -c 'rm -f /data/private/draining' >/dev/null 2>&1 || true; }
+running_image="$(docker compose ps --format '{{.Image}}' agent 2>/dev/null | head -1 || true)"
+previous="${running_image#lspvoice:}"
+echo "Running now: ${previous:-nothing}. Deploying: $RELEASE"
+
+# Build first, while calls carry on: a failed build stops here without touching anything.
+docker compose build
+echo "Image: $(docker image inspect --format '{{.Id}}' "lspvoice:$RELEASE")"
+
+if docker compose ps --status running --services 2>/dev/null | grep -qx agent; then
+  docker compose exec -T agent sh -c 'touch /data/private/draining'
+  undrain() { docker compose exec -T agent sh -c 'rm -f /data/private/draining' >/dev/null 2>&1 || true; }
   trap undrain EXIT   # an aborted deploy leaves the running agent taking calls again
   echo "Draining: new calls get the fallback message until the restart."
   is_idle() {
-    compose exec -T agent python -c '
+    docker compose exec -T agent python -c '
 import call_queue, sys
 state = call_queue.read_state()
 sys.exit(0 if not state["lines_in_use"] and not state["waiting"] else 1)' 2>/dev/null
@@ -57,11 +66,9 @@ sys.exit(0 if not state["lines_in_use"] and not state["waiting"] else 1)' 2>/dev
   fi
 fi
 
-sed -i.bak -E "s/^LSPVOICE_TAG=.*/LSPVOICE_TAG=$TAG/" .env
-grep -qE '^LSPVOICE_TAG=' .env || echo "LSPVOICE_TAG=$TAG" >> .env
-compose up -d   # a new agent removes the drain file as it starts
+docker compose up -d   # the new agent removes the drain file as it starts
 trap - EXIT
-compose exec -T agent sh -c 'rm -f /data/private/draining' >/dev/null 2>&1 || true   # same image: not recreated
+docker compose exec -T agent sh -c 'rm -f /data/private/draining' >/dev/null 2>&1 || true   # same image: not recreated
 
 check() {  # name, then a command that succeeds when that part is up
   local name="$1"; shift
@@ -73,8 +80,11 @@ check() {  # name, then a command that succeeds when that part is up
 }
 echo "Checking:"
 ok=1
-check "agent /health" compose exec -T agent python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8101/health", timeout=4)' || ok=0
-check "dashboard sign-in page" compose exec -T dashboard python -c 'import urllib.request; urllib.request.urlopen("http://localhost:8102/login", timeout=4)' || ok=0
+check "agent /health reports $RELEASE" docker compose exec -T agent python -c "
+import json, sys, urllib.request
+health = json.load(urllib.request.urlopen('http://127.0.0.1:8101/health', timeout=4))
+sys.exit(0 if health.get('version') == '$RELEASE' else 1)" || ok=0
+check "dashboard sign-in page" docker compose exec -T dashboard python -c 'import urllib.request; urllib.request.urlopen("http://localhost:8102/login", timeout=4)' || ok=0
 public="$(env_value VOICE_PUBLIC_URL)"
 if [ -n "$public" ]; then
   # Through the reverse proxy: Twilio's own path. A GET without Twilio's signature is refused by the
@@ -82,9 +92,11 @@ if [ -n "$public" ]; then
   check "public path $public/voice" sh -c "code=\$(curl -s -o /dev/null -w '%{http_code}' '$public/voice'); [ \"\$code\" != 000 ] && [ \"\$code\" -lt 500 ]" || ok=0
 fi
 if [ "$ok" = 1 ]; then
-  echo "Deployed $TAG. Previous: ${previous:-none}."
+  ln -sfn "$HERE" "$HOME_DIR/current"
+  echo "Deployed $RELEASE ($HERE). $HOME_DIR/current points here."
+  [ -n "$previous" ] && [ "$previous" != "$RELEASE" ] && echo "To roll back: cd $(dirname "$HERE")/lspvoice-$previous && ./deploy.sh --force"
   exit 0
 fi
-echo "Something did not come up. Logs: docker compose -f compose.production.yaml logs agent dashboard"
-echo "Roll back with: ./deploy.sh --force ${previous:-<previous commit>}"
+echo "Something did not come up. Logs: docker compose logs agent dashboard"
+[ -n "$previous" ] && echo "Roll back with: cd $(dirname "$HERE")/lspvoice-$previous && ./deploy.sh --force"
 exit 1

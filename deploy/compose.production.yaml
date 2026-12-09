@@ -1,30 +1,38 @@
-# LSPvoice: production on a VPS with Docker.
-# Runbook: docs/production.md. Settings come from deploy/.env (copy .env.production.example).
+# LSPvoice: production on a VPS with Docker CE (the docker compose plugin).
 #
-# Unlike compose.yaml (the staff-testing server, which builds from the checkout), this runs an image
-# built and tested by hand with release.sh, tagged with its commit:
+# This file is compose.yaml at the top of each release zip (deploy/make_release.py puts it there and
+# writes the release's commit into the image tag). Engineering builds and runs it; no git needed:
 #
-#   ./deploy.sh <commit>        # pull, wait until no call is in progress, restart, check health
+#   ./deploy.sh            # build, wait until no call is in progress, restart, check (DEPLOY.md)
+#   docker compose up -d   # the same without the wait and the checks
+#
+# Settings come from .env next to this file: a link to the one settings file kept outside the release
+# folders (/srv/lspvoice/.env), so each release uses the same settings. All data (credentials,
+# settings, transcripts, reviews, issues, call logs) is in LSPVOICE_DATA on the host, never inside a
+# container: a new release, a rebuild or removing the containers keeps it.
 #
 # HTTPS is engineering's own reverse proxy, in front of the agent (AGENT_BIND:AGENT_PORT); requirements
-# in docs/production.md section 4. The dashboard listens on the VPS's company-VPN address only
+# in docs/production.md section 5a. The dashboard listens on the VPS's company-VPN address only
 # (DASHBOARD_BIND), never on the public interface.
-# Staging stays on the staff-testing server (compose.yaml, test number); this VPS runs production only.
-name: ${COMPOSE_PROJECT_NAME:-lspvoice-prod}
+name: lspvoice-prod
 
 x-image: &image
-  image: ${LSPVOICE_IMAGE:?set LSPVOICE_IMAGE in .env}:${LSPVOICE_TAG:?set LSPVOICE_TAG in .env (the commit to run)}
+  build:
+    context: .
+  image: lspvoice:unreleased   # make_release.py: lspvoice:<commit>, so each release is its own image
 
 x-hardening: &hardening
-  read_only: true          # the code cannot be changed at run time; data goes to /data only
+  read_only: true          # nothing is stored inside the container: data goes to /data (the host) only
   tmpfs: [/tmp]
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   logging:
-    driver: json-file
-    options: {max-size: 10m, max-file: "5"}   # logs can contain call text when transcripts are on
+    # The host's journal, not a file inside Docker's container folder: the logs stay when a release
+    # replaces the containers. Read them with docker compose logs, or journalctl CONTAINER_TAG=lspvoice-prod-agent-1.
+    driver: journald
+    options: {tag: "{{.Name}}"}
   volumes:
-    - ${LSPVOICE_DATA:?set LSPVOICE_DATA in .env}/private:/data/private   # credentials, inventory, transcripts, reviews, queue
+    - ${LSPVOICE_DATA:?set LSPVOICE_DATA in .env}/private:/data/private   # credentials, settings, inventory, transcripts, reviews, issues, queue
     - ${LSPVOICE_DATA}/runs:/data/runs                                    # test-run results
 
 services:
@@ -33,8 +41,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Australia/Sydney}
-      # Conversation text stays out of Docker's logs (outside the data folder, its backups and retention);
-      # each call's transcript in the data folder is unaffected.
+      # Conversation text stays out of the logs; each call's transcript in the data folder is unaffected.
       LSPVOICE_LOG_CALL_TEXT: "off"
     # Plain HTTP for the reverse proxy only: 127.0.0.1 when the proxy runs on this VPS, or a private
     # address the proxy can reach. Never a public interface: Twilio must come in through HTTPS.

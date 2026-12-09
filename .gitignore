@@ -14,7 +14,5 @@ private-config/
 
 # Server data folder for the containers (docs/home-server.md)
 /data/
-release-log.txt
-lspvoice-*.tar.gz
 deploy/.env
 deploy/.env.bak

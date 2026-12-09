@@ -557,7 +557,7 @@ async def verified_form(request):
 async def health():
     tickets_mode=None
     with suppress(Exception):tickets_mode=config().get('tickets','dry_run')
-    return {'service':'lspvoice','credentials_present':CONFIG.is_file(),
+    return {'service':'lspvoice','version':pilot_log.CODE_VERSION,'credentials_present':CONFIG.is_file(),
             'inventory':inventory.summary(),'tickets':tickets_mode,
             'business_writes_enabled':tickets_mode=='live'}
 
