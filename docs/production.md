@@ -1,7 +1,7 @@
 # LSPvoice production deployment: design, decisions and runbook
 
-Status: updated 7 Dec 2026 after engineering's first review; for engineering to confirm the open
-points in section 6. The files it refers to are in `deploy/` (repository paths throughout).
+Status: updated 9 Dec 2026 (first updated 7 Dec after engineering's review); for engineering to
+confirm the open points in section 6. The files it refers to are in `deploy/` (repository paths throughout).
 Background and the original decisions table: [deployment-plan.md](deployment-plan.md); the
 staff-testing server: [home-server.md](home-server.md).
 
@@ -96,7 +96,10 @@ size (calls and the queue are held in memory); a second replica would need share
 | `deploy/twilio-fallback.xml` | The fallback message, to paste into a TwiML Bin |
 | `Dockerfile` | The image: `python:3.14-slim` (pin a digest with `PYTHON_IMAGE`), dependencies pinned in `voice-agent/requirements.txt`, the code, knowledge and flows |
 
-Every call's transcript records the commit that answered it.
+Every call's transcript records the commit that answered it. The image takes it from the `VERSION`
+file, which `git archive` fills in with the commit (`export-subst` in `.gitattributes`), so building
+from an export needs no build setting: `docker build -t lspvoice:<commit> .` in the unpacked export.
+An image built straight from a checkout works the same but records the version as "unknown".
 
 ## 5. Running it safely
 
@@ -200,7 +203,7 @@ proxy reaches it).
 | 2 | Voice hostname, DNS and certificate | `voice.<company domain>`, A record to the VPS | Engineering, DNS owner |
 | 3 | How the VPS joins the company VPN | Whatever the VPN supports for servers | Engineering |
 | 4 | Image registry | A private registry engineering already has; otherwise `release.sh --save` and copy the file | Engineering |
-| 5 | Where the repository lives | Move it from the project lead's GitHub account to a company organisation (or company Git); until then engineering gets it as a git bundle | Project lead, engineering |
+| 5 | Where the repository lives | Move it from the project lead's GitHub account to a company organisation (or company Git); until then engineering gets a `git archive` export (zip) of each release | Project lead, engineering |
 | 6 | **The production phone number** | Keep the published support number and forward it to Twilio, or port it in | Project lead, support |
 | 7 | **Fallback message** | Apologise and hang up (prepared); or forward to a staffed support line during hours | Project lead, support |
 | 8 | Transcript retention | Keep 90 days, then delete (needs a small retention job) | Project lead |
