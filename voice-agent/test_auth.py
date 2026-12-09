@@ -232,6 +232,20 @@ class EndToEndTests(unittest.TestCase):
         home = self.client.get('/', follow_redirects=False)
         self.assertEqual(home.status_code, 200)
 
+    def test_sign_in_works_over_plain_http_inside_the_vpn(self):
+        # Production, 10 Dec 2026: at http://<VPN address>:8102 every sign-in landed back on the login page,
+        # because the cookie was always Secure and browsers drop Secure cookies on plain HTTP.
+        self.assertIn('secure', self._login('owner', 'owner-pw').headers['set-cookie'].lower())  # over HTTPS
+        plain = TestClient(dashboard.app, base_url='http://127.0.0.1:8102')
+        response = plain.post('/auth/login', data={'login': 'owner', 'password': 'owner-pw', 'next': '/'},
+                              follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertNotIn('secure', response.headers['set-cookie'].lower())
+        self.assertEqual(plain.get('/', follow_redirects=False).status_code, 200)  # the session holds
+        proxied = plain.post('/auth/login', data={'login': 'owner', 'password': 'owner-pw', 'next': '/'},
+                             headers={'X-Forwarded-Proto': 'https'}, follow_redirects=False)
+        self.assertIn('secure', proxied.headers['set-cookie'].lower())  # HTTPS at a proxy in front
+
     def test_login_ignores_case_but_password_does_not(self):
         response = self._login(' Sam ', 'sam-pw')  # as typed, with a capital and spaces
         self.assertEqual(response.status_code, 303)

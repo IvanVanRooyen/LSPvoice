@@ -159,8 +159,13 @@ async def auth_login(request: Request, login: str = Form(''), password: str = Fo
         cookie_value = auth.sign_cookie(cfg, login, auth.current_generation())
         auth.audit('login_ok', login=login, ip=ip)
         response = RedirectResponse(safe_next, status_code=303)
+        # Secure only over HTTPS (directly, or through a proxy that says so). Production, 10 Dec 2026: the
+        # dashboard at http://<VPN address>:8102 got a Secure cookie, which browsers drop on plain HTTP
+        # (except localhost), so every sign-in landed back on the login page with no error.
+        https = (request.url.scheme == 'https'
+                 or request.headers.get('x-forwarded-proto', '').split(',')[0].strip().lower() == 'https')
         response.set_cookie(auth.SESSION_COOKIE, cookie_value, max_age=auth.SESSION_SECONDS,
-                            httponly=True, secure=True, samesite='lax', path='/')
+                            httponly=True, secure=https, samesite='lax', path='/')
         return response
     auth.rate_limit_record(ip, success=False)
     auth.audit('login_failed', login=login, ip=ip)
