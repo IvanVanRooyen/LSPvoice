@@ -43,12 +43,16 @@ sudo chmod 700 /srv/lspvoice/data /srv/lspvoice/data/private /srv/lspvoice/data/
 
 1. Unzip the first release (next section, steps 1 to 3), then copy its `.env.example` to
    `/srv/lspvoice/.env`, fill it in (`chmod 600`), and keep `LSPVOICE_DATA=/srv/lspvoice/data`.
+   `VOICE_PUBLIC_URL` is required: the voice hostname, e.g. `https://voice.example.com` (no path).
 2. Put the private files the development team sends (through the channel you choose, never email)
    into `/srv/lspvoice/data/private/`: `lspvoice.json`, `zoho-desk.json`, `lspcare-inventory.json`.
    Then `sudo chown 10001:10001 /srv/lspvoice/data/private/*` and `sudo chmod 600 /srv/lspvoice/data/private/*`
    (the agent refuses credentials that others can read).
-3. Run `./deploy.sh` in the release folder (below). The development team then points the Twilio
-   number at the voice hostname.
+3. Run `./deploy.sh` in the release folder (below).
+4. Point the Twilio number at it, from `/srv/lspvoice/current`:
+   `docker compose exec agent python configure.py --update-number`. It checks the address answers,
+   points the number at `VOICE_PUBLIC_URL` + `/voice`, reads it back from Twilio and prints the old
+   and new address. A test call then shows on this dashboard within seconds.
 
 ## Deploying a release
 
@@ -80,6 +84,7 @@ Run these in `/srv/lspvoice/current`:
 |---|---|
 | Status | `docker compose ps` (both should be "healthy") |
 | Which release is live | `curl -s http://127.0.0.1:8101/health` (`"version"`) |
+| Change the voice hostname | Edit `VOICE_PUBLIC_URL` in `/srv/lspvoice/.env`, then `docker compose up -d` and `docker compose exec agent python configure.py --update-number` |
 | Logs | `docker compose logs -f agent` (or `dashboard`); also `journalctl CONTAINER_TAG=lspvoice-prod-agent-1` |
 | Restart (cuts calls in progress) | `docker compose restart agent` |
 | Stop | `docker compose down` (data and logs are kept; callers hear the fallback message) |

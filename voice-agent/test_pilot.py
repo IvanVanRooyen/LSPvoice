@@ -331,6 +331,45 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(ws.receive_json()['type'],'end')
         self.assertEqual(app.sessions[self.sid]['reason'],'goodbye')
 
+    def test_production_takes_its_public_address_from_env(self):
+        # 10 Dec 2026: production's address is engineering's, set once as VOICE_PUBLIC_URL in .env; it was also
+        # saved separately in the private config, and the two could differ (every call refused).
+        path=self.private/'lspvoice.json'
+        configure.save_config({**CFG,'public_base':'https://staging.example.invalid'},path)
+        self.patch.stop()  # the real app.config(), reading the file
+        try:
+            with patch.object(app,'CONFIG',path):
+                with patch.dict('os.environ',{'VOICE_PUBLIC_URL':''}):
+                    self.assertEqual(app.config()['public_base'],'https://staging.example.invalid')  # staging, a PC
+                with patch.dict('os.environ',{'VOICE_PUBLIC_URL':'https://voice.example.invalid/'}):
+                    cfg=app.config()
+                    self.assertEqual(cfg['public_base'],'https://voice.example.invalid')
+                    data={'AccountSid':CFG['account_sid'],'CallSid':self.sid}
+                    sig=RequestValidator(CFG['auth_token']).compute_signature('https://voice.example.invalid/voice',data)
+                    response=self.client.post('/voice',data=data,headers={'X-Twilio-Signature':sig})
+                    self.assertEqual(response.status_code,200)  # Twilio's signature for the .env address is accepted
+                    relay=fromstring(response.text).find('Connect/ConversationRelay')
+                    self.assertEqual(relay.attrib['url'],'wss://voice.example.invalid/relay')  # and the audio goes there
+                with patch.dict('os.environ',{'VOICE_PUBLIC_URL':'https://voice.example.invalid/voice'}):
+                    with self.assertRaises(ValueError):app.config()  # a path in it is refused, not used
+        finally:
+            self.patch.start()
+
+    def test_configure_uses_the_env_address_and_wont_save_another(self):
+        path=self.private/'lspvoice.json'
+        configure.save_config({**CFG,'public_base':'https://staging.example.invalid'},path)
+        with patch.object(configure,'CONFIG',path),patch.dict('os.environ',{'VOICE_PUBLIC_URL':'https://voice.example.invalid'}):
+            with patch('sys.argv',['configure.py','--public-url','https://other.example.invalid']):
+                with self.assertRaises(ValueError) as caught:configure.main()
+            self.assertIn('VOICE_PUBLIC_URL',str(caught.exception))
+            moved=[]
+            with patch('sys.argv',['configure.py','--update-number']),\
+                    patch.object(configure,'point_number',lambda config,force=False:moved.append(config['public_base'])),\
+                    contextlib.redirect_stdout(io.StringIO()):
+                configure.main()
+            self.assertEqual(moved,['https://voice.example.invalid'])  # the number goes to the .env address
+        self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['public_base'],'https://voice.example.invalid')
+
     def test_url_rejects_credentials_and_paths(self):
         for url in ['http://host','https://user:secret@host','https://host/voice','https://host?key=x']:
             with self.assertRaises(ValueError):validate_url(url)

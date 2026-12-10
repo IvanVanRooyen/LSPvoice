@@ -729,7 +729,13 @@ async def overview(days: int = 14):
     except ValueError:
         pass
     charts, daily = trend_charts(rows, runs, days)
+    try:
+        public = configure.public_base(cfg)
+    except ValueError:
+        public = 'not a valid address (check VOICE_PUBLIC_URL)'
+    from_env = bool(os.environ.get(configure.PUBLIC_URL_ENV, '').strip())
     return view('pages/overview.html', 'Overview', '/', status=status, options=options, cfg=cfg,
+                public=public, public_from_env=from_env,
                 live=len(active_calls()), busy=busy_counts(), queued=queue_counts(), max_calls=voice_app.max_calls(cfg), today_calls=sum(1 for r in rows if day_of(r['at']) == today),
                 saved=len(rows), reports=len(reports), new_issues=new_issues, open_issues=open_issues,
                 unreviewed=unreviewed, last=runs[0] if runs else None, trend_days=TREND_DAYS, days=days,

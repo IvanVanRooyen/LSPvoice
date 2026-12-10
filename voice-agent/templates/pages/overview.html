@@ -68,6 +68,7 @@
 {%- if options %}Model {{ options['model'] }} · effort {{ options['output_config']['effort'] }} · thinking {{ options.get('thinking', {}).get('type', 'adaptive') }}
 {%- else %}{{ cfg.get('model') }}{% endif %}<br>Voice {{ cfg.get('voice') }} · transcripts {{ cfg.get('transcripts', 'off') }}
   · call reference {{ cfg.get('call_reference', 'on') }} · staff reports {{ cfg.get('staff_feedback', 'on') }}
-{%- if status %} · inventory {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}{% endif %}</p>
+{%- if status %} · inventory {{ 'active' if status.get('inventory', {}).get('active') else 'not loaded' }}{% endif %}
+<br>Public address {{ public or 'not set' }}{% if public_from_env %} (VOICE_PUBLIC_URL in .env){% endif %}</p>
 {%- if can('owner') %}<p style="margin:8px 0 0"><a href="/settings">Change settings</a></p>{% endif %}</details>
 {%- endblock %}

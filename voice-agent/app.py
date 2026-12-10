@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import Response
 from twilio.request_validator import RequestValidator
 
-from configure import CONFIG, validate_url
+from configure import CONFIG, public_base, validate_url
 from conversation import Conversation
 import listening
 import pilot_log
@@ -209,7 +209,7 @@ def config():
     if not CONFIG.is_file() or not is_private(CONFIG):
         raise ValueError('Private configuration permissions invalid')
     value = json.loads(CONFIG.read_text(encoding='utf-8'))
-    value['public_base'] = validate_url(value['public_base'])
+    value['public_base'] = validate_url(public_base(value))  # VOICE_PUBLIC_URL in .env when set (production)
     return value
 
 

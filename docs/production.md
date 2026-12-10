@@ -105,7 +105,7 @@ the top of the release.
 |---|---|---|
 | `DEPLOY.md` | `deploy/DEPLOY.md` | Engineering's runbook: layout on the VPS, first install, deploying, rolling back, everyday commands |
 | `compose.yaml` | `deploy/compose.production.yaml` | Builds the image `lspvoice:<commit>` from the folder and runs `agent` and `dashboard`: read-only, unprivileged, all capabilities dropped, memory limits, health checks, logs to the host's journal, conversation text kept out of the logs |
-| `.env.example` | `deploy/.env.production.example` | Every setting the VPS needs: data folder, bind addresses and ports, public URL, backup key, time zone, dashboard sign-in. Copied once to `/srv/lspvoice/.env` |
+| `.env.example` | `deploy/.env.production.example` | Every setting the VPS needs: data folder, bind addresses and ports, the public address (`VOICE_PUBLIC_URL`), backup key, time zone, dashboard sign-in. Copied once to `/srv/lspvoice/.env` |
 | `deploy.sh` | `deploy/deploy.sh` | `./deploy.sh [--force]` in a release folder: builds, drains (new calls get the fallback), waits until no call is in progress and nobody is queued (`--force` skips the wait), restarts, checks the version, the dashboard and the public path, prints the rollback command |
 | `backup.sh` | `deploy/backup.sh` | Archives the private data, encrypted with age to `BACKUP_AGE_RECIPIENT`, keeps 30 days; run nightly |
 | `twilio-fallback.xml` | `deploy/twilio-fallback.xml` | The fallback message, to paste into a TwiML Bin |
@@ -180,7 +180,7 @@ Engineering provides HTTPS in front of the agent with its own reverse proxy. It 
 - **Pass WebSockets** for `/relay`, with read and send timeouts of **at least 16 minutes**: each call
   holds one WebSocket for up to 15.
 - **Not rewrite the host or the path.** Twilio signs every request with the exact URL it called, and
-  the agent checks it against its configured public URL (`https://<voice hostname>`, no prefix).
+  the agent checks it against `VOICE_PUBLIC_URL` in `.env` (`https://<voice hostname>`, no prefix).
 - **Not buffer or cache** responses.
 
 An nginx example:
@@ -268,7 +268,7 @@ Code and settings on our side, none large:
    in `/srv/lspvoice/current`: `docker compose exec agent python configure.py --fallback-url <its URL>`.
    Twilio uses it when `/voice` returns an error (also while draining for a deploy) or doesn't answer
    within 15 seconds; it doesn't apply to a call already talking to the agent.
-6. **Point a number at it and test:** `configure.py --public-url https://voice.example.com`, then
+6. **Point a number at it and test:** with `VOICE_PUBLIC_URL` set in `.env`, run `configure.py`
    `--update-number` (a temporary or test number first), and make test calls. Test the fallback by
    stopping the agent and calling.
 7. **Cut-over:** point the support number at production at a quiet time; watch the first calls on
@@ -288,7 +288,7 @@ Code and settings on our side, none large:
 | Calls in progress | Dashboard live call panel, or `docker compose exec agent python transcripts.py --list` |
 | Backup | `./backup.sh /var/backups/lspvoice 30` (nightly from root's crontab, as `/srv/lspvoice/current/backup.sh`) |
 | Dashboard accounts | Owners, on the Accounts page. Locked out: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |
-| Point the number here | `... exec agent python configure.py --public-url https://voice.example.com`, then `--update-number` |
+| Point the number here | `docker compose exec agent python configure.py --update-number` (uses `VOICE_PUBLIC_URL` from `.env`) |
 | Set the fallback | `... exec agent python configure.py --fallback-url <TwiML Bin URL>` |
 
 ## 10. Questions for engineering

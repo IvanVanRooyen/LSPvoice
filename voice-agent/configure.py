@@ -105,6 +105,17 @@ def validate_url(value):
     return value.rstrip('/')
 
 
+PUBLIC_URL_ENV = 'VOICE_PUBLIC_URL'
+
+
+def public_base(config):
+    """The public HTTPS address Twilio calls. VOICE_PUBLIC_URL in .env when set: production's address is
+    engineering's, set once with the rest of the server's settings (10 Dec 2026). Otherwise the address
+    saved with --public-url in the private config (the staff-testing server, a PC run)."""
+    from_env = os.environ.get(PUBLIC_URL_ENV, '').strip()
+    return validate_url(from_env) if from_env else (config.get('public_base') or '')
+
+
 SERVICE = 'lspvoice'  # what /health reports, to recognise our own agent
 
 
@@ -251,6 +262,11 @@ def main():
         raise ValueError('Refusing symlink configuration')
     if args.public_url or args.use_claude or args.use_openai or args.update_number or args.set or args.fallback_url:
         config = json.loads(CONFIG.read_text(encoding='utf-8'))
+        if os.environ.get(PUBLIC_URL_ENV, '').strip():
+            config['public_base'] = public_base(config)  # .env's address is the one in use: keep the file in step
+    if args.public_url and os.environ.get(PUBLIC_URL_ENV, '').strip():
+        raise ValueError(f'The public address comes from {PUBLIC_URL_ENV} in .env on this server; change it there '
+                         'and restart the agent.')
     if args.set:
         for pair in args.set:
             apply_setting(config, pair)
