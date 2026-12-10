@@ -120,6 +120,33 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('class="day-head"', self.client.get('/calls?sort=length').text)  # only when sorted by time
         self.assertIn('started,name,', self.client.get('/calls.csv').text.splitlines()[0])
 
+    def test_owner_exports_calls_for_review(self):
+        # 10 Dec 2026: production's calls are on engineering's VPS; the development team reviews them from this zip.
+        import zipfile
+        path = self.make_call()
+        (self.root / 'reviews' / '20200101-090000.md').write_text('# An old review\n', encoding='utf-8')
+        (self.root / 'reviews' / '29991231-090000.md').write_text('# Staff call review\n', encoding='utf-8')
+        issues.STORE.write_text('{"issues": []}', encoding='utf-8')
+        page = self.client.get('/calls?range=7').text
+        self.assertIn('href="/calls/export.zip?range=7"', page)  # the same filters as the page
+        response = self.client.get('/calls/export.zip?range=7')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment; filename="lspvoice-calls-', response.headers['content-disposition'])
+        z = zipfile.ZipFile(io.BytesIO(response.content))
+        names = set(z.namelist())
+        self.assertEqual(names, {f'calls/{path.stem}.txt', f'raw/{path.name}', 'calls.csv', 'reviews/29991231-090000.md',
+                                 'issues.json', 'README.txt'})  # reviews from the first call's day on only
+        text = z.read(f'calls/{path.stem}.txt').decode('utf-8')
+        self.assertIn("It's Sam, my screen is <b>black</b>", text)    # as said, not HTML-escaped
+        self.assertIn('PROBLEM REPORTED: It talked over me', text)
+        self.assertEqual(z.read(f'raw/{path.name}').decode('utf-8'), path.read_text(encoding='utf-8'))
+        self.assertIn('4721', z.read('calls.csv').decode('utf-8'))
+        self.assertIn('Calls: 1', z.read('README.txt').decode('utf-8'))
+        self.assertIn('calls_exported', (self.root / 'audit.jsonl').read_text(encoding='utf-8'))
+        sign_in(self.client, 'admin')
+        self.assertNotIn('Export for review', self.client.get('/calls').text)
+        self.assertEqual(self.client.get('/calls/export.zip').status_code, 403)  # owners only: it holds callers' details
+
     def test_callers_name_from_the_ticket_or_the_greeting_answer(self):
         name = transcripts.caller_name
         for said, expected in [("It's Priya.", 'Priya'), ("Hi, it's Sam Taylor.", 'Sam Taylor'), ('Sam Taylor.', 'Sam Taylor'),

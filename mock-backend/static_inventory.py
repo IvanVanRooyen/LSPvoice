@@ -17,6 +17,11 @@ class InventoryError(ValueError):
     pass
 
 
+# Production, 10 Dec 2026: after a restore owned by root, the file couldn't be read and this said
+# "validation failed", which pointed at the data rather than at the permissions.
+UNREADABLE = 'Inventory file cannot be read: check it is owned by the agent\'s user (uid 10001) with mode 600'
+
+
 class StaticInventory:
     def __init__(self, path):
         self.path = Path(path)
@@ -34,6 +39,8 @@ class StaticInventory:
             if self.stamp is not None:
                 raise InventoryError('Activated inventory file is unavailable')
             return
+        except PermissionError:
+            raise InventoryError(UNREADABLE) from None
         stamp = (stat.st_mtime_ns, stat.st_size)
         if stamp == self.stamp:
             return
@@ -79,6 +86,8 @@ class StaticInventory:
             self.sites, self.aliases = sites, aliases
             self.version = data['archive_sha256']
             self.stamp = stamp
+        except PermissionError:
+            raise InventoryError(UNREADABLE) from None
         except (KeyError, TypeError, ValueError, OSError) as error:
             if isinstance(error, InventoryError):
                 raise

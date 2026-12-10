@@ -33,6 +33,12 @@ writes goes to `/srv/lspvoice/data`, which is mounted in. Container logs go to t
 So a new release, a rebuild, or removing the containers (`docker compose down`) never touches the
 data or the logs. Back up `/srv/lspvoice/data` and `/srv/lspvoice/.env`.
 
+**Never delete, move or recreate `data/private`.** It holds the credentials, settings, bed list and
+dashboard accounts, none of which are in any release: a new release can't bring them back. If its
+owner or permissions are ever wrong (`PermissionError` in the logs, or `/health` saying the inventory
+cannot be read), fix them in place: `sudo chown -R 10001:10001 /srv/lspvoice/data`, folders 700,
+files 600, then `docker compose up -d --force-recreate`.
+
 ## First install (once)
 
 ```sh

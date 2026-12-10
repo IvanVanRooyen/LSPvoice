@@ -26,7 +26,7 @@ from urllib.request import urlopen
 import webbrowser
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
@@ -863,7 +863,8 @@ async def calls_page(request: Request, page_number: int = Query(1, alias='page')
     ranges = [{'text': t, 'href': link(range=v, start='', end='', page=''),
                'on': f.get('range', '') == v and not f.get('start') and not f.get('end')} for v, t in RANGES]
     return view('pages/calls.html', 'Calls', '/calls', f=f, ranges=ranges, summary=summary,
-                csv_href='/calls.csv' + link(page='')[len('/calls'):], show_options=SHOW, slow_s=f'{SLOW_MS / 1000:.1f}',
+                csv_href='/calls.csv' + link(page='')[len('/calls'):], export_href='/calls/export.zip' + link(page='')[len('/calls'):],
+                show_options=SHOW, slow_s=f'{SLOW_MS / 1000:.1f}',
                 endings=[(x, x) for x in endings], versions=[(x, x) for x in versions],
                 active_filters=any(f.get(k) for k in CALL_FILTERS if k not in ('sort', 'dir')),
                 rows=calls_rows(shown) if shown else [], headers=call_headers(sort_link), grouped=grouped, days=days,
@@ -872,24 +873,82 @@ async def calls_page(request: Request, page_number: int = Query(1, alias='page')
                 older=link(page=page_number + 1) if page_number < pages else None)
 
 
-@app.get('/calls.csv')
-async def calls_csv(request: Request):
+def calls_csv_text(rows):
+    """The calls as CSV: one row per call (the Calls page's download, and part of the review export)."""
     import csv
     import io
-    f = {k: request.query_params.get(k, '') for k in CALL_FILTERS}
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(['started', 'name', 'reference', 'caller_digits', 'length_s', 'caller_turns', 'avg_first_word_ms', 'max_first_word_ms',
                      'ticket', 'ai_cost_usd', 'tokens_in', 'tokens_out', 'ended', 'reported', 'review_issues', 'version'])
-    for r in filter_calls(calls(), f):
+    for r in rows:
         s, t = r['stats'], r['stats']['tokens'] or {}
         writer.writerow([when_text(r['at']), r.get('name', ''), r['reference'], r['caller'], s['duration_s'], r['turns'], s['first_word_avg_ms'], s['first_word_max_ms'],
                          (s['ticket'] or {}).get('number', ''), '' if r['cost'] is None else f"{r['cost']:.4f}",
                          t.get('input', 0) + t.get('cache_read', 0) + t.get('cache_write', 0) if t else '', t.get('output', '') if t else '',
                          r['ended'] or 'hung up', 'yes' if r['flagged'] else '', len(r['review']['issues']) if r['review'] else '',
                          (r['version'] or {}).get('code', '')])
-    return PlainTextResponse(out.getvalue(), media_type='text/csv; charset=utf-8',
+    return out.getvalue()
+
+
+@app.get('/calls.csv')
+async def calls_csv(request: Request):
+    f = {k: request.query_params.get(k, '') for k in CALL_FILTERS}
+    return PlainTextResponse(calls_csv_text(filter_calls(calls(), f)), media_type='text/csv; charset=utf-8',
                              headers={'Content-Disposition': f'attachment; filename="calls-{datetime.now():%Y%m%d}.csv"'})
+
+
+def readable_call(path):
+    """One saved call as text, the way transcripts.py --find prints it (who said what, tools, timings)."""
+    lines = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        with suppress(ValueError):
+            text = transcripts.format_event(json.loads(line)) if line.strip() else None
+            if text:
+                lines.append(text)
+    return '\n'.join(lines) + '\n'
+
+
+@app.get('/calls/export.zip', dependencies=[auth.requires('owner')])
+async def calls_export(request: Request):
+    """Everything needed to review the calls the Calls page shows (same filters), as one zip, so the
+    development team can review production's calls without access to the server (10 Dec 2026)."""
+    import io
+    import zipfile
+    f = {k: request.query_params.get(k, '') for k in CALL_FILTERS}
+    rows = filter_calls(calls(), f)
+    stamp = datetime.now()
+    first_day = min((r['at'][:10] for r in rows), default='')
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as z:
+        for r in rows:
+            path = transcripts.FOLDER / r['file']
+            with suppress(OSError):
+                z.writestr(f'calls/{path.stem}.txt', readable_call(path))
+                z.writestr(f'raw/{path.name}', path.read_text(encoding='utf-8'))
+        z.writestr('calls.csv', calls_csv_text(rows))
+        reports = sorted(review.FOLDER.glob('*.md')) if review.FOLDER.is_dir() else []
+        for report in reports:  # the automatic review reports from the first exported call's day on
+            if not first_day or report.stem[:8] >= first_day.replace('-', ''):
+                with suppress(OSError):
+                    z.writestr(f'reviews/{report.name}', report.read_text(encoding='utf-8'))
+        for path, name in ((issue_store.STORE, 'issues.json'), (pilot_log.FEEDBACK_LOG, 'reports.jsonl')):
+            with suppress(OSError):
+                z.writestr(name, path.read_text(encoding='utf-8'))
+        shown = {k: v for k, v in f.items() if v}
+        z.writestr('README.txt', '\n'.join([
+            f'LSPvoice call export, {stamp:%Y-%m-%d %H:%M} (server time), by {request.state.login}.',
+            f'Calls: {len(rows)}' + (f' (filters: {shown})' if shown else ' (all saved calls)') + '.',
+            f'Dashboard version: {pilot_log.CODE_VERSION}.', '',
+            'calls/      each call as text: who said what, tool calls and results, interruptions, timings',
+            'raw/        each call\'s transcript file, unchanged',
+            'calls.csv   one row per call',
+            'reviews/    automatic review reports from the first exported call\'s day on',
+            'issues.json the issues list; reports.jsonl the problems testers reported by voice', '',
+            'Private: contains callers\' names, phone numbers and what they said. Keep it out of shared places.', '']))
+    auth.audit('calls_exported', login=request.state.login, ip=auth.client_ip(request), calls=len(rows), filters=shown)
+    return Response(buffer.getvalue(), media_type='application/zip',
+                    headers={'Content-Disposition': f'attachment; filename="lspvoice-calls-{stamp:%Y%m%d-%H%M}.zip"'})
 
 
 @app.get('/calls/{name}/raw')

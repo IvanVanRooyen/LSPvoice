@@ -285,6 +285,7 @@ Code and settings on our side, none large:
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f agent` (also `dashboard`) |
 | Change a setting | Dashboard → Settings, or `docker compose exec agent python configure.py --set key=value` |
+| Review calls (development team) | Dashboard → Calls, filter, then **Export for review** (owners): one zip with every call in full, the review reports and the issues |
 | Calls in progress | Dashboard live call panel, or `docker compose exec agent python transcripts.py --list` |
 | Backup | `./backup.sh /var/backups/lspvoice 30` (nightly from root's crontab, as `/srv/lspvoice/current/backup.sh`) |
 | Dashboard accounts | Owners, on the Accounts page. Locked out: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |

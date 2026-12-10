@@ -8,7 +8,8 @@
 <h1>Calls</h1>
     <div class="toolbar">
 {%- for range in ranges %}<a class="btn {{ '' if range['on'] else 'ghost' }}" href="{{ range['href'] }}">{{ range['text'] }}</a>{% endfor -%}
-<span style="flex:1"></span><a class="btn ghost" href="{{ csv_href }}" title="The calls matching these filters">Export CSV</a></div>
+<span style="flex:1"></span><a class="btn ghost" href="{{ csv_href }}" title="The calls matching these filters">Export CSV</a>
+{%- if can('owner') %} <a class="btn ghost" href="{{ export_href }}" title="One zip with every call matching these filters in full, their review reports, and the issues: for an in-depth review">Export for review</a>{% endif %}</div>
     <form method="get" class="toolbar filters">
       <input name="q" value="{{ f['q'] }}" placeholder="Reference, caller digits or words said" size="30">
       <label>From <input type="date" name="start" value="{{ f['start'] }}"></label><label>To <input type="date" name="end" value="{{ f['end'] }}"></label>

@@ -30,6 +30,14 @@ class StaticInventoryTests(unittest.TestCase):
     def write(self):
         self.path.write_text(json.dumps(self.data), encoding='utf-8')
 
+    def test_an_unreadable_file_says_so(self):
+        # Production, 10 Dec 2026: a root-owned file was reported as "validation failed".
+        with patch.object(Path, 'read_text', side_effect=PermissionError(13, 'Permission denied')):
+            with self.assertRaises(InventoryError) as caught:
+                StaticInventory(self.path).summary()
+        self.assertIn('cannot be read', str(caught.exception))
+        self.assertIn('uid 10001', str(caught.exception))
+
     def test_hospital_names_listed(self):
         self.assertEqual(self.store.hospitals(), [('Royal Adelaide Hospital', 'RAH'), ('Royal North Shore Hospital', 'RNS')])
         self.assertEqual(StaticInventory(Path(self.temp.name) / 'missing.json').hospitals(), [])

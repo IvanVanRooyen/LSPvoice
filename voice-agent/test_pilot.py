@@ -114,6 +114,12 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.client.get('/health').json()['service'], 'lspvoice')
         self.assertEqual(self.client.get('/health').json()['version'], app.pilot_log.CODE_VERSION)  # deploy.sh checks it
         self.assertEqual(app.configure.SERVICE if hasattr(app, 'configure') else configure.SERVICE, 'lspvoice')
+        # Production, 10 Dec 2026: an unreadable bed list made /health crash with a 500; it now says what is wrong.
+        with patch.object(app.inventory,'summary',side_effect=__import__('static_inventory').InventoryError('Inventory file cannot be read')):
+            health=self.client.get('/health')
+        self.assertEqual(health.status_code,200)
+        self.assertEqual(health.json()['inventory'],{'active':False,'error':'Inventory file cannot be read'})
+        self.assertEqual(health.json()['service'],'lspvoice')
 
     def test_invalid_signature_and_wrong_account_rejected(self):
         self.assertEqual(self.client.post('/voice',data={}).status_code,403)
