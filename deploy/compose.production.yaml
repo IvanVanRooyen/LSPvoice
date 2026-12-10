@@ -59,7 +59,8 @@ services:
       LSPVOICE_EDITING: "off"   # knowledge, flows and scenarios are part of the image
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env}
-      DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env}
+      # Only for the first start: the accounts then live in the data folder, managed on the Accounts page.
+      DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:-}
     # The VPS's address on the company VPN (or 127.0.0.1 for SSH access only). Never 0.0.0.0.
     ports: ["${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8102}:8102"]
     mem_limit: 512m

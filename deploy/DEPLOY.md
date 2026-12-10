@@ -83,7 +83,7 @@ Run these in `/srv/lspvoice/current`:
 | Logs | `docker compose logs -f agent` (or `dashboard`); also `journalctl CONTAINER_TAG=lspvoice-prod-agent-1` |
 | Restart (cuts calls in progress) | `docker compose restart agent` |
 | Stop | `docker compose down` (data and logs are kept; callers hear the fallback message) |
-| Dashboard password hash | `docker compose run --rm --no-deps dashboard python auth.py --hash`, then put it in `.env` and `docker compose up -d dashboard` |
+| Dashboard accounts | Managed by owners on the dashboard's Accounts page; nothing to do here. If no owner can sign in: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |
 | Nightly backup (cron, as root) | `30 2 * * * /srv/lspvoice/current/backup.sh /srv/lspvoice-backups` (encrypted to `BACKUP_AGE_RECIPIENT`; copy them off the VPS) |
 | Tidy old releases | keep the last two; `docker image rm lspvoice:<old commit>` and remove its folder |
 

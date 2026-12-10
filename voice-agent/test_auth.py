@@ -1,5 +1,7 @@
 """Offline tests for dashboard authentication: cookie signing, rate limiting, role enforcement,
 session invalidation and audit logging. No API calls."""
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -28,11 +30,15 @@ TEST_ENV = {'DASHBOARD_SESSION_SECRET': 'x' * 32,
 
 
 class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        p = patch.object(auth, 'ACCOUNTS_FILE', Path(tmp.name) / 'accounts.json'); p.start(); self.addCleanup(p.stop)
+
     def test_reads_env(self):
         with patch.dict(os.environ, TEST_ENV):
             cfg = auth.read_config()
         self.assertEqual(cfg.secret, b'x' * 32)
-        self.assertEqual(cfg.accounts['owner'], {'role': 'owner', 'password': 'owner-pw'})
+        self.assertEqual(cfg.accounts['owner'], {'role': 'owner', 'password': 'owner-pw', 'changed': 0})
         self.assertEqual(cfg.role_of('sam'), 'admin')  # a named account: the login is not the role
         self.assertEqual(cfg.role_of('nobody'), '')
         self.assertIn('127.0.0.1:8102', cfg.allowed_hosts)
@@ -48,8 +54,77 @@ class ConfigTests(unittest.TestCase):
         with patch.dict(os.environ, {**env, 'DASHBOARD_PASSWORD_ADMIN': 'old'}, clear=True):
             with self.assertRaises(ValueError) as caught:
                 auth.read_config()
-        self.assertIn('DASHBOARD_ACCOUNTS must be set', str(caught.exception))
+        self.assertIn('set DASHBOARD_ACCOUNTS', str(caught.exception))
+        self.assertIn('auth.py --set-password', str(caught.exception))  # and how to make an owner without it
         self.assertIn('DASHBOARD_PASSWORD_ADMIN', str(caught.exception))  # tells an old .env what changed
+
+    def test_env_accounts_move_into_the_data_folder_hashed(self):
+        # 10 Dec 2026: accounts are managed on the dashboard, in accounts.json; .env only seeds them.
+        with patch.dict(os.environ, TEST_ENV), patch.object(auth, 'AUDIT_LOG', auth.ACCOUNTS_FILE.parent / 'audit.jsonl'):
+            self.assertTrue(auth.seed_accounts())
+            self.assertFalse(auth.seed_accounts())  # once only
+            stored = json.loads(auth.ACCOUNTS_FILE.read_text(encoding='utf-8'))['accounts']
+            self.assertEqual(sorted(stored), ['admin', 'owner', 'sam', 'viewer'])
+            self.assertTrue(all(a['password'].startswith('pbkdf2-sha256.') for a in stored.values()))
+            self.assertNotIn('owner-pw', auth.ACCOUNTS_FILE.read_text(encoding='utf-8'))
+            self.assertTrue(is_private(auth.ACCOUNTS_FILE))
+            cfg = auth.read_config()
+            self.assertTrue(auth.check_password(cfg, 'owner', 'owner-pw'))  # the same password still works
+        # From now on .env no longer lists the accounts: the file is used.
+        with patch.dict(os.environ, {k: v for k, v in TEST_ENV.items() if k != 'DASHBOARD_ACCOUNTS'}, clear=True):
+            self.assertEqual(auth.read_config().role_of('sam'), 'admin')
+
+    def test_account_changes_and_their_safeguards(self):
+        with patch.dict(os.environ, TEST_ENV), patch.object(auth, 'AUDIT_LOG', auth.ACCOUNTS_FILE.parent / 'audit.jsonl'):
+            auth.add_account('Jo', 'viewer', 'a-long-password', 'a-long-password')  # stored lowercase
+            self.assertEqual(auth.read_config().role_of('jo'), 'viewer')
+            for change, problem in [
+                    (lambda: auth.add_account('jo', 'viewer', 'a-long-password', 'a-long-password'), 'already has'),
+                    (lambda: auth.add_account('kim', 'viewer', 'short', 'short'), 'at least 12'),
+                    (lambda: auth.add_account('kim', 'viewer', 'a-long-password', 'another-long-one'), 'differ'),
+                    (lambda: auth.add_account('k m', 'viewer', 'a-long-password', 'a-long-password'), 'lowercase'),
+                    (lambda: auth.add_account('kim', 'boss', 'a-long-password', 'a-long-password'), 'role'),
+                    (lambda: auth.set_role('owner', 'viewer'), 'only owner'),     # never without an owner
+                    (lambda: auth.remove_account('owner'), 'only owner'),
+                    (lambda: auth.set_password('nobody', 'a-long-password', 'a-long-password'), 'No such')]:
+                with self.assertRaises(ValueError) as caught:
+                    change()
+                self.assertIn(problem, str(caught.exception))
+            auth.set_role('sam', 'owner'); auth.set_role('owner', 'viewer')  # fine once someone else is an owner
+            auth.remove_account('jo')
+            self.assertEqual(auth.read_config().role_of('jo'), '')
+            auth.set_password('sam', 'sams-new-password', 'sams-new-password')
+            cfg = auth.read_config()
+            self.assertTrue(auth.check_password(cfg, 'sam', 'sams-new-password'))
+            self.assertFalse(auth.check_password(cfg, 'sam', 'sam-pw'))
+
+    def test_a_reset_ends_that_accounts_sessions_only(self):
+        with patch.dict(os.environ, TEST_ENV), patch.object(auth, 'AUDIT_LOG', auth.ACCOUNTS_FILE.parent / 'audit.jsonl'):
+            cfg = auth.read_config()
+            before = int(time.time()) - 10
+            sam, owner = auth.sign_cookie(cfg, 'sam', 1, now=before), auth.sign_cookie(cfg, 'owner', 1, now=before)
+            auth.set_password('sam', 'sams-new-password', 'sams-new-password')
+            cfg = auth.read_config()
+            self.assertIsNone(auth.read_cookie(cfg, sam, 1))           # signed in before the reset: out
+            self.assertEqual(auth.read_cookie(cfg, owner, 1), 'owner')  # everyone else stays signed in
+            self.assertEqual(auth.read_cookie(cfg, auth.sign_cookie(cfg, 'sam', 1), 1), 'sam')  # a new sign-in works
+
+    def test_locked_out_owner_is_recovered_on_the_server(self):
+        audit_log = auth.ACCOUNTS_FILE.parent / 'audit.jsonl'
+        with patch.dict(os.environ, {k: v for k, v in TEST_ENV.items() if k != 'DASHBOARD_ACCOUNTS'}, clear=True), \
+                patch.object(auth, 'AUDIT_LOG', audit_log), patch('getpass.getpass', return_value='recovery-password'), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(ValueError):
+                auth.read_config()  # no accounts at all: nobody can sign in
+            auth._main(['--set-password', 'Alex', '--role', 'owner'])
+            cfg = auth.read_config()
+            self.assertEqual(cfg.role_of('alex'), 'owner')
+            self.assertTrue(auth.check_password(cfg, 'alex', 'recovery-password'))
+            auth._main(['--set-password', 'alex'])  # an existing account: a new password, same role
+            self.assertEqual(auth.read_config().role_of('alex'), 'owner')
+            with self.assertRaises(SystemExit):
+                auth._main(['--set-password'])
+        self.assertIn('account_set_on_server', audit_log.read_text(encoding='utf-8'))
 
     def test_accounts_parsing(self):
         accounts = auth.parse_accounts(' Alex:Owner:p:with:colons , sam:admin:x ,')
@@ -213,7 +288,7 @@ class EndToEndTests(unittest.TestCase):
                         patch.object(issues, 'STORE', root / 'issues.json'),
                         patch.object(dashboard, 'SETTINGS_LOG', root / 'settings-log.jsonl'),
                         patch.object(dashboard, 'PILOT_HEALTH', 'http://127.0.0.1:9/health'),
-                        patch.object(auth, 'AUDIT_LOG', root / 'audit.jsonl'),
+                        patch.object(auth, 'AUDIT_LOG', root / 'audit.jsonl'), patch.object(auth, 'ACCOUNTS_FILE', root / 'accounts.json'),
                         patch.object(auth, 'SESSION_GEN', root / 'session_generation')]
         for p in self.patches:
             p.start(); self.addCleanup(p.stop)
@@ -245,6 +320,40 @@ class EndToEndTests(unittest.TestCase):
         proxied = plain.post('/auth/login', data={'login': 'owner', 'password': 'owner-pw', 'next': '/'},
                              headers={'X-Forwarded-Proto': 'https'}, follow_redirects=False)
         self.assertIn('secure', proxied.headers['set-cookie'].lower())  # HTTPS at a proxy in front
+
+    def test_owner_manages_accounts_on_the_dashboard(self):
+        self._login('owner', 'owner-pw')
+        page = self.client.get('/admin').text
+        self.assertIn('Add a person', page); self.assertIn('DASHBOARD_ACCOUNTS', page)  # still from .env so far
+        added = self.client.post('/admin/accounts/add', data={'token': dashboard.TOKEN, 'login': 'jo', 'role': 'viewer',
+                                 'password': 'jos-long-password', 'again': 'jos-long-password'}, follow_redirects=False)
+        self.assertEqual((added.status_code, added.headers['location']), (303, '/admin?done=added'))
+        self.assertIn('Account added.', self.client.get('/admin?done=added').text)
+        self.assertNotIn('These accounts still come from', self.client.get('/admin').text)  # now in the data folder
+        refused = self.client.post('/admin/accounts/remove', data={'token': dashboard.TOKEN, 'login': 'owner'})
+        self.assertEqual(refused.status_code, 400); self.assertIn('only owner', refused.text)
+        self.assertIn('account_added', self.audit.read_text(encoding='utf-8'))
+        jo = TestClient(dashboard.app, base_url='https://127.0.0.1:8102')
+        jo.post('/auth/login', data={'login': 'jo', 'password': 'jos-long-password', 'next': '/'})
+        self.assertEqual(jo.get('/', follow_redirects=False).status_code, 200)
+        self.assertEqual(jo.get('/admin', follow_redirects=False).status_code, 403)  # viewers can't manage accounts
+        self.assertEqual(jo.post('/admin/accounts/add', data={'token': dashboard.TOKEN, 'login': 'x', 'role': 'owner',
+                                 'password': 'p' * 12, 'again': 'p' * 12}).status_code, 403)
+        self.client.post('/admin/accounts/remove', data={'token': dashboard.TOKEN, 'login': 'jo'})
+        self.assertEqual(jo.get('/', follow_redirects=False).status_code, 303)  # removed: signed out at once
+
+    def test_anyone_changes_their_own_password(self):
+        self._login('viewer', 'viewer-pw')
+        self.assertIn('Change password', self.client.get('/account/password').text)
+        wrong = self.client.post('/account/password', data={'token': dashboard.TOKEN, 'current': 'nope',
+                                 'password': 'a-new-long-password', 'again': 'a-new-long-password'})
+        self.assertEqual(wrong.status_code, 400); self.assertIn('current password is not right', wrong.text)
+        done = self.client.post('/account/password', data={'token': dashboard.TOKEN, 'current': 'viewer-pw',
+                                'password': 'a-new-long-password', 'again': 'a-new-long-password'}, follow_redirects=False)
+        self.assertEqual(done.status_code, 303)
+        self.assertIn('Your password is changed', self.client.get('/account/password?done=yes').text)  # still signed in
+        self.assertEqual(self._login('viewer', 'viewer-pw').status_code, 401)
+        self.assertEqual(self._login('viewer', 'a-new-long-password').status_code, 303)
 
     def test_login_ignores_case_but_password_does_not(self):
         response = self._login(' Sam ', 'sam-pw')  # as typed, with a capital and spaces

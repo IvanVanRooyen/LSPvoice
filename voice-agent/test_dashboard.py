@@ -64,7 +64,7 @@ class DashboardTests(unittest.TestCase):
                         patch.object(issues, 'STORE', root / 'issues.json'),
                         patch.object(dashboard, 'SETTINGS_LOG', root / 'settings-log.jsonl'),
                         patch.object(dashboard, 'PILOT_HEALTH', 'http://127.0.0.1:9/health'),
-                        patch.object(auth, 'AUDIT_LOG', root / 'audit.jsonl'),
+                        patch.object(auth, 'AUDIT_LOG', root / 'audit.jsonl'), patch.object(auth, 'ACCOUNTS_FILE', root / 'accounts.json'),
                         patch.object(auth, 'SESSION_GEN', root / 'session_generation')]
         for p in self.patches:
             p.start(); self.addCleanup(p.stop)
@@ -683,7 +683,8 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.client.get('/admin').status_code, 200 if login == 'owner' else 403, login)
         accounts = self.client.get('/admin').text  # still signed in as the owner
         self.assertIn('<h1>Accounts</h1>', accounts)
-        self.assertIn('<tr><td>sam</td><td>Admin</td></tr>', accounts)
+        self.assertIn('<tr><td>sam</td>', accounts)
+        self.assertIn('aria-label="Role for sam"', accounts)  # each account's role can be changed here
         self.assertNotIn('sam-pw', accounts)  # passwords are never shown
         sign_in(self.client, 'sam')
         refused = self.client.post('/settings', data={'token': dashboard.TOKEN, 'key': 'effort', 'value': 'medium'})

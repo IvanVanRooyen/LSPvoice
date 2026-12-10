@@ -158,10 +158,13 @@ calls in progress are cut. An aborted deploy removes the drain file again.
 
 ### Dashboard sign-in
 
-Accounts are `login:role:password` entries in `DASHBOARD_ACCOUNTS`. Store a hash in place of each
-password: in the live release folder, `docker compose run --rm --no-deps dashboard python auth.py --hash`
-prints `pbkdf2-sha256.<iterations>.<salt>.<hash>`, which goes in the password's place. Plain
-passwords still work, for the staff-testing server.
+Accounts live in the data folder (`private/accounts.json`) and are managed by owners on the
+dashboard's Accounts page: add a person, change a role, reset a password, remove access. Anyone can
+change their own password (the link under their name). Passwords are stored only as hashes, every
+change is in the audit log, and a reset, role change or removal signs that person out at once.
+`DASHBOARD_ACCOUNTS` in `.env` only seeds the accounts on the very first start. If no owner can sign
+in, engineering resets one on the VPS: in the live release folder,
+`docker compose exec dashboard python auth.py --set-password <login> --role owner`.
 
 ## 5a. The reverse proxy (engineering's own)
 
@@ -284,7 +287,7 @@ Code and settings on our side, none large:
 | Change a setting | Dashboard → Settings, or `docker compose exec agent python configure.py --set key=value` |
 | Calls in progress | Dashboard live call panel, or `docker compose exec agent python transcripts.py --list` |
 | Backup | `./backup.sh /var/backups/lspvoice 30` (nightly from root's crontab, as `/srv/lspvoice/current/backup.sh`) |
-| A dashboard password hash | `docker compose run --rm --no-deps dashboard python auth.py --hash` |
+| Dashboard accounts | Owners, on the Accounts page. Locked out: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |
 | Point the number here | `... exec agent python configure.py --public-url https://voice.example.com`, then `--update-number` |
 | Set the fallback | `... exec agent python configure.py --fallback-url <TwiML Bin URL>` |
 

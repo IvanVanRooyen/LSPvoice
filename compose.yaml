@@ -52,12 +52,12 @@ services:
       TZ: ${TZ:-Australia/Adelaide}
       LSPVOICE_AGENT_HEALTH: http://agent:8101/health
       LSPVOICE_EDITING: "off"   # knowledge/flows/scenarios are part of the image: edit on a PC, commit, rebuild
-      # Sign-in (see .env.example): one login:role:password entry per account, roles owner, admin
-      # and viewer. The dashboard reads these on startup; an account or password change needs
-      # `docker compose up -d --no-deps dashboard` to apply.
+      # Sign-in: accounts are managed on the dashboard's Accounts page and kept in the data folder
+      # (private/accounts.json); changes apply at once, without a restart.
       DASHBOARD_HOSTS: ${DASHBOARD_HOSTS:-localhost:8102,127.0.0.1:8102}
       DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET:?set DASHBOARD_SESSION_SECRET in .env (head -c 32 /dev/urandom | base64)}
-      DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:?set DASHBOARD_ACCOUNTS in .env (login:role:password, comma-separated)}
+      # Only for the first start: the accounts then live in the data folder, managed on the Accounts page.
+      DASHBOARD_ACCOUNTS: ${DASHBOARD_ACCOUNTS:-}
     # Published on the server's loopback only. Reach it through SSH or a reverse proxy in front.
     ports: ["127.0.0.1:8102:8102"]
     healthcheck:

@@ -15,7 +15,7 @@
 {%- endfor %}
 {%- endfor %}
 {%- if user %}
-<div class="who"><div><b>{{ user.login }}</b><span>{{ user.role }}</span></div><form method="post" action="/auth/logout">{{ token_field() }}<button class="ghost" type="submit">Sign out</button></form></div>
+<div class="who"><div><b>{{ user.login }}</b><span>{{ user.role }}</span><a href="/account/password">Change password</a></div><form method="post" action="/auth/logout">{{ token_field() }}<button class="ghost" type="submit">Sign out</button></form></div>
 {%- endif %}
 </aside>
 <main>{% block main %}{% endblock %}</main>

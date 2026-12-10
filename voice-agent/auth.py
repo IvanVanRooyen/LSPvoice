@@ -1,14 +1,18 @@
-"""Session authentication, role enforcement and audit logging for the dashboard.
+"""Session authentication, accounts, role enforcement and audit logging for the dashboard.
 
-Accounts come from `DASHBOARD_ACCOUNTS`: comma-separated `login:role:password` entries, for example
-`alex:owner:<password>,sam:admin:<password>,viewer:viewer:<password>`. Each login is a person or a
-shared login; its role is one of three levels:
-  owner   everything: settings, test runs and reviews (they cost money), editing, sign everyone out
+Accounts live in `accounts.json` in the private folder (the data folder, outside the image), managed by
+owners on the dashboard's Accounts page: add, change role, reset password, remove. Each login is a
+person or a shared login; its role is one of three levels:
+  owner   everything: settings, test runs and reviews (they cost money), editing, accounts
   admin   everything a viewer can, plus triage issues, review a single call, make test scenarios
   viewer  read every page except the technical documents
-Account names live only in `.env` on the server, never in the repository. The session cookie is
-signed with `DASHBOARD_SESSION_SECRET` and carries a generation number read from a file in the
-private folder: bumping the file (an owner action) invalidates every live cookie.
+Passwords are stored only as PBKDF2 hashes. Until `accounts.json` exists, the accounts come from
+`DASHBOARD_ACCOUNTS` in `.env` (`login:role:password`, comma-separated); the dashboard copies them into
+`accounts.json` when it starts (seed_accounts), after which `.env` no longer lists the accounts.
+A locked-out owner is recovered on the server: `python auth.py --set-password <login> [--role owner]`.
+Account names never go in the repository. The session cookie is signed with `DASHBOARD_SESSION_SECRET`
+and carries a generation number read from a file in the private folder: bumping the file (an owner
+action) invalidates every live cookie; a password reset invalidates that account's cookies.
 Host headers are checked against `DASHBOARD_HOSTS` (comma-separated, exact match).
 
 The audit log and the generation file live in the private folder with the other owner-only
@@ -46,6 +50,8 @@ from private_files import PRIVATE_DIR as _PRIVATE_DIR, restrict  # noqa: E402  (
 # Tests patch these to point into a temp folder.
 AUDIT_LOG = _PRIVATE_DIR / 'audit.jsonl'
 SESSION_GEN = _PRIVATE_DIR / 'session_generation'
+ACCOUNTS_FILE = _PRIVATE_DIR / 'accounts.json'
+PASSWORD_MIN = 12
 
 # IP -> [first_seen_monotonic, failures, locked_until_monotonic]; cleared on success.
 LOGIN_ATTEMPTS: dict = {}
@@ -88,17 +94,126 @@ def parse_accounts(value: str) -> dict:
     return accounts
 
 
-def read_config() -> AuthConfig:
-    """Load the auth config from environment variables. Raises ValueError if anything is missing."""
-    secret = os.environ.get('DASHBOARD_SESSION_SECRET', '').encode('utf-8')
-    if len(secret) < 16:
-        raise ValueError('DASHBOARD_SESSION_SECRET must be at least 16 bytes')
+def _env_accounts() -> dict:
     value = os.environ.get('DASHBOARD_ACCOUNTS', '')
     if not value.strip():
         legacy = [name for name in LEGACY_PASSWORD_VARS if os.environ.get(name)]
-        raise ValueError('DASHBOARD_ACCOUNTS must be set (login:role:password, comma-separated; roles owner, admin, viewer)'
+        raise ValueError('No dashboard accounts: set DASHBOARD_ACCOUNTS for the first start (login:role:password, '
+                         'comma-separated; roles owner, admin, viewer), or create an owner on the server with '
+                         'python auth.py --set-password <login> --role owner'
                          + (f'; {", ".join(legacy)} are no longer used' if legacy else ''))
-    accounts = parse_accounts(value)
+    return parse_accounts(value)
+
+
+def load_accounts() -> dict:
+    """login -> {'role', 'password', 'changed'}: from accounts.json once it exists, else from DASHBOARD_ACCOUNTS.
+    'changed' is when the password or role last changed (epoch seconds): older sessions of it are refused."""
+    if not ACCOUNTS_FILE.exists():
+        return {login: {**a, 'changed': 0} for login, a in _env_accounts().items()}
+    try:
+        stored = json.loads(ACCOUNTS_FILE.read_text(encoding='utf-8')).get('accounts', {})
+    except (OSError, ValueError, AttributeError) as error:
+        raise ValueError(f'accounts.json in the private folder could not be read ({type(error).__name__})')
+    accounts = {}
+    for login, account in stored.items():
+        if (not LOGIN_PATTERN.fullmatch(str(login)) or not isinstance(account, dict) or account.get('role') not in ROLES
+                or not str(account.get('password', '')).startswith(HASH_PREFIX + '.')):
+            raise ValueError(f'accounts.json: the entry for "{login}" is not valid')
+        accounts[login] = {'role': account['role'], 'password': account['password'], 'changed': int(account.get('changed', 0))}
+    if not any(a['role'] == 'owner' for a in accounts.values()):
+        raise ValueError('accounts.json has no owner: create one on the server with '
+                         'python auth.py --set-password <login> --role owner')
+    return accounts
+
+
+def save_accounts(accounts: dict) -> None:
+    """Write accounts.json atomically, owner-only. Only hashes are stored: a plain password (one still from
+    .env, on the first change made before the dashboard seeded the file) is hashed on the way."""
+    def stored(password):
+        return password if password.startswith(HASH_PREFIX + '.') else hash_password(password)
+    ACCOUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    body = {'accounts': {login: {'role': a['role'], 'password': stored(a['password']), 'changed': int(a.get('changed', 0))}
+                         for login, a in sorted(accounts.items())}}
+    temp = ACCOUNTS_FILE.with_name(ACCOUNTS_FILE.name + '.tmp')
+    temp.write_text(json.dumps(body, indent=2) + '\n', encoding='utf-8')
+    _owner_only(temp)
+    os.replace(temp, ACCOUNTS_FILE)
+
+
+def seed_accounts() -> bool:
+    """First start on this version: copy the .env accounts into accounts.json, with every password hashed
+    (a password stays the same; only how it is stored changes). True when it wrote the file."""
+    if ACCOUNTS_FILE.exists() or not os.environ.get('DASHBOARD_ACCOUNTS', '').strip():
+        return False
+    accounts = {login: {'role': a['role'], 'changed': 0,
+                        'password': a['password'] if a['password'].startswith(HASH_PREFIX + '.') else hash_password(a['password'])}
+                for login, a in _env_accounts().items()}
+    save_accounts(accounts)
+    audit('accounts_seeded', count=len(accounts))
+    return True
+
+
+def _check_new_password(password: str, again: str) -> None:
+    if password != again:
+        raise ValueError('The two passwords differ.')
+    if len(password) < PASSWORD_MIN:
+        raise ValueError(f'Passwords need at least {PASSWORD_MIN} characters.')
+
+
+def _owners_left(accounts: dict, without: str) -> int:
+    return sum(a['role'] == 'owner' for login, a in accounts.items() if login != without)
+
+
+def add_account(login: str, role: str, password: str, again: str) -> None:
+    login = (login or '').strip().lower()
+    if not LOGIN_PATTERN.fullmatch(login):
+        raise ValueError('Usernames are lowercase letters, digits, dots, dashes and underscores (up to 32).')
+    if role not in ROLES:
+        raise ValueError('Choose a role.')
+    accounts = load_accounts()
+    if login in accounts:
+        raise ValueError(f'{login} already has an account.')
+    _check_new_password(password, again)
+    accounts[login] = {'role': role, 'password': hash_password(password), 'changed': int(time.time())}
+    save_accounts(accounts)
+
+
+def set_role(login: str, role: str) -> None:
+    accounts = load_accounts()
+    if login not in accounts or role not in ROLES:
+        raise ValueError('No such account or role.')
+    if accounts[login]['role'] == 'owner' and role != 'owner' and not _owners_left(accounts, login):
+        raise ValueError(f'{login} is the only owner: make someone else an owner first.')
+    accounts[login] = {**accounts[login], 'role': role, 'changed': int(time.time())}
+    save_accounts(accounts)
+
+
+def set_password(login: str, password: str, again: str) -> None:
+    """A new password for an account; its existing sessions end (an owner's reset, or the person's own change)."""
+    accounts = load_accounts()
+    if login not in accounts:
+        raise ValueError('No such account.')
+    _check_new_password(password, again)
+    accounts[login] = {**accounts[login], 'password': hash_password(password), 'changed': int(time.time())}
+    save_accounts(accounts)
+
+
+def remove_account(login: str) -> None:
+    accounts = load_accounts()
+    if login not in accounts:
+        raise ValueError('No such account.')
+    if accounts[login]['role'] == 'owner' and not _owners_left(accounts, login):
+        raise ValueError(f'{login} is the only owner and can\'t be removed.')
+    del accounts[login]
+    save_accounts(accounts)
+
+
+def read_config() -> AuthConfig:
+    """Load the auth config (accounts, secret, hosts). Raises ValueError if anything is missing."""
+    secret = os.environ.get('DASHBOARD_SESSION_SECRET', '').encode('utf-8')
+    if len(secret) < 16:
+        raise ValueError('DASHBOARD_SESSION_SECRET must be at least 16 bytes')
+    accounts = load_accounts()
     hosts = {h.strip() for h in os.environ.get('DASHBOARD_HOSTS', '').split(',') if h.strip()}
     if not hosts:
         raise ValueError('DASHBOARD_HOSTS must be set (comma-separated list of allowed Host headers)')
@@ -147,7 +262,9 @@ def read_cookie(cfg: AuthConfig, value: str, generation: int, now: Optional[floa
     if int(data.get('exp', 0)) <= now:
         return None
     login = data.get('login')
-    if not isinstance(login, str) or login not in cfg.accounts:  # e.g. an account since removed from .env
+    if not isinstance(login, str) or login not in cfg.accounts:  # e.g. an account since removed
+        return None
+    if int(data.get('iat', 0)) < int(cfg.accounts[login].get('changed', 0)):  # signed in before a reset or role change
         return None
     return login
 
@@ -295,12 +412,44 @@ def requires(role: str):
     return Depends(dep)
 
 
-if __name__ == '__main__':  # python auth.py --hash: a password hash for DASHBOARD_ACCOUNTS
-    if sys.argv[1:] == ['--hash']:
-        import getpass
+def _main(argv):
+    """python auth.py --set-password <login> [--role owner|admin|viewer]: set (or create) an account in
+    accounts.json on the server, e.g. when no owner can sign in. python auth.py --hash: just print a hash."""
+    import getpass
+    if argv == ['--hash']:
         first = getpass.getpass('Password for the dashboard account (hidden): ')
-        if len(first) < 12 or first != getpass.getpass('Again: '):
-            raise SystemExit('Not hashed: the two entries differ, or the password is shorter than 12 characters.')
+        if len(first) < PASSWORD_MIN or first != getpass.getpass('Again: '):
+            raise SystemExit(f'Not hashed: the two entries differ, or the password is shorter than {PASSWORD_MIN} characters.')
         print(hash_password(first))
-    else:
-        raise SystemExit('Usage: python auth.py --hash')
+        return
+    if len(argv) in (2, 4) and argv[0] == '--set-password' and (len(argv) == 2 or argv[2] == '--role'):
+        login, role = argv[1].strip().lower(), (argv[3] if len(argv) == 4 else None)
+        seed_accounts()
+        try:
+            accounts = load_accounts() if ACCOUNTS_FILE.exists() else {}
+        except ValueError:  # e.g. no owner left: this command is how one is made
+            accounts = {}
+        password = getpass.getpass(f'New password for {login} (hidden): ')
+        again = getpass.getpass('Again: ')
+        try:
+            if login in accounts:
+                set_password(login, password, again)
+                if role:
+                    set_role(login, role)
+            else:
+                _check_new_password(password, again)
+                if not LOGIN_PATTERN.fullmatch(login) or (role or 'owner') not in ROLES:
+                    raise ValueError('Not a valid login or role.')
+                stored = json.loads(ACCOUNTS_FILE.read_text(encoding='utf-8')).get('accounts', {}) if ACCOUNTS_FILE.exists() else {}
+                stored[login] = {'role': role or 'owner', 'password': hash_password(password), 'changed': int(time.time())}
+                save_accounts({k: {**v, 'changed': int(v.get('changed', 0))} for k, v in stored.items()})
+        except ValueError as error:
+            raise SystemExit(f'Not changed: {error}')
+        audit('account_set_on_server', login=login, role=role or '')
+        print(f'Saved {login}. It applies to the next sign-in; no restart needed.')
+        return
+    raise SystemExit('Usage: python auth.py --set-password <login> [--role owner|admin|viewer]  |  python auth.py --hash')
+
+
+if __name__ == '__main__':
+    _main(sys.argv[1:])

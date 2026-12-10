@@ -4,12 +4,13 @@ knowledge, documentation and settings.
     python dashboard.py            opens http://127.0.0.1:8102 in your browser
 
 The dashboard accepts only the Host headers listed in `DASHBOARD_HOSTS`, requires a signed
-session cookie (login from `/login`, accounts in `DASHBOARD_ACCOUNTS`, roles owner, admin and
+session cookie (login from `/login`, accounts in accounts.json, managed on the Accounts page, roles owner, admin and
 viewer: see auth.py) and keeps the
 per-form token that each action verifies. It never shows credentials. Transcripts, reports and
 reviews come from the private folder.
 """
 import asyncio
+from contextlib import suppress
 from datetime import datetime
 import hashlib
 from html import escape
@@ -102,7 +103,7 @@ async def host_and_session(request, call_next):
     cookie_value = request.cookies.get(auth.SESSION_COOKIE, '')
     login = auth.read_cookie(auth_cfg, cookie_value, auth.current_generation()) if cookie_value else None
     request.state.login = login or ''
-    request.state.role = auth_cfg.role_of(login)  # owner, admin or viewer, from DASHBOARD_ACCOUNTS
+    request.state.role = auth_cfg.role_of(login)  # owner, admin or viewer, from the accounts
     token = _current_user.set((request.state.login, request.state.role))
     try:
         if request.url.path in PUBLIC_PATHS or request.url.path.startswith('/static/'):
@@ -142,11 +143,20 @@ async def login_page(request: Request, next: str = '/'):
     return _login_html('', _safe_next(next))
 
 
+def _is_https(request):
+    """Whether the browser reached us over HTTPS (directly, or through a proxy that says so). The session
+    cookie is Secure only then. Production, 10 Dec 2026: the dashboard at http://<VPN address>:8102 got a
+    Secure cookie, which browsers drop on plain HTTP (except localhost), so every sign-in landed back on
+    the login page with no error."""
+    return (request.url.scheme == 'https'
+            or request.headers.get('x-forwarded-proto', '').split(',')[0].strip().lower() == 'https')
+
+
 @app.post('/auth/login')
 async def auth_login(request: Request, login: str = Form(''), password: str = Form(''), next: str = Form('/')):
     ip = auth.client_ip(request)
     safe_next = _safe_next(next)
-    login = login.strip().lower()  # logins are lowercase in DASHBOARD_ACCOUNTS; "Admin" signs in as admin
+    login = login.strip().lower()  # logins are stored lowercase; "Admin" signs in as admin
     if not auth.rate_limit_allowed(ip):
         auth.audit('login_rate_limited', login=login, ip=ip)
         return _login_html('Too many attempts. Try again in a minute.', safe_next, status=429)
@@ -159,13 +169,8 @@ async def auth_login(request: Request, login: str = Form(''), password: str = Fo
         cookie_value = auth.sign_cookie(cfg, login, auth.current_generation())
         auth.audit('login_ok', login=login, ip=ip)
         response = RedirectResponse(safe_next, status_code=303)
-        # Secure only over HTTPS (directly, or through a proxy that says so). Production, 10 Dec 2026: the
-        # dashboard at http://<VPN address>:8102 got a Secure cookie, which browsers drop on plain HTTP
-        # (except localhost), so every sign-in landed back on the login page with no error.
-        https = (request.url.scheme == 'https'
-                 or request.headers.get('x-forwarded-proto', '').split(',')[0].strip().lower() == 'https')
         response.set_cookie(auth.SESSION_COOKIE, cookie_value, max_age=auth.SESSION_SECONDS,
-                            httponly=True, secure=https, samesite='lax', path='/')
+                            httponly=True, secure=_is_https(request), samesite='lax', path='/')
         return response
     auth.rate_limit_record(ip, success=False)
     auth.audit('login_failed', login=login, ip=ip)
@@ -2103,18 +2108,108 @@ async def scenarios_page(tag: str = '', q: str = ''):
                 tags=tags, shown=cards, total=len(scenarios))
 
 
-@app.get('/admin', dependencies=[auth.requires('owner')])
-async def admin_page(request: Request):
+@app.on_event('startup')
+async def seed_accounts():
+    """First start on this version: the .env accounts become accounts.json, managed on the Accounts page."""
+    with suppress(OSError, ValueError):
+        auth.seed_accounts()
+
+
+# Results of an account change, shown on the Accounts page (codes, so no free text goes through the URL).
+ACCOUNT_DONE = {'added': 'Account added.', 'role': 'Role changed. That person is signed out and signs in again.',
+                'password': 'Password reset. That person is signed out and signs in with the new password.',
+                'removed': 'Account removed. That person is signed out.'}
+
+
+def admin_view(request, error='', done='', status_code=200):
     audit_entries = auth.recent_audit(200)
-    generation = auth.current_generation()
     entries = []
     for entry in reversed(audit_entries):
         detail = {k: v for k, v in entry.items() if k not in ('at', 'login', 'ip', 'action')}
         entries.append({'at': entry.get('at', ''), 'login': entry.get('login', ''), 'action': entry.get('action', ''),
                         'detail': json.dumps(detail, ensure_ascii=False) if detail else '', 'ip': entry.get('ip', '')})
-    accounts = [{'login': login, 'role': auth.ROLE_LABELS[a['role']]}
-                for login, a in sorted(auth.read_config().accounts.items(), key=lambda x: (-auth.ROLE_RANK[x[1]['role']], x[0]))]
-    return view('pages/admin.html', 'Accounts', '/admin', generation=generation, entries=entries, accounts=accounts)
+    accounts = [{'login': login, 'role': a['role'], 'label': auth.ROLE_LABELS[a['role']], 'me': login == request.state.login}
+                for login, a in sorted(auth.load_accounts().items(), key=lambda x: (-auth.ROLE_RANK[x[1]['role']], x[0]))]
+    return view('pages/admin.html', 'Accounts', '/admin', status_code=status_code, generation=auth.current_generation(),
+                entries=entries, accounts=accounts, roles=[(r, auth.ROLE_LABELS[r]) for r in auth.ROLES],
+                stored=auth.ACCOUNTS_FILE.exists(), error=error, done=ACCOUNT_DONE.get(done, ''),
+                password_min=auth.PASSWORD_MIN)
+
+
+@app.get('/admin', dependencies=[auth.requires('owner')])
+async def admin_page(request: Request, done: str = ''):
+    return admin_view(request, done=done)
+
+
+async def _account_change(request, token, action, change, **detail):
+    """Run one account change for an owner: audited, then back to the Accounts page (or the error on it)."""
+    check_token(token)
+    try:
+        change()
+    except ValueError as error:
+        return admin_view(request, error=str(error), status_code=400)
+    auth.audit(f'account_{action}', login=request.state.login, ip=auth.client_ip(request), **detail)
+    return RedirectResponse(f'/admin?done={action}', status_code=303)
+
+
+@app.post('/admin/accounts/add', dependencies=[auth.requires('owner')])
+async def account_add(request: Request, token: str = Form(''), login: str = Form(''), role: str = Form(''),
+                      password: str = Form(''), again: str = Form('')):
+    account = login.strip().lower()
+    return await _account_change(request, token, 'added', lambda: auth.add_account(account, role, password, again),
+                                 account=account, role=role)
+
+
+@app.post('/admin/accounts/role', dependencies=[auth.requires('owner')])
+async def account_role(request: Request, token: str = Form(''), login: str = Form(''), role: str = Form('')):
+    return await _account_change(request, token, 'role', lambda: auth.set_role(login, role), account=login, role=role)
+
+
+@app.post('/admin/accounts/password', dependencies=[auth.requires('owner')])
+async def account_password(request: Request, token: str = Form(''), login: str = Form(''),
+                           password: str = Form(''), again: str = Form('')):
+    return await _account_change(request, token, 'password', lambda: auth.set_password(login, password, again),
+                                 account=login)
+
+
+@app.post('/admin/accounts/remove', dependencies=[auth.requires('owner')])
+async def account_remove(request: Request, token: str = Form(''), login: str = Form('')):
+    return await _account_change(request, token, 'removed', lambda: auth.remove_account(login), account=login)
+
+
+@app.get('/account/password')
+async def own_password_page(request: Request, done: str = ''):
+    return view('pages/own_password.html', 'Change password', '', error='', done=done == 'yes',
+                password_min=auth.PASSWORD_MIN)
+
+
+@app.post('/account/password')
+async def own_password(request: Request, token: str = Form(''), current: str = Form(''), password: str = Form(''),
+                       again: str = Form('')):
+    """Anyone signed in changes their own password; their other sessions end, this one carries on."""
+    check_token(token)
+    ip, login = auth.client_ip(request), request.state.login
+    if not auth.rate_limit_allowed(ip):
+        return view('pages/own_password.html', 'Change password', '', status_code=429,
+                    error='Too many attempts. Try again in a minute.', done=False, password_min=auth.PASSWORD_MIN)
+    error = ''
+    if not auth.check_password(auth.read_config(), login, current):
+        auth.rate_limit_record(ip, success=False)
+        error = 'Your current password is not right.'
+    else:
+        try:
+            auth.set_password(login, password, again)
+        except ValueError as problem:
+            error = str(problem)
+    if error:
+        return view('pages/own_password.html', 'Change password', '', status_code=400, error=error, done=False,
+                    password_min=auth.PASSWORD_MIN)
+    auth.audit('own_password_changed', login=login, ip=ip)
+    response = RedirectResponse('/account/password?done=yes', status_code=303)
+    cfg = auth.read_config()
+    response.set_cookie(auth.SESSION_COOKIE, auth.sign_cookie(cfg, login, auth.current_generation()),
+                        max_age=auth.SESSION_SECONDS, httponly=True, secure=_is_https(request), samesite='lax', path='/')
+    return response
 
 
 @app.post('/admin/invalidate-sessions', dependencies=[auth.requires('owner')])

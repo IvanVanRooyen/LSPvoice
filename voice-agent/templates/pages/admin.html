@@ -1,17 +1,45 @@
-{#- Owner only: the accounts, signing everyone out, and the audit log. -#}
+{#- Owner only: the accounts (add, role, reset password, remove), signing everyone out, and the audit log. -#}
 {% extends "base.html" %}
 {%- block main -%}
 <h1>Accounts</h1>
+{%- if error %}<div class="notice live">{{ error }}</div>{% endif %}
+{%- if done %}<div class="notice">{{ done }}</div>{% endif %}
     <h2>Logins</h2>
-    <table><tr><th>Username</th><th>Role</th></tr>
+    <table><tr><th>Username</th><th>Role</th><th>Reset password</th><th></th></tr>
 {%- for a in accounts %}
-      <tr><td>{{ a['login'] }}</td><td>{{ a['role'] }}</td></tr>
+      <tr><td>{{ a['login'] }}{% if a['me'] %} <span class="muted">(you)</span>{% endif %}</td>
+        <td><form method="post" action="/admin/accounts/role" class="toolbar" style="margin:0">{{ token_field() }}
+          <input type="hidden" name="login" value="{{ a['login'] }}">
+          <select name="role" aria-label="Role for {{ a['login'] }}">{% for value, text in roles %}<option value="{{ value }}" {{ 'selected' if value == a['role'] else '' }}>{{ text }}</option>{% endfor %}</select>
+          <button class="ghost">Change</button></form></td>
+        <td><form method="post" action="/admin/accounts/password" class="toolbar" style="margin:0" autocomplete="off">{{ token_field() }}
+          <input type="hidden" name="login" value="{{ a['login'] }}">
+          <input name="password" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password for {{ a['login'] }}" required>
+          <input name="again" type="password" autocomplete="new-password" placeholder="Again" aria-label="New password again" required>
+          <button class="ghost">Reset</button></form></td>
+        <td><form method="post" action="/admin/accounts/remove" class="inline"
+          onsubmit="return confirm('Remove {{ a['login'] }}? They are signed out and can no longer sign in.');">{{ token_field() }}
+          <input type="hidden" name="login" value="{{ a['login'] }}"><button class="ghost">Remove</button></form></td></tr>
 {%- endfor %}
     </table>
     <p class="muted">Viewer: reads every page except the technical documents. Admin: also triages issues, reviews a
-    single call and makes test scenarios. Owner: everything, including settings, test runs and reviews, and this page.</p>
-    <p class="muted">Accounts and passwords are set in <code>DASHBOARD_ACCOUNTS</code> in <code>.env</code> on the server
-    (<code>login:role:password</code>, comma-separated); restart the dashboard after a change.</p>
+    single call and makes test scenarios. Owner: everything, including settings, test runs and reviews, and this page.
+    A role change, password reset or removal signs that person out. There is always at least one owner.</p>
+
+    <h2>Add a person</h2>
+    <form method="post" action="/admin/accounts/add" class="toolbar" autocomplete="off">{{ token_field() }}
+      <label>Username<input name="login" autocomplete="off" required pattern="[a-z0-9][a-z0-9._\-]{0,31}"
+        title="Lowercase letters, digits, dots, dashes and underscores"></label>
+      <label>Role<select name="role">{% for value, text in roles %}<option value="{{ value }}" {{ 'selected' if value == 'viewer' else '' }}>{{ text }}</option>{% endfor %}</select></label>
+      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="{{ password_min }}" required></label>
+      <label>Again<input name="again" type="password" autocomplete="new-password" minlength="{{ password_min }}" required></label>
+      <button>Add</button></form>
+    <p class="muted">Passwords need at least {{ password_min }} characters and are stored only as a hash. Give the
+    password to the person privately (for example through Vaultwarden); they can change it themselves under
+    <a href="/account/password">Change password</a>.
+{%- if not stored %} These accounts still come from <code>DASHBOARD_ACCOUNTS</code> in <code>.env</code>; the first
+    change here moves them into the data folder, and from then on they are managed only on this page.{% endif %}</p>
+
     <h2>Sessions</h2>
     <p>Current session generation: <code>{{ generation }}</code>. All live cookies carry this number;
     bumping it signs everyone out, including you.</p>
