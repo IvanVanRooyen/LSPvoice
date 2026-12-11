@@ -3,7 +3,8 @@
 #
 # Run it from an unpacked release (the folder lspvoice-<commit>/ from lspvoice-<commit>.zip), usually
 # under /srv/lspvoice/releases/. No git or registry is needed. Steps (DEPLOY.md has the whole runbook):
-# 1. Links .env here to the settings kept outside the releases (/srv/lspvoice/.env, or $LSPVOICE_HOME/.env)
+# 1. Links .env here to the settings kept outside the releases (<home>/.env: the folder holding releases/,
+#    e.g. /srv/lspvoice or /opt/lspvoice; or $LSPVOICE_HOME)
 #    and checks the data folder it names.
 # 2. Builds the image lspvoice:<commit> from this folder while calls carry on.
 # 3. Drains the running agent: from now on new calls get Twilio's fallback message (the agent answers
@@ -11,7 +12,7 @@
 # 4. Waits until no call is in progress and nobody is in the queue (up to WAIT_MINUTES, default 30).
 #    --force skips the wait, e.g. to roll back a broken release; calls in progress are cut.
 # 5. Starts agent and dashboard on the new image, checks them (and the public path, if VOICE_PUBLIC_URL
-#    is set), and points /srv/lspvoice/current at this folder.
+#    is set), and points <home>/current at this folder.
 # Rolling back is the same command in the previous release's folder (printed at the end): its image is
 # still on the VPS, so nothing is rebuilt.
 set -euo pipefail
@@ -19,9 +20,14 @@ set -euo pipefail
 FORCE=0
 if [ "${1:-}" = "--force" ]; then FORCE=1; shift; fi
 WAIT_MINUTES="${WAIT_MINUTES:-30}"
-HOME_DIR="${LSPVOICE_HOME:-/srv/lspvoice}"
 cd "$(dirname "$0")"
 HERE="$(pwd)"
+# The folder holding .env, data/ and releases/: LSPVOICE_HOME if set; else the one this release sits in
+# (<home>/releases/lspvoice-<commit>) when it has a .env, as with /opt/lspvoice; else /srv/lspvoice.
+PARENT="$(dirname "$(dirname "$HERE")")"
+if [ -n "${LSPVOICE_HOME:-}" ]; then HOME_DIR="$LSPVOICE_HOME"
+elif [ -f "$PARENT/.env" ]; then HOME_DIR="$PARENT"
+else HOME_DIR=/srv/lspvoice; fi
 RELEASE="$(cut -c1-7 VERSION)"
 case "$RELEASE" in *[!0-9a-f]*|'') echo "VERSION is not a release commit: deploy from a release zip, not a checkout."; exit 1;; esac
 

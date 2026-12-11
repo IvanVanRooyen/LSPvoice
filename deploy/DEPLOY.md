@@ -14,8 +14,9 @@ tools are needed. The full design and its reasons are in `docs/production.md`.
 
 ## Layout on the VPS
 
-Everything lives under `/srv/lspvoice` (another place works: set `LSPVOICE_HOME` when running
-`deploy.sh`, and use that path below):
+Everything lives under one folder, `/srv/lspvoice` in this runbook. Another place works the same,
+for example `/opt/lspvoice`: `deploy.sh` uses the folder its release sits in (`<folder>/releases/...`),
+so use that path wherever this runbook says `/srv/lspvoice`:
 
 ```
 /srv/lspvoice/
