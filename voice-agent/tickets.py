@@ -76,6 +76,13 @@ def problems(args):
     return None
 
 
+# Project lead, 11 Dec 2026 (a caller's ticket created a Zoho contact with their name and number): every ticket's
+# contact is LSPvoice and its account is the hospital's; the caller's details stay inside the ticket. zoho_desk.py
+# uses the configured LSPvoice contact ID and the hospital's account ID; this name is used only until the contact
+# ID is set. '_hospital' tells it which account, and is never sent.
+TICKET_CONTACT = {'lastName': 'LSPvoice'}
+
+
 def build_body(args, phone, call_sid, location, subject_prefix):
     """Zoho Desk ticket body. Description is escaped HTML (Desk renders rich text)."""
     clean = {k: ' '.join(str(args.get(k, '')).split())[:LIMITS[k]] for k in FREE_TEXT}
@@ -99,7 +106,8 @@ def build_body(args, phone, call_sid, location, subject_prefix):
     body = {
         'subject': f"{subject_prefix}{clean['hospital']} {place}: {clean['issue_summary']}"[:250],
         'description': '<br>'.join(f'<b>{escape(k)}:</b> {escape(v)}' for k, v in lines),
-        'contact': {'lastName': clean['caller_name'], 'phone': phone},
+        'contact': dict(TICKET_CONTACT),
+        '_hospital': clean['hospital'],  # read and removed by zoho_desk.create_ticket, never sent
         'phone': phone,
         'channel': 'Phone',
     }
@@ -121,7 +129,8 @@ def callback_body(phone, waited, hospital, call_sid, subject_prefix):
     return {
         'subject': f'{subject_prefix}Callback request from the call queue'[:250],
         'description': '<br>'.join(f'<b>{escape(k)}:</b> {escape(v)}' for k, v in lines),
-        'contact': {'lastName': 'Callback request', 'phone': phone},
+        'contact': dict(TICKET_CONTACT),
+        '_hospital': hospital or '',
         'phone': phone,
         'channel': 'Phone',
         'priority': 'High',

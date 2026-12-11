@@ -126,7 +126,7 @@ class TicketRuleTests(unittest.TestCase):
         self.assertTrue(body['subject'].startswith('[TEST] RAH 7G13101:'))
         self.assertNotIn('<script>', body['description']); self.assertIn('&lt;script&gt;', body['description'])
         self.assertIn('Verified in inventory: Royal Adelaide Hospital, ward 7G', body['description'])
-        self.assertEqual(body['priority'], 'High'); self.assertEqual(body['contact'], {'lastName': 'Alex Test', 'phone': '+61412345678'})
+        self.assertEqual(body['priority'], 'High'); self.assertEqual(body['contact'], {'lastName': 'LSPvoice'})  # never the caller
         self.assertNotIn('departmentId', body)  # always added from config by the client
         unverified = tickets.build_body(GOOD, '+61412345678', 'CA1', {'device_found': False}, '')
         self.assertIn('NOT verified', unverified['description']); self.assertNotIn('priority', unverified)
@@ -222,6 +222,41 @@ class ZohoClientTests(unittest.TestCase):
         self.assertEqual(ticket.get_header('Orgid'), '675072785')
         self.assertEqual(json.loads(ticket.data)['departmentId'], '320665000000006907')
         self.assertEqual(len(opener.requests), 3)  # one token request for two tickets
+
+    def test_tickets_go_to_the_hospital_account_with_the_lspvoice_contact(self):
+        # Project lead, 11 Dec 2026: a caller's ticket created a Zoho contact with their name and number. Each ticket's
+        # account is now the hospital's and its contact is LSPvoice; the caller's details stay inside the ticket.
+        body = tickets.build_body({**GOOD, 'hospital': 'Royal North Shore Hospital'}, '+61412345678', 'CA1', None, '')
+        callback = tickets.callback_body('+61412345678', 65, 'Royal North Shore Hospital', 'CA2', '')
+        for b in (body, callback):
+            self.assertEqual(b['contact'], {'lastName': 'LSPvoice'})
+        self.assertIn('Alex Test', body['description']); self.assertEqual(body['phone'], '+61412345678')  # in the ticket
+        from zoho_desk import save_ids
+        with redirect_stdout(io.StringIO()):
+            save_ids(ZohoDesk(self.path, FakeOpener()), contact_id='445566000000123')
+            save_ids(ZohoDesk(self.path, FakeOpener()), account=(' royal north shore  Hospital', '778899000000456'))
+            with self.assertRaises(ZohoError):
+                save_ids(ZohoDesk(self.path, FakeOpener()), contact_id='not-a-number')
+        self.assertTrue(__import__('private_files').is_private(self.path))
+        opener = FakeOpener({'access_token': 't', 'expires_in': 3600}, {'id': '1', 'ticketNumber': '101'},
+                            {'id': '2', 'ticketNumber': '102'}, {'id': '3', 'ticketNumber': '103'})
+        desk = ZohoDesk(self.path, opener)
+        desk.create_ticket(body); desk.create_ticket(callback)
+        desk.create_ticket(tickets.build_body({**GOOD, 'hospital': 'Royal Adelaide Hospital'}, '+61412345678', 'CA3', None, ''))
+        sent = [json.loads(r.data) for r in opener.requests[1:]]
+        self.assertEqual([s['contactId'] for s in sent], ['445566000000123'] * 3)  # always the LSPvoice contact
+        self.assertEqual([s.get('accountId') for s in sent], ['778899000000456', '778899000000456', None])  # no account set
+        for s in sent:
+            self.assertNotIn('contact', s); self.assertNotIn('_hospital', s)  # the hint stays local
+        self.assertIn('Alex Test', sent[0]['description'])
+
+    def test_before_the_ids_are_set_the_contact_is_named_lspvoice(self):
+        opener = FakeOpener({'access_token': 't'}, {'id': '1', 'ticketNumber': '101'})
+        ZohoDesk(self.path, opener).create_ticket(
+            tickets.build_body({**GOOD, 'hospital': 'Royal North Shore Hospital'}, '+61412345678', 'CA1', None, ''))
+        sent = json.loads(opener.requests[1].data)
+        self.assertEqual(sent['contact'], {'lastName': 'LSPvoice'})  # never the caller's name or number
+        self.assertNotIn('contactId', sent); self.assertNotIn('accountId', sent); self.assertNotIn('_hospital', sent)
 
     def test_errors_say_whether_the_ticket_may_exist(self):
         refused = HTTPError('https://desk.zoho.com/api/v1/tickets', 422, 'bad', {}, io.BytesIO(b'{"errorCode":"INVALID_DATA"}'))

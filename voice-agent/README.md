@@ -40,7 +40,9 @@ winget install --id Cloudflare.cloudflared          # tunnel for the pilot
 ```
 
 Also needed in the private folder: `lspcare-inventory.json` and, for tickets, `zoho-desk.json`
-(`..\scripts\setup_zoho_desk.py --configure`, then `--check`).
+(`..\scripts\setup_zoho_desk.py --configure`, then `--check`). Every ticket's contact is LSPvoice and its account
+is the hospital's, never a contact made from the caller: `python zoho_desk.py --set-contact <contact ID>`, then
+`--set-account "<hospital name>" <account ID>`.
 
 ## Run
 

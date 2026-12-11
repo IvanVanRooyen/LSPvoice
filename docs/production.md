@@ -291,6 +291,7 @@ Code and settings on our side, none large:
 | Dashboard accounts | Owners, on the Accounts page. Locked out: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |
 | Point the number here | `docker compose exec agent python configure.py --update-number` (uses `VOICE_PUBLIC_URL` from `.env`) |
 | Set the fallback | `... exec agent python configure.py --fallback-url <TwiML Bin URL>` |
+| Zoho contact and accounts for tickets | Every ticket's contact is LSPvoice and its account is the hospital's (never a contact made from the caller): `docker compose exec agent python zoho_desk.py --set-contact <LSPvoice contact ID>` and `--set-account "Royal North Shore Hospital" <account ID>`; `zoho_desk.py --check` lists them |
 
 ## 10. Questions for engineering
 
