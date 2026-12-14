@@ -62,8 +62,9 @@ def flow_specs(flows):
     ]
 
 
-def specs(guide_ids, search=False, tickets=True, feedback=False, flows=None):
-    """flows: flow definitions; when given, tickets are only logged through a flow (no create_ticket tool)."""
+def specs(guide_ids, search=False, tickets=True, feedback=False, flows=None, transfer=False):
+    """flows: flow definitions; when given, tickets are only logged through a flow (no create_ticket tool).
+    transfer: offer transfer_to_support (transfers on, a number set, within support hours; decided per call)."""
     if flows:
         tickets = False
     found = [
@@ -75,6 +76,13 @@ def specs(guide_ids, search=False, tickets=True, feedback=False, flows=None):
          'description': 'End the call: reason clinical for a clinical redirect, goodbye when the caller is done.',
          'parameters': _object({'reason': _string(enum=['clinical', 'goodbye'])})},
     ]
+    if transfer:
+        found.append({
+            'name': 'transfer_to_support',
+            'description': ('Put the caller through to the support team, only after they explicitly asked for a '
+                            'person and said yes to being put through. Ends your part of the call.'),
+            'parameters': _object({'summary': _string(
+                'For the staff member who answers: hospital, ward and bed if known, and the problem, under 25 words.')})})
     if guide_ids:
         found.append({
             'name': 'get_guide',

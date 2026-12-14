@@ -37,6 +37,13 @@ SETTINGS = {
     'terminal': {'lspc15mf', 'ask'},  # every screen is this model, or work it out from the caller
     'say_voice': None,
     'ticket_subject_prefix': None,
+    # Transfer to the support line when a caller explicitly asks for a person (CEO, 13 Dec 2026).
+    'transfer': {'on', 'off'},
+    'transfer_number': None,  # an Australian number (normalised to +61...); kept here, never in the repository
+    'transfer_hours': {'business', 'always'},  # business = 8:30 am to 5 pm Brisbane time, Monday to Friday
+    'transfer_ring_seconds': None,  # how long the support line rings before the caller gets a callback (10-60)
+    'transfer_whisper': {'on', 'off'},  # a short summary played to the staff member before connecting
+    'transfer_caller_id': {'caller', 'ours'},  # the number the support phone shows
     'voice': None, 'ttsProvider': {'ElevenLabs', 'Google', 'Amazon'}, 'language': None, 'hints': None,
     'echoPromptFiltering': {'true', 'false'}, 'welcomeGreetingInterruptible': {'none', 'dtmf', 'speech', 'any'},
     'interruptSensitivity': {'high', 'medium', 'low'}, 'ignoreBackchannel': {'true', 'false'},
@@ -47,7 +54,18 @@ SETTINGS = {
 # Twilio ConversationRelay's documented ranges: a value outside them would make the call fail to start.
 RANGES = {'speechTimeout': (600, 5000, int, {'auto'}), 'turnMinSilence': (100, 2000, int, set()),
           'eotThreshold': (0.5, 0.9, float, set()),
-          'max_calls': (1, 20, int, set())}  # ours, not Twilio's: calls taken at once
+          'max_calls': (1, 20, int, set()),  # ours, not Twilio's: calls taken at once
+          'transfer_ring_seconds': (10, 60, int, set())}
+
+
+def au_number(value):
+    """An Australian phone number as +61 and 9 digits (0x xxxx xxxx, +61 x xxxx xxxx, spaces allowed), else None."""
+    digits = ''.join(ch for ch in str(value) if ch.isdigit() or ch == '+')
+    if digits.startswith('+61') and len(digits) == 12 and digits[3] != '0':
+        return digits
+    if digits.startswith('0') and len(digits) == 10 and digits[1] != '0':
+        return '+61' + digits[1:]
+    return None
 
 
 def check_range(key, value):
@@ -78,6 +96,11 @@ def apply_setting(config, pair):
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError('display_timezone must be a time zone name such as Australia/Brisbane or Australia/Sydney')
+    if key == 'transfer_number':
+        number = au_number(value)
+        if not number:
+            raise ValueError('transfer_number must be an Australian phone number, for example 07 5550 1234 or 0491 570 156')
+        value = number
     config[key] = value
     print(f'{key} set to {value!r}.')
 

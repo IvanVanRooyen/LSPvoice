@@ -158,6 +158,9 @@ async def reply(cfg, system, history, tool_specs, run_tool, on_text, on_usage=No
                     continue
                 if block.name == 'finish_call':
                     return 'finish', block.input['reason']
+                if block.name == 'transfer_to_support':  # records the summary, then ends the AI's part of the call
+                    await run_tool(block.name, block.input)
+                    return 'finish', 'transfer'
                 results.append({'type': 'tool_result', 'tool_use_id': block.id,
                                 'content': json.dumps(await run_tool(block.name, block.input))})
             # After the tools ran, so a holding line said while one ran (the ticket line) is included.

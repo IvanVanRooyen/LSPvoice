@@ -543,6 +543,8 @@ def transcript_parts(records):
             out.append({'kind': kind, 'text': r.get('text')})
         elif kind == 'closed':
             out.append({'kind': kind, 'text': r.get('reason') or 'caller hung up'})
+        elif kind == 'transfer':  # the support line's outcome, after the AI's part of the call
+            out.append({'kind': kind, 'text': transcripts.format_event(r).split('│', 1)[-1].strip()})
     return out
 
 
@@ -1222,11 +1224,26 @@ SETTING_INFO = {
                        'with turn detection on.', "Twilio's default (300)"),
     'eotThreshold': ('Voice and speech', 'How sure the turn model must be', '0.5 to 0.9: higher waits longer before '
                      'deciding the caller has finished.', "Twilio's default (0.8)"),
+    'transfer': ('Transfer to support', 'Transfer to a person', 'on = when a caller explicitly asks for a person, the '
+                 'assistant offers to put them through to the support number below, within support hours; off = it '
+                 'offers a ticket instead.', 'off'),
+    'transfer_number': ('Transfer to support', 'Support number', 'The number transfers ring, for example the support '
+                        'team\'s direct line, or your own mobile while testing. Never the number callers dial to reach '
+                        'the assistant.', ''),
+    'transfer_hours': ('Transfer to support', 'When to transfer', 'business = 8:30 am to 5 pm Brisbane time, Monday to '
+                       'Friday (outside them the assistant offers a ticket or a callback); always = at any time, for testing.',
+                       'business'),
+    'transfer_ring_seconds': ('Transfer to support', 'Ring for', 'Seconds the support number rings (10 to 60) before the '
+                              'caller is told nobody is free and a callback ticket is logged.', '30'),
+    'transfer_whisper': ('Transfer to support', 'Whisper to staff', 'on = whoever answers hears a short summary first '
+                         '(hospital, bed, problem, call reference); the caller does not hear it.', 'on'),
+    'transfer_caller_id': ('Transfer to support', 'Number shown on the support phone', 'caller = the caller\'s own '
+                           'number; ours = the number they rang.', 'caller'),
     'transcripts': ('Staff pilot', 'Save transcripts', 'Save calls for the Live call, Calls, Reviews and Issues pages.', 'off'),
     'call_reference': ('Staff pilot', 'Call reference', 'Speak a 4-digit call reference at the end of each call.', 'on'),
     'staff_feedback': ('Staff pilot', 'Voice problem reports', 'Let testers say "I want to report a problem" during a call.', 'on'),
 }
-SETTING_GROUPS = ['Deployment', 'AI model', 'Conversation and tickets', 'Voice and speech', 'Staff pilot', 'Other']
+SETTING_GROUPS = ['Deployment', 'AI model', 'Conversation and tickets', 'Transfer to support', 'Voice and speech', 'Staff pilot', 'Other']
 
 
 def setting_default(key):
@@ -1251,6 +1268,11 @@ def setting_risk(key, old, new):
     if key == 'sms' and new == 'live':
         return ('Callers who ask will be sent a real text with the tv.lsp.io link, charged to the Twilio account. '
                 "Check first that the phone number can send texts (in the Twilio Console, under the number's capabilities).")
+    if key == 'transfer' and new == 'on':
+        return ('Callers who ask for a person will be put through to the support number, which will ring for real. '
+                'Check the support number setting first.')
+    if key == 'transfer_number':
+        return 'Transfers will ring this number from the next call. Check it is right, and not the number callers dial.'
     if key == 'transcripts' and new == 'off':
         return 'Calls will stop being saved: Live call, Calls, Reviews, Issues and Trends get no new data.'
     if key == 'flows' and new == 'off':
@@ -1329,6 +1351,7 @@ async def settings_save(request: Request, token: str = Form(''), key: str = Form
             configure.apply_setting(cfg, f'{key}={value}')
         except ValueError as error:
             raise HTTPException(400, str(error))
+        value = str(cfg.get(key, ''))  # as saved (a transfer number is normalised to +61...)
     if cfg.get('provider') == 'anthropic':
         import claude_reply
         try:

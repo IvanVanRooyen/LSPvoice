@@ -222,6 +222,27 @@ finished, rather than a silence timer alone. The timing values `speechTimeout` (
 `turnMinSilence` (100-2000 ms) and `eotThreshold` (0.5-0.9) stay at Twilio's defaults unless set on the
 Settings page; values outside Twilio's ranges are refused, as they would stop calls connecting.
 
+### Transfer to the support line (13-14 Dec)
+
+CEO, 13 Dec: a caller who explicitly asks for a person is put through to the support line. Built in
+`transfer.py`, with the settings under Transfer to support on the dashboard:
+
+- **When:** only on an explicit request, after one "Would you like me to put you through?", and only
+  within support hours (8:30 am to 5 pm Brisbane time, Monday to Friday; `transfer_hours=always` for
+  testing). Decided once per call, at its start, so the prompt and tools stay the same all call.
+  Outside hours the agent says the hours in Sydney time and offers a ticket or a callback; with
+  transfers off, a ticket. Confusion or frustration alone is not a request (XFER-02).
+- **How:** the `transfer_to_support` tool records a short summary and ends the AI's part of the call.
+  `/end` says a fixed line, then dials the support number for `transfer_ring_seconds` (30), showing
+  the caller's number (`transfer_caller_id`), and plays the summary and call reference to whoever
+  answers first (`/transfer/whisper`). It never dials the number the caller rang.
+- **No answer, busy or failed** (`/transfer/done`): "nobody is free, we'll call you back", and a
+  callback ticket, not urgent (project lead, 14 Dec). The outcome is added to the call's transcript.
+- **The support number must ring staff phones directly:** Twilio counts a recorded greeting or
+  voicemail as answered, which would play the whisper to a recording and skip the callback.
+
+Harness: XFER-01 (asks, confirms, put through), XFER-02 (frustrated, no transfer), XFER-03 (transfers off).
+
 ### Staff calls of 4-8 Dec and fixes
 
 Ten calls on 6a07164, all with tickets switched off (by mistake, from 3 Dec 17:53 to 8 Dec 15:53).

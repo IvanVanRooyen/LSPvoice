@@ -5,14 +5,14 @@
     {
       "id": "KB-PURCHASE",
       "name": "LSPcare bedside screen: buying entertainment",
-      "version": "1.3",
+      "version": "1.4",
       "category": "purchase",
       "path": "content/buying-entertainment.md",
       "scope": "Screens with a Click to Pay panel on the home screen; labels observed on LSPC15mf / LSPcare 6.0 (2026-11-24) and consistent with SRC-005b; other layouts clarify/support",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
-      "reviewed_date": "2026-12-02",
-      "approval": "Project lead 2026-12-02: The agent may now offer to text the website link (send_link flow) where texting is switched on, instead of saying it cannot. Earlier approval: CEO 2026-12-02: Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md",
+      "reviewed_date": "2026-12-11",
+      "approval": "Project lead 2026-12-11: Project lead answers on outstanding voucher items (11 Dec): a code not accepted: wait a few minutes and try again, then the support process; a code text that never arrived: the support process. To be confirmed in the CEO review of 11 Dec. Earlier approval: Project lead 2026-12-02: The agent may now offer to text the website link (send_link flow) where texting is switched on, instead of saying it cannot. Earlier approval: CEO 2026-12-02: Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md",
       "source_refs": [
         "SRC-005b",
         "SRC-ITERATION-1-MANIFEST"
@@ -22,7 +22,7 @@
       ],
       "export": true,
       "description": "Navigation and labels for Click to Pay, packages, Order, Card/QR/Voucher, going back, History, time left, ? help icon and Device ID; defers payment details to the screen. Website: receipts and tax invoices (tv.lsp.io/me), terms (tv.lsp.io/tos), vouchers usable on any screen.",
-      "content_sha256": "2021bc68b7dac0ea1c0ae2f865e17e38601719b8915f26ab7912070426f7c10e",
+      "content_sha256": "bd08d277c700d67d9b31c3682f8abc518c59e0292d108366cde45d160ee15e25",
       "review_notes": "v1.1 replaces \"HELP\" with the question-mark icon, documents EXPIRED/No active package, the back arrow, History, and defer-to-screen rules. Drops the tv.lsp.io voucher site and the unobserved red reminder. In-development items stay in interface-exploration/12 register.",
       "upstream_source_refs": [
         "SRC-005b",
@@ -43,6 +43,13 @@
           "date": "2026-12-02",
           "approved_by": "Project lead",
           "note": "The agent may now offer to text the website link (send_link flow) where texting is switched on, instead of saying it cannot. Earlier approval: CEO 2026-12-02: Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md"
+        },
+        {
+          "version": "1.4",
+          "from": "1.3",
+          "date": "2026-12-11",
+          "approved_by": "Project lead",
+          "note": "Project lead answers on outstanding voucher items (11 Dec): a code not accepted: wait a few minutes and try again, then the support process; a code text that never arrived: the support process. To be confirmed in the CEO review of 11 Dec. Earlier approval: Project lead 2026-12-02: The agent may now offer to text the website link (send_link flow) where texting is switched on, instead of saying it cannot. Earlier approval: CEO 2026-12-02: Added where to get receipts and tax invoices (tv.lsp.io/me) and the terms (tv.lsp.io/tos), and that a voucher can be used on any bedside screen, as requested by the CEO. Website labels observed 2026-12-02. Earlier approval: Product owner 2026-11-25: question-mark icon confirmed as the help control; labels accepted (DOC-002 proposal 10). Synthetic development only; no patient-pilot approval. v1.0 archived at content/archive/buying-entertainment-v1.0.md"
         }
       ]
     },
@@ -224,14 +231,14 @@
     {
       "id": "KB-TERMINAL-LSPC15MF",
       "name": "LSPC15mf 15.6-inch bedside terminal (orange button at the bottom centre)",
-      "version": "1.6",
+      "version": "1.7",
       "category": "hardware",
       "path": "content/terminal-lspc15mf.md",
       "scope": "LSPC15mf only, identified by the orange button at the bottom centre (caller description accepted; bed map not required). Other models use KB-UNKNOWN-HARDWARE",
       "readiness": "development_ready",
       "owner_role": "Product owner: prototype curation; technical/business approval as applicable",
-      "reviewed_date": "2026-12-03",
-      "approval": "Project lead 2026-12-03: Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval",
+      "reviewed_date": "2026-12-11",
+      "approval": "Project lead 2026-12-11: Project lead answers on outstanding troubleshooting items (11 Dec): frozen or unresponsive screen: hold the side power button about 5 s to turn off, wait about 10 s, hold about 5 s to turn on; a black screen that stays black may be fully off (hold the side button about 5 s); start-up takes about 20 s, then the support process; no \"no connection\" message (power and data share the LSP-TV cable); no on-screen volume or mute; no brightness control; Bluetooth beyond the steps is the headset's own matter; a missing channel or poor picture goes to the support process. To be confirmed in the CEO review of 11 Dec. Earlier approval: Project lead 2026-12-03: Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval",
       "source_refs": [
         "SRC-ITERATION-1-MANIFEST"
       ],
@@ -239,9 +246,9 @@
         "9"
       ],
       "export": true,
-      "description": "The 15.6-inch LSPC15mf terminal (orange button in the middle, just below the screen): what each button does, a black screen including power through the white cable at the LSP-TV wall socket, volume, headphones and Bluetooth headphones. Use whenever the caller has this terminal.",
+      "description": "The 15.6-inch LSPC15mf terminal (orange button in the middle, just below the screen): what each button does, a black screen including power through the white cable at the LSP-TV wall socket, restarting a frozen or unresponsive screen with the side power button, a start-up that never finishes, volume, brightness, headphones and Bluetooth headphones, missing channels or a poor picture. Use whenever the caller has this terminal.",
       "review_notes": "DOC-004. v1.1 (before any ingestion) adds Product owner 2026-11-25 answers: side volume buttons usable by patients; 3.5 mm jack works; Bluetooth headphones supported (pairing steps unconfirmed, not given); headphones not supplied; buttons normally reachable from bed. v1.2: Bluetooth pairing steps from Product owner 2026-11-25 (APPS > Bluetooth > switch on > Scan & clear paired devices); observed on MF15S as a BLUETOOTH tile in APPS (M46), inside Settings on WSLHD (S23).",
-      "content_sha256": "944f7114f4b2e5c4a80620d89e343090cce2019ab8cf98df0c75f1bca41bdb2f",
+      "content_sha256": "195b6dd5a509b67b30de283770bc8ee4a78ce2c839907250e306dfc677a724fc",
       "upstream_source_refs": [
         "SRC-008",
         "SRC-023"
@@ -275,6 +282,13 @@
           "date": "2026-12-03",
           "approved_by": "Project lead",
           "note": "Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval"
+        },
+        {
+          "version": "1.7",
+          "from": "1.6",
+          "date": "2026-12-11",
+          "approved_by": "Project lead",
+          "note": "Project lead answers on outstanding troubleshooting items (11 Dec): frozen or unresponsive screen: hold the side power button about 5 s to turn off, wait about 10 s, hold about 5 s to turn on; a black screen that stays black may be fully off (hold the side button about 5 s); start-up takes about 20 s, then the support process; no \"no connection\" message (power and data share the LSP-TV cable); no on-screen volume or mute; no brightness control; Bluetooth beyond the steps is the headset's own matter; a missing channel or poor picture goes to the support process. To be confirmed in the CEO review of 11 Dec. Earlier approval: Project lead 2026-12-03: Bluetooth: tap Allow when the screen asks to turn Bluetooth on, tap Pair at the pairing prompt, the scan may start by itself, and the headset may need pairing mode (prompts read out on staff call 6609, 3 Dec). Earlier approval: Project lead 2026-12-03: The socket check asks one question, as the agent asks one at a time (staff call 4150, 3 Dec, asked two). Earlier approval: Project lead 2026-12-01: Black screen: don't ask whether it's completely black when the caller already said so; when the patient can't reach the LSP-TV socket, suggest ward staff check it and offer a ticket (harness run of 1 Dec). Earlier approval: Hardware facts confirmed by Product owner 2026-11-24 (no status light; orange button and short side press = screen off/on; long side press = terminal off/on; no optional extras). Product owner 2026-11-25 (DOC-004): caller description may identify the model; orange-button black-screen step approved. Synthetic development only; no patient-pilot approval"
         }
       ]
     },
@@ -307,5 +321,5 @@
       "evidence_note": "Reviewed curated export and Product owner confirmations recorded in supplied manifest; new upstream originals not independently checked in this repository."
     }
   ],
-  "updated": "2026-12-03"
+  "updated": "2026-12-11"
 }

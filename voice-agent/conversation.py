@@ -311,6 +311,9 @@ class Conversation:
                         raise ValueError('Invalid tool input')
                     if call.name == 'finish_call':
                         return 'finish', args['reason']
+                    if call.name == 'transfer_to_support':
+                        await self._tool(call.name, args)
+                        return 'finish', 'transfer'
                     answer = await self._tool(call.name, args)
                     inputs.append({'type': 'function_call_output', 'call_id': call.call_id, 'output': json.dumps(answer)})
             raise ValueError('Pilot tool limit')

@@ -31,6 +31,7 @@
 {%- elif p['kind'] == 'echo_ignored' %}<div class="sys">Ignored as echo of the agent's own voice: "{{ p['text'] }}"</div>
 {%- elif p['kind'] == 'interrupted' %}<div class="sys">↯ caller interrupted · they had heard: "{{ p['text'] }}"</div>
 {%- elif p['kind'] == 'finish' %}<div class="sys">Agent ended the call: {{ p['text'] }}</div>
+{%- elif p['kind'] == 'transfer' %}<div class="sys">Transfer: {{ p['text'] }}</div>
 {%- elif p['kind'] == 'suppressed' %}<div class="sys">Not spoken ({{ p['reason'] }}): "{{ p['text'] }}"</div>
 {%- elif p['kind'] == 'error' %}<div class="report">Error: {{ p['text'] }}</div>
 {%- elif p['kind'] == 'closed' %}<div class="sys">— call ended ({{ p['text'] }}) —</div>

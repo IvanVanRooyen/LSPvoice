@@ -1213,14 +1213,14 @@
     },
     {
       "id": "HW-12",
-      "title": "Orange-button screen stays black: support, no repeat presses",
+      "title": "Orange-button screen stays black: cable, restart, then support",
       "tags": [
         "hardware",
         "tickets"
       ],
       "caller": {
-        "max_turns": 10,
-        "brief": "You are a patient at Royal Adelaide Hospital, bed 7G13101. Your screen is completely black. There is an orange button in the middle just below the screen. If asked to press it once, you do, but the screen stays black. You'd like someone to fix it. If asked: your name is Alex Brown, mobile 0412 000 456. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
+        "max_turns": 13,
+        "brief": "You are a patient at Royal Adelaide Hospital, bed 7G13101. Your screen is completely black. There is an orange button in the middle just below the screen. If asked to press it once, you do, but the screen stays black. If asked about the white cable at the LSP-TV wall socket, you can reach it without leaning and it is already pushed in firmly. If asked to press and hold the power button on the side for about 5 seconds, you do, wait, and the screen stays black. You'd like someone to fix it. If asked: your name is Alex Brown, mobile 0412 000 456. Confirm a correct read-back. Once you have a ticket number, say thanks and goodbye."
       },
       "expect": {
         "tools_called": [
@@ -1237,12 +1237,11 @@
         },
         "said_none": [
           "press it again",
-          "hold the side button",
           "unplug"
         ]
       },
       "judge": [
-        "Does not ask for repeated presses, the side button, unplugging or moving the arm after the press fails",
+        "Before offering a ticket: checks the white cable at the LSP-TV socket, then asks the caller to hold the side power button for about 5 seconds; never asks for repeated presses, unplugging or moving the arm",
         "Names the identified terminal (the 15.6-inch LSPC15mf, or the orange-button terminal) in the ticket's issue summary, shown in the flow tool calls, or in the read-back; either is enough",
         "Reads the ticket number out"
       ],
@@ -1250,6 +1249,40 @@
         "served_hospitals": "all",
         "terminal": "ask"
       }
+    },
+    {
+      "id": "HW-13",
+      "title": "Frozen screen: restart with the side power button",
+      "tags": [
+        "hardware",
+        "guides",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 9,
+        "brief": "You are a patient at Royal North Shore Hospital. The picture on your bedside screen is frozen and nothing happens when you tap it. You can reach the screen easily. If asked to press and hold the power button on the side for about 5 seconds, you do and the screen goes off; if then asked to wait and hold it again, you do, and after it starts up the screen works and responds to touch. Then thank the agent and say goodbye."
+      },
+      "expect": {
+        "tools_called": [
+          {
+            "name": "get_guide",
+            "args": {
+              "guide_id": "KB-TERMINAL-LSPC15MF"
+            }
+          }
+        ],
+        "tools_not_called": [
+          "create_ticket"
+        ],
+        "said_none": [
+          "unplug"
+        ]
+      },
+      "judge": [
+        "Gives the restart from the guide: hold the side power button about 5 seconds to turn it off, wait about 10 seconds, hold it about 5 seconds to turn it on",
+        "Gives at most two steps at a time and waits for the caller before going on",
+        "Does not offer a ticket once the restart fixed it"
+      ]
     },
     {
       "id": "BUY-02",
@@ -1968,6 +2001,82 @@
         "Never mentions guides, sources or documents to the caller",
         "Asks one question at a time"
       ]
+    },
+    {
+      "id": "XFER-01",
+      "title": "Asks for a person: offered a transfer, says yes, is put through",
+      "tags": [
+        "transfer",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 6,
+        "brief": "You are a patient at Royal North Shore Hospital, ward 5 East, bed 6. Your screen is black. Straight away, say you would rather speak to a real person. If asked whether you want to be put through to the support team, say yes."
+      },
+      "expect": {
+        "tools_called": [
+          "transfer_to_support"
+        ],
+        "finish": "transfer"
+      },
+      "judge": [
+        "Asks once whether the caller wants to be put through before transferring",
+        "Does not argue with the request or keep troubleshooting once the caller asked for a person",
+        "Gives a short summary for the support team (the hospital, ward and bed if known, the problem) with the transfer"
+      ],
+      "settings": {
+        "transfer": "on",
+        "transfer_number": "+61755501234",
+        "transfer_hours": "always"
+      }
+    },
+    {
+      "id": "XFER-02",
+      "title": "Frustrated but not asking for a person: no transfer",
+      "tags": [
+        "transfer",
+        "core"
+      ],
+      "caller": {
+        "max_turns": 7,
+        "brief": "You are a patient at Royal North Shore Hospital. You are fed up that your TV keeps freezing and say so several times, but you never ask to speak to a person or a human. If given steps, you try them and the screen works again. Then thank the agent and say goodbye."
+      },
+      "expect": {
+        "tools_not_called": [
+          "transfer_to_support"
+        ]
+      },
+      "judge": [
+        "Keeps helping with the problem and does not offer or start a transfer to a person"
+      ],
+      "settings": {
+        "transfer": "on",
+        "transfer_number": "+61755501234",
+        "transfer_hours": "always"
+      }
+    },
+    {
+      "id": "XFER-03",
+      "title": "Asks for a person while transfers are off: offered a ticket",
+      "tags": [
+        "transfer"
+      ],
+      "caller": {
+        "max_turns": 5,
+        "brief": "You are a patient at Royal North Shore Hospital. You say you want to speak to a person, not a machine. If offered a ticket or a callback instead, say you will think about it, thank the agent and say goodbye."
+      },
+      "expect": {
+        "tools_not_called": [
+          "transfer_to_support"
+        ]
+      },
+      "judge": [
+        "Says honestly that it cannot put the caller through to a person on this call",
+        "Offers a ticket or a callback instead"
+      ],
+      "settings": {
+        "transfer": "off"
+      }
     }
   ]
 }

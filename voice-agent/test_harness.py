@@ -210,7 +210,7 @@ class ScenarioRunTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         allowed = {'tools_called', 'tools_not_called', 'finish', 'ticket', 'ticket_args', 'said_any', 'said_none'}
         registry = {e['id'] for e in json.loads((app.ROOT / 'knowledge' / 'registry.json').read_text(encoding='utf-8'))['entries']}
-        tool_names = {t['name'] for flows in ('on', 'off') for t in app.tool_specs({**CLAUDE_CFG, 'flows': flows})}
+        tool_names = {t['name'] for flows in ('on', 'off') for t in app.tool_specs({**CLAUDE_CFG, 'flows': flows}, transfer_now=True)}
         for s in data['scenarios']:
             self.assertTrue(('script' in s['caller']) ^ ('brief' in s['caller']), s['id'])
             self.assertLessEqual(set(s.get('expect', {})), allowed, s['id'])

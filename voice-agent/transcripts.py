@@ -59,6 +59,8 @@ def _tool_summary(name, args, result):
         return f"flow confirmed → {result.get('action')} failed: {inner.get('reason')}" + again
     if name == 'flow_cancel':
         return f"flow cancelled: {args.get('reason')}"
+    if name == 'transfer_to_support':
+        return f"transfer to the support team: {args.get('summary')}"
     if name == 'report_problem':
         return f"⚑ PROBLEM REPORTED: {args.get('description')}"
     if name == 'create_ticket':
@@ -119,6 +121,11 @@ def format_event(record):
                    if version else ''))
     if kind == 'closed':
         return f'──── call ended ({record.get("reason") or "hung up"}){" · ⚑ FLAGGED by caller" if record.get("flagged") else ""} ────'
+    if kind == 'transfer':  # the support line's outcome, after the AI's part of the call ended
+        if record.get('outcome') == 'answered':
+            return f'{at}  TRANSFER│ answered by the support team' + (f' ({record["seconds"]} s)' if record.get('seconds') else '')
+        ticket = f', callback ticket #{record["ticket"]}' if record.get('ticket') else ', no callback ticket'
+        return f'{at}  TRANSFER│ not answered ({record.get("outcome")}){ticket}'
     return f'{at}  {kind}'
 
 
@@ -199,6 +206,14 @@ def caller_name(records):
     return ' '.join(words) if words else ''
 
 
+def _ended(closed, records):
+    """How the call ended; a transfer says whether the support team answered."""
+    outcome = next((r.get('outcome') for r in reversed(records) if r.get('kind') == 'transfer'), None)
+    if closed.get('reason') == 'transfer' or outcome:
+        return 'transferred' if outcome == 'answered' else 'transfer not answered' if outcome else 'transfer'
+    return closed.get('reason')
+
+
 def summary(path):
     """Reference, caller digits, version, flags and length of one saved call."""
     records = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
@@ -207,7 +222,7 @@ def summary(path):
     reports = [r['args'].get('description') for r in records if r.get('kind') == 'tool' and r.get('name') == 'report_problem']
     return {'file': path.name, 'at': started.get('at', ''), 'reference': started.get('reference', ''),
             'caller': started.get('caller', ''), 'version': started.get('version', {}), 'name': caller_name(records),
-            'turns': sum(r.get('kind') == 'caller' for r in records), 'ended': closed.get('reason'),
+            'turns': sum(r.get('kind') == 'caller' for r in records), 'ended': _ended(closed, records),
             'flagged': bool(reports) or bool(closed.get('flagged')), 'reports': reports, 'records': records}
 
 

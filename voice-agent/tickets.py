@@ -137,13 +137,45 @@ def callback_body(phone, waited, hospital, call_sid, subject_prefix):
     }
 
 
+def transfer_callback_body(phone, summary, hospital, call_sid, reference, subject_prefix):
+    """A ticket for a caller who asked for a person, was put through, and nobody answered (transfer.py).
+    Not urgent (project lead, 14 Dec 2026)."""
+    lines = [
+        ('Issue', 'Callback requested: the caller asked to speak to a person and was transferred, but nobody '
+                  'answered the support line.'),
+        ('What they needed', ' '.join(str(summary or '').split())[:300] or '-'),
+        ('Callback number', phone),
+        ('Hospital', hospital or '-'),
+        ('Call reference', str(reference or '-')),
+        ('Source', f'LSPvoice transfer, call {call_sid}'),
+    ]
+    return {
+        'subject': f'{subject_prefix}Callback request: transfer not answered'[:250],
+        'description': '<br>'.join(f'<b>{escape(k)}:</b> {escape(v)}' for k, v in lines),
+        'contact': dict(TICKET_CONTACT),
+        '_hospital': hospital or '',
+        'phone': phone,
+        'channel': 'Phone',
+    }
+
+
+async def create_transfer_callback(cfg, desk, phone, summary, hospital, call_sid, reference):
+    body = transfer_callback_body(phone, summary, hospital, call_sid, reference, cfg.get('ticket_subject_prefix', '[TEST] '))
+    return await _log_callback(cfg, desk, body, call_sid)
+
+
 async def create_callback(cfg, desk, phone, waited, hospital, call_sid):
+    """Log a callback ticket for the call queue."""
+    body = callback_body(phone, int(waited), hospital, call_sid, cfg.get('ticket_subject_prefix', '[TEST] '))
+    return await _log_callback(cfg, desk, body, call_sid)
+
+
+async def _log_callback(cfg, desk, body, call_sid):
     """Log a callback ticket (tickets setting: live = Zoho Desk, dry_run = the local log, off = none).
     Returns the ticket number, or None when tickets are off or Zoho Desk failed."""
     mode = cfg.get('tickets', 'dry_run')
     if mode not in MODES or mode == 'off':
         return None
-    body = callback_body(phone, int(waited), hospital, call_sid, cfg.get('ticket_subject_prefix', '[TEST] '))
     if mode == 'dry_run':
         number = 'DRY-' + secrets.token_hex(3).upper()
         await asyncio.to_thread(_write_dry_run, {'at': datetime.now(timezone.utc).isoformat(),

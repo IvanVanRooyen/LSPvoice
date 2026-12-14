@@ -376,6 +376,102 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(moved,['https://voice.example.invalid'])  # the number goes to the .env address
         self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['public_base'],'https://voice.example.invalid')
 
+    # ---- Transfer to the support line (CEO, 13 Dec 2026) --------------------------------------------------------
+    TRANSFER_CFG={**CFG,'transfer':'on','transfer_number':'+61755501234','transfer_hours':'always'}
+
+    def test_support_hours_are_brisbane_time_and_said_in_sydney_time(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        bne=ZoneInfo('Australia/Brisbane')
+        monday=lambda h,m:datetime(2026,12,14,h,m,tzinfo=bne)
+        self.assertFalse(app.transfer.support_open(monday(8,29))); self.assertTrue(app.transfer.support_open(monday(8,30)))
+        self.assertTrue(app.transfer.support_open(monday(16,59))); self.assertFalse(app.transfer.support_open(monday(17,0)))
+        self.assertFalse(app.transfer.support_open(datetime(2026,12,12,10,0,tzinfo=bne)))  # a Saturday
+        self.assertTrue(app.transfer.support_open(datetime(2026,12,13,23,30,tzinfo=ZoneInfo('UTC'))))  # 9:30 Monday in Brisbane
+        self.assertEqual(app.transfer.hours_for_callers(monday(10,0)),'9:30 am to 6 pm')  # NSW daylight saving
+        self.assertEqual(app.transfer.hours_for_callers(datetime(2026,7,13,10,0,tzinfo=bne)),'8:30 am to 5 pm')
+
+    def test_transfer_settings(self):
+        cfg={}
+        configure.apply_setting(cfg,'transfer_number=07 5550 1234')
+        self.assertEqual(cfg['transfer_number'],'+61755501234')
+        for bad in ('transfer_number=12345','transfer_number=+44 20 7946 0000','transfer_ring_seconds=5','transfer_hours=sometimes'):
+            with self.assertRaises(ValueError):configure.apply_setting(cfg,bad)
+        self.assertFalse(app.transfer.available({**self.TRANSFER_CFG,'transfer':'off'}))
+        self.assertFalse(app.transfer.available({**self.TRANSFER_CFG,'transfer_number':''}))
+        self.assertTrue(app.transfer.available(self.TRANSFER_CFG))
+
+    def test_the_agent_offers_a_transfer_only_when_one_is_possible(self):
+        names=lambda cfg,now:{t['name'] for t in app.tool_specs(cfg,now)}
+        cfg={**self.TRANSFER_CFG,'provider':'anthropic'}
+        now=app.system_prompt(cfg,True)
+        self.assertIn('explicitly asks to speak to a person',now); self.assertIn('transfer_to_support',names(cfg,True))
+        self.assertIn('confused, unhappy or repeating themselves',now)  # confusion alone is not a request
+        closed=app.system_prompt({**cfg,'transfer_hours':'business'},False)
+        self.assertIn("you can't put them through now",closed); self.assertIn('Monday to Friday',closed)
+        self.assertIn('callback request',closed); self.assertNotIn('transfer_to_support',names(cfg,False))
+        off=app.system_prompt({**cfg,'transfer':'off'},False)
+        self.assertIn("You can't transfer calls to a person",off); self.assertIn('log a ticket',off)
+        self.assertIn('suggest they call again later',app.system_prompt({**cfg,'transfer':'off','tickets':'off'},False))
+
+    def test_a_transfer_rings_the_support_number_with_the_whisper(self):
+        self.patch.stop();p=patch.object(app,'config',return_value=self.TRANSFER_CFG);p.start();self.addCleanup(p.stop)
+        self.begin()
+        app.sessions[self.sid].update(reason='transfer',transfer={'summary':'Royal North Shore, 5 East bed 6, screen is black'})
+        twiml=fromstring(self.post('/end',{'From':'+61491570156','To':'+61200000000'}).text)
+        self.assertIn('Putting you through',twiml.find('Say').text)
+        dial=twiml.find('Dial')
+        self.assertEqual((dial.get('timeout'),dial.get('action')),('30',CFG['public_base']+'/transfer/done'))
+        self.assertIsNone(dial.get('callerId'))  # the caller's own number is shown (Twilio's default when forwarding)
+        number=dial.find('Number')
+        self.assertEqual((number.text,number.get('url')),('+61755501234',CFG['public_base']+'/transfer/whisper'))
+        whisper=self.post('/transfer/whisper',{'ParentCallSid':self.sid,'CallSid':'CA'+'9'*32}).text
+        self.assertIn('LSPvoice transfer. Royal North Shore, 5 East bed 6, screen is black.',whisper)
+        self.assertIn('Call reference',whisper)
+        with patch.object(app.transfer,'number',return_value='+61200000000'):  # the number the caller rang: never dialled
+            self.sid='CA'+'4'*32;self.begin();app.sessions[self.sid]['reason']='transfer'
+            self.assertIsNone(fromstring(self.post('/end',{'To':'+61200000000'}).text).find('Dial'))
+
+    def test_shown_number_and_whisper_settings(self):
+        cfg={**self.TRANSFER_CFG,'transfer_caller_id':'ours','transfer_whisper':'off','transfer_ring_seconds':'20'}
+        dial=fromstring(app.transfer.dial_twiml(cfg,'https://x.invalid','Hi','+61491570156','+61200000000',app.SAY_VOICE,app.for_voice)).find('Dial')
+        self.assertEqual((dial.get('callerId'),dial.get('timeout')),('+61200000000','20'))
+        self.assertIsNone(dial.find('Number').get('url'))
+
+    def test_an_unanswered_transfer_logs_a_callback_ticket_not_urgent(self):
+        self.patch.stop();p=patch.object(app,'config',return_value=self.TRANSFER_CFG);p.start();self.addCleanup(p.stop)
+        folder=self.private/'transcripts';folder.mkdir()
+        call=folder/f'20261214-100000-ref4721-{self.sid[-6:]}.jsonl';call.write_text('',encoding='utf-8')
+        app.transfers[self.sid]={'summary':'Screen is black','reference':'4721','hospital':'Royal North Shore Hospital','expires':1e12}
+        with patch.object(app.transcripts,'FOLDER',folder),patch.object(app.tickets,'DRY_RUN_LOG',self.private/'dry.jsonl'),\
+                contextlib.redirect_stderr(io.StringIO()):
+            said=self.post('/transfer/done',{'DialCallStatus':'no-answer','From':'+61491570156'}).text
+            self.assertIn('nobody from the support team is free',said); self.assertIn('call you back on this number',said)
+            logged=json.loads((self.private/'dry.jsonl').read_text(encoding='utf-8'))['body']
+            self.assertNotIn('priority',logged)  # not urgent (project lead, 14 Dec)
+            self.assertIn('Screen is black',logged['description']); self.assertIn('4721',logged['description'])
+            self.assertEqual(logged['phone'],'+61491570156')
+            note=json.loads(call.read_text(encoding='utf-8').splitlines()[-1])
+            self.assertEqual((note['kind'],note['outcome']),('transfer','no-answer'))
+            self.assertEqual(app.transcripts.summary(call)['ended'],'transfer not answered')
+            app.transfers[self.sid]={'summary':'','reference':None,'hospital':'','expires':1e12}
+            answered=self.post('/transfer/done',{'DialCallStatus':'completed','DialCallDuration':'95'})
+            self.assertIsNotNone(fromstring(answered.text).find('Hangup'))
+            self.assertEqual(app.transcripts.summary(call)['ended'],'transferred')
+
+    def test_the_agent_ends_its_part_when_it_transfers(self):
+        self.patch.stop();p=patch.object(app,'config',return_value=self.TRANSFER_CFG);p.start();self.addCleanup(p.stop)
+        call=SimpleNamespace(type='function_call',name='transfer_to_support',call_id='t-1',
+                             arguments='{"summary":"5 East bed 6, wants a person"}')
+        nonce=self.begin()
+        with patch.object(conversation,'AsyncOpenAI',return_value=FakeClient([FakeStream(calls=[call])])):
+            with self.ws() as ws:
+                self.setup(ws,nonce)
+                ws.send_json({'type':'prompt','last':True,'voicePrompt':'Yes please, put me through.'})
+                self.assertEqual(ws.receive_json()['type'],'end')
+        self.assertEqual(app.sessions[self.sid]['reason'],'transfer')
+        self.assertEqual(app.sessions[self.sid]['transfer'],{'summary':'5 East bed 6, wants a person'})
+
     def test_url_rejects_credentials_and_paths(self):
         for url in ['http://host','https://user:secret@host','https://host/voice','https://host?key=x']:
             with self.assertRaises(ValueError):validate_url(url)
