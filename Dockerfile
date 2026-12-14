@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r voice-agent/requir
 COPY knowledge knowledge
 COPY mock-backend/private_files.py mock-backend/static_inventory.py mock-backend/
 COPY docs docs
-COPY README.md VERSION ./
+COPY README.md VERSION RELEASE ./
 COPY voice-agent voice-agent
 
 ENV PYTHONUNBUFFERED=1 \

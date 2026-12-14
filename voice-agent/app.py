@@ -573,7 +573,7 @@ async def health():
     # Production, 10 Dec 2026: an unreadable bed list made this crash with a 500, hiding every other answer.
     try:inventory_state=inventory.summary()
     except ValueError as error:inventory_state={'active':False,'error':str(error)}
-    return {'service':'lspvoice','version':pilot_log.CODE_VERSION,'credentials_present':CONFIG.is_file(),
+    return {'service':'lspvoice','release':pilot_log.CODE_RELEASE or None,'version':pilot_log.CODE_VERSION,'credentials_present':CONFIG.is_file(),
             'inventory':inventory_state,'tickets':tickets_mode,
             'business_writes_enabled':tickets_mode=='live'}
 

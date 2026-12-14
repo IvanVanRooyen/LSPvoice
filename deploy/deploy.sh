@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build and deploy the release in this folder: ./deploy.sh [--force]
 #
-# Run it from an unpacked release (the folder lspvoice-<commit>/ from lspvoice-<commit>.zip), usually
+# Run it from an unpacked release (the folder lspvoice-<release>/ from lspvoice-<release>.zip, e.g. 1.0), usually
 # under /srv/lspvoice/releases/. No git or registry is needed. Steps (DEPLOY.md has the whole runbook):
 # 1. Links .env here to the settings kept outside the releases (<home>/.env: the folder holding releases/,
 #    e.g. /srv/lspvoice or /opt/lspvoice; or $LSPVOICE_HOME)
 #    and checks the data folder it names.
-# 2. Builds the image lspvoice:<commit> from this folder while calls carry on.
+# 2. Builds the image lspvoice:<release> from this folder while calls carry on.
 # 3. Drains the running agent: from now on new calls get Twilio's fallback message (the agent answers
 #    /voice with 503 while /data/private/draining exists), so no call starts before the restart.
 # 4. Waits until no call is in progress and nobody is in the queue (up to WAIT_MINUTES, default 30).
@@ -23,13 +23,15 @@ WAIT_MINUTES="${WAIT_MINUTES:-30}"
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 # The folder holding .env, data/ and releases/: LSPVOICE_HOME if set; else the one this release sits in
-# (<home>/releases/lspvoice-<commit>) when it has a .env, as with /opt/lspvoice; else /srv/lspvoice.
+# (<home>/releases/lspvoice-<release>) when it has a .env, as with /opt/lspvoice; else /srv/lspvoice.
 PARENT="$(dirname "$(dirname "$HERE")")"
 if [ -n "${LSPVOICE_HOME:-}" ]; then HOME_DIR="$LSPVOICE_HOME"
 elif [ -f "$PARENT/.env" ]; then HOME_DIR="$PARENT"
 else HOME_DIR=/srv/lspvoice; fi
-RELEASE="$(cut -c1-7 VERSION)"
-case "$RELEASE" in *[!0-9a-f]*|'') echo "VERSION is not a release commit: deploy from a release zip, not a checkout."; exit 1;; esac
+COMMIT="$(cut -c1-7 VERSION)"
+RELEASE="$(tr -d '[:space:]' < RELEASE 2>/dev/null || true)"
+case "$COMMIT" in *[!0-9a-f]*|'') echo "VERSION is not a release commit: deploy from a release zip, not a checkout."; exit 1;; esac
+case "$RELEASE" in [0-9]*.[0-9]*) ;; *) echo "RELEASE has no release number: deploy from a release zip, not a checkout."; exit 1;; esac
 
 if [ ! -e .env ]; then
   [ -f "$HOME_DIR/.env" ] || { echo "No settings: create $HOME_DIR/.env from .env.example first (DEPLOY.md)."; exit 1; }
@@ -42,7 +44,7 @@ case "$DATA" in /*) ;; *) echo "LSPVOICE_DATA in .env must be an absolute path o
 
 running_image="$(docker compose ps --format '{{.Image}}' agent 2>/dev/null | head -1 || true)"
 previous="${running_image#lspvoice:}"
-echo "Running now: ${previous:-nothing}. Deploying: $RELEASE"
+echo "Running now: ${previous:-nothing}. Deploying: release $RELEASE (commit $COMMIT)"
 
 # Build first, while calls carry on: a failed build stops here without touching anything.
 docker compose build
@@ -86,10 +88,10 @@ check() {  # name, then a command that succeeds when that part is up
 }
 echo "Checking:"
 ok=1
-check "agent /health reports $RELEASE" docker compose exec -T agent python -c "
+check "agent /health reports release $RELEASE" docker compose exec -T agent python -c "
 import json, sys, urllib.request
 health = json.load(urllib.request.urlopen('http://127.0.0.1:8101/health', timeout=4))
-sys.exit(0 if health.get('version') == '$RELEASE' else 1)" || ok=0
+sys.exit(0 if health.get('release') == '$RELEASE' and health.get('version') == '$COMMIT' else 1)" || ok=0
 check "dashboard sign-in page" docker compose exec -T dashboard python -c 'import urllib.request; urllib.request.urlopen("http://localhost:8102/login", timeout=4)' || ok=0
 public="$(env_value VOICE_PUBLIC_URL)"
 if [ -n "$public" ]; then
@@ -99,7 +101,7 @@ if [ -n "$public" ]; then
 fi
 if [ "$ok" = 1 ]; then
   ln -sfn "$HERE" "$HOME_DIR/current"
-  echo "Deployed $RELEASE ($HERE). $HOME_DIR/current points here."
+  echo "Deployed release $RELEASE ($HERE). $HOME_DIR/current points here."
   [ -n "$previous" ] && [ "$previous" != "$RELEASE" ] && echo "To roll back: cd $(dirname "$HERE")/lspvoice-$previous && ./deploy.sh --force"
   exit 0
 fi

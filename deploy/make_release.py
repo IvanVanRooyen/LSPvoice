@@ -1,15 +1,17 @@
 """Make the production release zip for engineering: python deploy/make_release.py [--out FOLDER] [--skip-tests]
 
 Development and production are separate: we own the code and the repository; engineering only builds
-and deploys, from a zip, without git. This script, run by us from a clean checkout of the commit to
-release:
+and deploys, from a zip, without git. Releases are numbered 1.0, 1.1, 1.2 ... (project lead, 15 Dec 2026),
+each a git tag (v1.0) on the commit released. Tag the commit first; untagged, this script stops and prints
+the next number and the commands to tag it. Then, from a clean checkout of the tagged commit, it:
 
-1. exports that commit with git archive (only committed files; git writes the commit into VERSION);
+1. exports that commit with git archive (only committed files; git writes the commit into VERSION) and
+   writes the release number into RELEASE;
 2. runs every offline test on that export (the same commands as CLAUDE.md), unless --skip-tests;
 3. arranges it for production: compose.yaml at the top is the production one (deploy/compose.production.yaml,
-   its image tagged with the commit), with .env.example, deploy.sh, backup.sh, twilio-fallback.xml and
-   DEPLOY.md beside it. The staff-testing compose file and PC-only files are left out;
-4. writes lspvoice-<commit>.zip (one folder, lspvoice-<commit>/) and prints its SHA-256.
+   its image tagged with the release number), with .env.example, deploy.sh, backup.sh, twilio-fallback.xml
+   and DEPLOY.md beside it. The staff-testing compose file and PC-only files are left out;
+4. writes lspvoice-<release>.zip (one folder, lspvoice-<release>/) and prints its SHA-256.
 
 Engineering unzips it on the VPS and runs ./deploy.sh in the folder (DEPLOY.md).
 """
@@ -18,6 +20,7 @@ import hashlib
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -38,21 +41,40 @@ TOP_LEVEL = {'compose.production.yaml': 'compose.yaml', '.env.production.example
 LEFT_OUT = ['deploy', 'scripts', 'voice-agent/run.ps1', 'mock-backend/run.ps1', 'mock-backend/run.sh', 'CLAUDE.md']
 EXECUTABLE = {'deploy.sh', 'backup.sh'}
 UNRELEASED_TAG = 'image: lspvoice:unreleased'
+RELEASE_TAG = re.compile(r'v(\d+)\.(\d+)')
 
 
 def git(*args):
     return subprocess.run(['git', *args], cwd=REPO, capture_output=True, check=True).stdout
 
 
-def export(commit, folder):
-    """The commit as git archive gives it (VERSION filled in), unpacked into folder/lspvoice-<commit>."""
-    data = git('archive', '--format=tar', f'--prefix=lspvoice-{commit}/', commit)
+def release_numbers(tags):
+    """(major, minor) of every release tag (v1.0, v1.12) among tags."""
+    return sorted((int(m.group(1)), int(m.group(2))) for m in map(RELEASE_TAG.fullmatch, tags) if m)
+
+
+def next_release(tags):
+    found = release_numbers(tags)
+    return '1.0' if not found else f'{found[-1][0]}.{found[-1][1] + 1}'
+
+
+def release_of_head():
+    """The release number of the commit checked out (its vX.Y tag), or None."""
+    found = release_numbers(git('tag', '--points-at', 'HEAD').decode().split())
+    return f'{found[-1][0]}.{found[-1][1]}' if found else None
+
+
+def export(commit, release, folder):
+    """The commit as git archive gives it (VERSION filled in), unpacked into folder/lspvoice-<release>,
+    with the release number written into RELEASE."""
+    data = git('archive', '--format=tar', f'--prefix=lspvoice-{release}/', commit)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         tar.extractall(folder, filter='data')
-    root = folder / f'lspvoice-{commit}'
+    root = folder / f'lspvoice-{release}'
     version = (root / 'VERSION').read_text(encoding='utf-8').strip()
     if not version.startswith(commit):
         raise SystemExit(f'VERSION says {version!r}, not {commit}: is VERSION export-subst in .gitattributes?')
+    (root / 'RELEASE').write_bytes((release + '\n').encode())
     return root
 
 
@@ -71,7 +93,7 @@ def run_tests(root):
                 raise SystemExit(f'{folder} tests failed: no release made.')
 
 
-def arrange(root, commit):
+def arrange(root, release):
     """Put the production files at the top and leave out what production doesn't use."""
     deploy = root / 'deploy'
     for source, target in TOP_LEVEL.items():
@@ -79,7 +101,7 @@ def arrange(root, commit):
     compose = (root / 'compose.yaml').read_text(encoding='utf-8')
     if compose.count(UNRELEASED_TAG) != 1:
         raise SystemExit('compose.production.yaml has no "image: lspvoice:unreleased" line to tag.')
-    (root / 'compose.yaml').write_bytes(compose.replace(UNRELEASED_TAG, f'image: lspvoice:{commit}').encode())
+    (root / 'compose.yaml').write_bytes(compose.replace(UNRELEASED_TAG, f'image: lspvoice:{release}').encode())
     for name in LEFT_OUT:
         path = root / name
         if path.is_dir():
@@ -107,16 +129,21 @@ def main():
     parser.add_argument('--skip-tests', action='store_true')
     args = parser.parse_args()
     commit = git('rev-parse', 'HEAD').decode().strip()[:7]
+    release = release_of_head()
+    if not release:
+        number = next_release(git('tag', '--list', 'v*').decode().split())
+        raise SystemExit(f'Commit {commit} has no release number yet. The next one is {number}. Tag it, then run this again:\n'
+                         f'  git tag -a v{number} -m "LSPvoice {number}"\n  git push origin v{number}')
     if git('status', '--porcelain', '--untracked-files=no').strip():
-        print(f'Note: the checkout has uncommitted changes; the release is commit {commit} only.')
+        print(f'Note: the checkout has uncommitted changes; release {release} is commit {commit} only.')
     with tempfile.TemporaryDirectory() as tmp:
-        root = export(commit, Path(tmp))
+        root = export(commit, release, Path(tmp))
         if not args.skip_tests:
             run_tests(root)
-        arrange(root, commit)
+        arrange(root, release)
         target = write_zip(root, args.out.resolve())
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    print(f'Release {commit}: {target} ({target.stat().st_size // 1024} KB)\nSHA-256 {digest}')
+    print(f'Release {release} (commit {commit}): {target} ({target.stat().st_size // 1024} KB)\nSHA-256 {digest}')
 
 
 if __name__ == '__main__':

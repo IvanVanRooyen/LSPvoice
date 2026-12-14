@@ -1,7 +1,8 @@
 # Deploying LSPvoice (production)
 
 This folder is one release of LSPvoice: everything needed to build and run it with Docker. The
-development team owns the code, testing and releases; each release arrives as `lspvoice-<commit>.zip`
+development team owns the code, testing and releases; each release arrives as `lspvoice-<release>.zip`
+(numbered 1.0, 1.1, 1.2 and so on; `curl -s http://127.0.0.1:8101/health` shows the live one)
 (already tested), and production builds and deploys it from this folder. No git, registry or other
 tools are needed. The full design and its reasons are in `docs/production.md`.
 
@@ -25,8 +26,8 @@ so use that path wherever this runbook says `/srv/lspvoice`:
     private/              credentials, settings, inventory, transcripts, reviews, issues, queue, call logs
     runs/                 test-run results
   releases/
-    lspvoice-<commit>/    one folder per release, unzipped as delivered
-  current -> releases/lspvoice-<commit>/   the live release (deploy.sh sets it)
+    lspvoice-<release>/    one folder per release, unzipped as delivered
+  current -> releases/lspvoice-<release>/   the live release (deploy.sh sets it)
 ```
 
 **Data and logs stay outside the containers.** The containers are read-only: everything LSPvoice
@@ -63,13 +64,13 @@ sudo chmod 700 /srv/lspvoice/data /srv/lspvoice/data/private /srv/lspvoice/data/
 
 ## Deploying a release
 
-1. Copy `lspvoice-<commit>.zip` to the VPS and check its SHA-256 against the one the development team
-   sent: `sha256sum lspvoice-<commit>.zip`.
-2. `cd /srv/lspvoice/releases && unzip /path/to/lspvoice-<commit>.zip`
-3. `cd lspvoice-<commit>`
+1. Copy `lspvoice-<release>.zip` to the VPS and check its SHA-256 against the one the development team
+   sent: `sha256sum lspvoice-<release>.zip`.
+2. `cd /srv/lspvoice/releases && unzip /path/to/lspvoice-<release>.zip`
+3. `cd lspvoice-<release>`
 4. `./deploy.sh`
 
-`deploy.sh` links `.env` to `/srv/lspvoice/.env`, builds the image `lspvoice:<commit>` while calls
+`deploy.sh` links `.env` to `/srv/lspvoice/.env`, builds the image `lspvoice:<release>` while calls
 carry on, then stops new calls (they hear the fallback message), waits until no call is in progress
 and nobody is queued (up to 30 minutes), restarts both containers on the new image, and checks that
 the agent reports the new version, the dashboard answers and the public path works. It ends by
@@ -97,7 +98,7 @@ Run these in `/srv/lspvoice/current`:
 | Stop | `docker compose down` (data and logs are kept; callers hear the fallback message) |
 | Dashboard accounts | Managed by owners on the dashboard's Accounts page; nothing to do here. If no owner can sign in: `docker compose exec dashboard python auth.py --set-password <login> --role owner` |
 | Nightly backup (cron, as root) | `30 2 * * * /srv/lspvoice/current/backup.sh /srv/lspvoice-backups` (encrypted to `BACKUP_AGE_RECIPIENT`; copy them off the VPS) |
-| Tidy old releases | keep the last two; `docker image rm lspvoice:<old commit>` and remove its folder |
+| Tidy old releases | keep the last two; `docker image rm lspvoice:<old release>` and remove its folder |
 
 Don't edit files in a release folder: changes come as a new release from the development team. The
 only file you edit is `/srv/lspvoice/.env` (then `docker compose up -d` in `current` applies it).

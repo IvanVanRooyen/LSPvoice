@@ -84,11 +84,14 @@ git archive HEAD | docker build -t lspvoice - && docker compose up -d
 ## Making a production release
 
 Development and production are separate (9 Dec 2026): we own the code, the repository and releases;
-engineering only builds and deploys, from a zip, without git. After a commit has run on the
-staff-testing server: `python deploy/make_release.py` (from a clean checkout of it, with the
-voice-agent's Python). It exports the commit, runs every offline test on the export, puts the
-production files (`deploy/`) at the top and writes `build/releases/lspvoice-<commit>.zip` with its
-SHA-256. Engineering's runbook is `deploy/DEPLOY.md`; the design is `docs/production.md`.
+engineering only builds and deploys, from a zip, without git. Releases are numbered 1.0, 1.1, 1.2 ...,
+one step at a time (15 Dec 2026), each a git tag (`v1.0`) on the commit released. After a commit has run
+on the staff-testing server, tag it (`python deploy/make_release.py` on an untagged commit prints the next
+number and the commands), push the tag, then run `python deploy/make_release.py` (from a clean checkout of
+it, with the voice-agent's Python). It exports the commit, writes the number into `RELEASE`, runs every
+offline test on the export, puts the production files (`deploy/`) at the top and writes
+`build/releases/lspvoice-<release>.zip` with its SHA-256. `/health` and the dashboard's Overview show the
+release number and its commit. Engineering's runbook is `deploy/DEPLOY.md`; the design is `docs/production.md`.
 
 ## The deployment settings
 

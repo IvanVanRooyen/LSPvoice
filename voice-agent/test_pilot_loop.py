@@ -91,6 +91,22 @@ class ReferenceAndEndTests(unittest.TestCase):
             self.assertEqual(pilot_log.new_reference(set()), '4721')
             self.assertEqual(pilot_log.new_reference({'4721'}), '0088')
 
+    def test_releases_are_numbered_one_step_at_a_time(self):
+        # Project lead, 15 Dec 2026: release names like 3408374 are hard to tell apart; releases are 1.0, 1.1, 1.2 ...
+        import importlib.util
+        import tempfile
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location('make_release', Path(__file__).resolve().parents[1] / 'deploy' / 'make_release.py')
+        make_release = importlib.util.module_from_spec(spec); spec.loader.exec_module(make_release)
+        self.assertEqual(make_release.next_release([]), '1.0')
+        self.assertEqual(make_release.next_release(['v1.0', 'v1.1', 'v1.9', 'v1.10', 'old-tag', 'v2']), '1.11')
+        self.assertEqual(make_release.next_release(['v1.3', 'v2.0']), '2.1')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'RELEASE'
+            path.write_text('1.0\n', encoding='utf-8'); self.assertEqual(pilot_log.release_name(path), '1.0')
+            path.write_text('unreleased\n', encoding='utf-8'); self.assertEqual(pilot_log.release_name(path), '')
+            self.assertEqual(pilot_log.release_name(Path(tmp) / 'missing'), '')
+
     def test_references_of_saved_calls_are_not_reused(self):
         # 9 Dec 2026: reference 5912 was given to a call on 28 Nov and again to one on 9 Dec.
         import tempfile

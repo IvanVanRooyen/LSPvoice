@@ -53,6 +53,19 @@ def release_version(path=REPO / 'VERSION'):
 CODE_VERSION = release_version() or _git_version()
 
 
+def release_name(path=REPO / 'RELEASE'):
+    """The release number (1.0, 1.1 ...) that deploy/make_release.py wrote into RELEASE, or '' outside a release
+    (the repository's own file says "unreleased"). Project lead, 15 Dec 2026: releases numbered one step at a time."""
+    try:
+        text = path.read_text(encoding='utf-8').strip()
+    except OSError:
+        return ''
+    return text if re.fullmatch(r'\d+\.\d+', text) else ''
+
+
+CODE_RELEASE = release_name()
+
+
 def _fingerprint(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:8]
 
@@ -86,7 +99,7 @@ def version_stamp(cfg, system_text, knowledge_text):
         thinking = options.get('thinking', {}).get('type', 'adaptive')
     else:
         model, effort, thinking = cfg.get('model'), None, None
-    return {'code': CODE_VERSION, 'model': model, 'effort': effort, 'thinking': thinking,
+    return {'code': CODE_VERSION, **({'release': CODE_RELEASE} if CODE_RELEASE else {}), 'model': model, 'effort': effort, 'thinking': thinking,
             'voice': cfg.get('voice'), 'prompt': _fingerprint(system_text), 'knowledge': _fingerprint(knowledge_text)}
 
 

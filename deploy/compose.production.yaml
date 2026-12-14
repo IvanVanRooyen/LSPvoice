@@ -1,7 +1,7 @@
 # LSPvoice: production on a VPS with Docker CE (the docker compose plugin).
 #
 # This file is compose.yaml at the top of each release zip (deploy/make_release.py puts it there and
-# writes the release's commit into the image tag). Engineering builds and runs it; no git needed:
+# writes the release number into the image tag, e.g. lspvoice:1.0). Engineering builds and runs it; no git needed:
 #
 #   ./deploy.sh            # build, wait until no call is in progress, restart, check (DEPLOY.md)
 #   docker compose up -d   # the same without the wait and the checks
@@ -19,7 +19,7 @@ name: lspvoice-prod
 x-image: &image
   build:
     context: .
-  image: lspvoice:unreleased   # make_release.py: lspvoice:<commit>, so each release is its own image
+  image: lspvoice:unreleased   # make_release.py: lspvoice:<release>, so each release is its own image
 
 x-hardening: &hardening
   read_only: true          # nothing is stored inside the container: data goes to /data (the host) only

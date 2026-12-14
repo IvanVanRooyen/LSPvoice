@@ -119,10 +119,11 @@ Left out of releases: the staff-testing `compose.yaml` and `.env.example`, devel
 
 ### Releasing
 
-1. **Development team:** the commit runs on staging (the staff-testing server) first. Then, from a
-   clean checkout of it: `python deploy/make_release.py`. It exports the commit with `git archive`
-   (only committed files), runs every offline test on that export, arranges the production files and
-   writes `build/releases/lspvoice-<commit>.zip`, printing its SHA-256. The zip and the SHA-256 go to
+1. **Development team:** the commit runs on staging (the staff-testing server) first. Then it gets the
+   next release number (1.0, 1.1, 1.2 ..., one step at a time) as a git tag (`v1.0`), and, from a clean
+   checkout of it: `python deploy/make_release.py`. It exports the commit with `git archive` (only
+   committed files), writes the number into `RELEASE`, runs every offline test on that export, arranges
+   the production files and writes `build/releases/lspvoice-<release>.zip`, printing its SHA-256. The zip and the SHA-256 go to
    engineering by separate channels.
 2. **Engineering:** checks the SHA-256, unzips into `/srv/lspvoice/releases/` and runs `./deploy.sh` in
    the new folder (`DEPLOY.md`). The image is built on the VPS from that folder.
