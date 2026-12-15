@@ -1,8 +1,8 @@
 """Make the production release zip for engineering: python deploy/make_release.py [--out FOLDER] [--skip-tests]
 
 Development and production are separate: we own the code and the repository; engineering only builds
-and deploys, from a zip, without git. Releases are numbered 1.0, 1.1, 1.2 ... (project lead, 15 Dec 2026),
-each a git tag (v1.0) on the commit released. Tag the commit first; untagged, this script stops and prints
+and deploys, from a zip, without git. Releases follow engineering's numbering, steps of 0.05: 1.0, 1.05,
+1.10 ... (project lead, 15 Dec 2026), each a git tag (v1.05) on the commit released. Tag the commit first; untagged, this script stops and prints
 the next number and the commands to tag it. Then, from a clean checkout of the tagged commit, it:
 
 1. exports that commit with git archive (only committed files; git writes the commit into VERSION) and
@@ -16,6 +16,7 @@ the next number and the commands to tag it. Then, from a clean checkout of the t
 Engineering unzips it on the VPS and runs ./deploy.sh in the folder (DEPLOY.md).
 """
 import argparse
+from decimal import Decimal
 import hashlib
 import io
 import os
@@ -41,7 +42,8 @@ TOP_LEVEL = {'compose.production.yaml': 'compose.yaml', '.env.production.example
 LEFT_OUT = ['deploy', 'scripts', 'voice-agent/run.ps1', 'mock-backend/run.ps1', 'mock-backend/run.sh', 'CLAUDE.md']
 EXECUTABLE = {'deploy.sh', 'backup.sh'}
 UNRELEASED_TAG = 'image: lspvoice:unreleased'
-RELEASE_TAG = re.compile(r'v(\d+)\.(\d+)')
+RELEASE_TAG = re.compile(r'v(\d+\.\d+)')
+STEP = Decimal('0.05')  # engineering's numbering: 1.0, 1.05, 1.10 ...
 
 
 def git(*args):
@@ -49,19 +51,19 @@ def git(*args):
 
 
 def release_numbers(tags):
-    """(major, minor) of every release tag (v1.0, v1.12) among tags."""
-    return sorted((int(m.group(1)), int(m.group(2))) for m in map(RELEASE_TAG.fullmatch, tags) if m)
+    """The release numbers of the release tags (v1.0, v1.05) among tags, as written, lowest first."""
+    return sorted((m.group(1) for m in map(RELEASE_TAG.fullmatch, tags) if m), key=Decimal)
 
 
 def next_release(tags):
     found = release_numbers(tags)
-    return '1.0' if not found else f'{found[-1][0]}.{found[-1][1] + 1}'
+    return '1.0' if not found else f'{Decimal(found[-1]) + STEP:.2f}'
 
 
 def release_of_head():
     """The release number of the commit checked out (its vX.Y tag), or None."""
     found = release_numbers(git('tag', '--points-at', 'HEAD').decode().split())
-    return f'{found[-1][0]}.{found[-1][1]}' if found else None
+    return found[-1] if found else None
 
 
 def export(commit, release, folder):

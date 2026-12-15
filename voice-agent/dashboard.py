@@ -500,7 +500,7 @@ def transcript_parts(records):
     for r in records:
         kind = r.get('kind')
         time = when_text(r.get('at'))[11:]
-        if kind in ('greeting', 'agent'):
+        if kind in ('greeting', 'agent', 'closing'):
             out.append({'kind': 'agent', 'greeting': kind == 'greeting', 'time': time, 'text': r['text']})
         elif kind in ('caller', 'reprompt'):
             out.append({'kind': kind, 'time': time, 'text': r['text']})
@@ -796,7 +796,7 @@ def filter_calls(rows, f):
     q = f.get('q', '').strip().lower()
     if q:
         def said(r):
-            return any(q in str(x.get('text', '')).lower() for x in r['records'] if x.get('kind') in ('caller', 'agent', 'greeting'))
+            return any(q in str(x.get('text', '')).lower() for x in r['records'] if x.get('kind') in ('caller', 'agent', 'greeting', 'closing'))
         rows = [r for r in rows if q in (r['reference'], r['caller']) or q == r['file'][:8] or said(r)]
     start, end = f.get('start', ''), f.get('end', '')
     if f.get('range') == 'today':
@@ -1209,7 +1209,10 @@ SETTING_INFO = {
     'ttsProvider': ('Voice and speech', 'Speech provider', 'Text-to-speech service.', None),
     'language': ('Voice and speech', 'Language', 'Speech recognition and voice language.', None),
     'hints': ('Voice and speech', 'Recognition hints', 'Comma-separated words the speech recogniser should expect (names, codes).', None),
-    'say_voice': ('Voice and speech', 'Closing voice', 'Voice for the fixed final words (goodbye, call reference).', None),
+    'say_voice': ('Voice and speech', 'Twilio voice', 'Voice for words said outside the AI conversation: the whisper to '
+                  'the support team, the transfer no-answer message, queue and busy messages. Must be a Twilio voice '
+                  '(default Polly.Olivia-Neural): the agent voice can\'t be used here. The goodbye and call reference '
+                  'are said in the agent voice.', None),
     'echoPromptFiltering': ('Voice and speech', 'Echo filtering', "Twilio drops caller words that match what the agent just said. Off by default: "
                             'an answer repeating the agent (a hospital, a name) could vanish. Echo is checked in the app instead.', None),
     'welcomeGreetingInterruptible': ('Voice and speech', 'Greeting can be interrupted by', 'none = the greeting always plays in full.', None),

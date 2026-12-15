@@ -2,7 +2,7 @@
 
 This folder is one release of LSPvoice: everything needed to build and run it with Docker. The
 development team owns the code, testing and releases; each release arrives as `lspvoice-<release>.zip`
-(numbered 1.0, 1.1, 1.2 and so on; `curl -s http://127.0.0.1:8101/health` shows the live one)
+(numbered 1.0, 1.05, 1.10 and so on; `curl -s http://127.0.0.1:8101/health` shows the live one)
 (already tested), and production builds and deploys it from this folder. No git, registry or other
 tools are needed. The full design and its reasons are in `docs/production.md`.
 

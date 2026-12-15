@@ -102,7 +102,8 @@ def _say(parent, text, cfg, say_voice, for_voice):
 def dial_twiml(cfg, base, words, caller_number, our_number, say_voice, for_voice):
     """What the caller hears and what Twilio dials: the fixed line, then the support number with the whisper."""
     root = Element('Response')
-    _say(root, words, cfg, say_voice, for_voice)
+    if words:  # already said in the agent's voice when empty
+        _say(root, words, cfg, say_voice, for_voice)
     dial = SubElement(root, 'Dial', timeout=str(ring_seconds(cfg)), action=base + '/transfer/done', method='POST')
     if cfg.get('transfer_caller_id', 'caller') == 'ours' and our_number:
         dial.set('callerId', our_number)

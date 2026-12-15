@@ -80,7 +80,7 @@ Code changes need a restart.
 | `call_reference` | `on` (default: reference spoken at the end of each call) · `off` |
 | `flows` | `on` (default: tickets only through the ticket flow) · `off` (direct ticket tool) |
 | `staff_feedback` | `on` (default: callers can report a problem by voice) · `off` |
-| `say_voice` | voice for the fixed final words, default `Polly.Olivia-Neural` |
+| `say_voice` | Twilio voice for words said outside the AI conversation (whisper, no-answer, queue, busy), default `Polly.Olivia-Neural`; the goodbye and call reference use the agent voice |
 | `voice`, `ttsProvider`, `language`, `hints` | ConversationRelay speech settings |
 | `ticket_subject_prefix` | default `[TEST] ` |
 

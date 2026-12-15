@@ -73,6 +73,14 @@ class PilotTests(unittest.TestCase):
         ws.send_json({'type':'setup','accountSid':CFG['account_sid'],'callSid':self.sid,
                       'customParameters':{'nonce':nonce}})
 
+    def closing(self,ws):
+        """The closing words in the agent's voice; once Twilio says they have played, the relay ends. Returns them."""
+        message=ws.receive_json()
+        self.assertEqual((message['type'],message['last']),('text',True))
+        ws.send_json({'type':'info','name':'agentSpeaking','value':'off'})
+        self.assertEqual(ws.receive_json()['type'],'end')
+        return message['token']
+
     def test_the_voice_says_lspcare_as_letters(self):
         # 3 Dec: the voice ran "LSPcare" together ("LS care"). Only what is spoken changes.
         self.assertEqual(app.for_voice("Thanks for calling LSPcare. LSPcare's line"), "Thanks for calling L S P care. L S P care's line")
@@ -311,9 +319,10 @@ class PilotTests(unittest.TestCase):
             with self.ws() as ws:
                 self.setup(ws,nonce)
                 ws.send_json({'type':'prompt','last':True,'voicePrompt':'I need a nurse.'})
-                self.assertEqual(ws.receive_json()['type'],'end')
-        end=self.post('/end');self.assertIn('nurse call button',end.text)
-        self.assertIsNotNone(fromstring(end.text).find('Hangup'))
+                # 15 Dec 2026: the closing words in the agent's own voice, not Twilio's <Say> voice.
+                self.assertIn('nurse call button',self.closing(ws))
+        end=fromstring(self.post('/end').text)
+        self.assertIsNone(end.find('Say'));self.assertIsNotNone(end.find('Hangup'))
 
     def test_a_caller_who_hangs_up_is_not_recorded_as_goodbye(self):
         # Call review, 8 Dec 2026: calls 8108 and 7174 were hung up by the caller but listed as "goodbye".
@@ -334,7 +343,7 @@ class PilotTests(unittest.TestCase):
             with self.ws() as ws:
                 self.setup(ws,nonce)
                 ws.send_json({'type':'prompt','last':True,'voicePrompt':'That is all, bye.'})
-                self.assertEqual(ws.receive_json()['type'],'end')
+                self.assertIn('Goodbye',self.closing(ws))
         self.assertEqual(app.sessions[self.sid]['reason'],'goodbye')
 
     def test_production_takes_its_public_address_from_env(self):
@@ -468,9 +477,11 @@ class PilotTests(unittest.TestCase):
             with self.ws() as ws:
                 self.setup(ws,nonce)
                 ws.send_json({'type':'prompt','last':True,'voicePrompt':'Yes please, put me through.'})
-                self.assertEqual(ws.receive_json()['type'],'end')
+                self.assertIn('Putting you through',self.closing(ws))
         self.assertEqual(app.sessions[self.sid]['reason'],'transfer')
         self.assertEqual(app.sessions[self.sid]['transfer'],{'summary':'5 East bed 6, wants a person'})
+        twiml=fromstring(self.post('/end',{'From':'+61491570156'}).text)
+        self.assertIsNone(twiml.find('Say'));self.assertIsNotNone(twiml.find('Dial'))  # said already: only the dialling
 
     def test_url_rejects_credentials_and_paths(self):
         for url in ['http://host','https://user:secret@host','https://host/voice','https://host?key=x']:

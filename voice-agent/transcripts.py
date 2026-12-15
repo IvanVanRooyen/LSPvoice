@@ -102,6 +102,8 @@ def format_event(record):
         return f'{at}  tool    │ {_tool_summary(record["name"], record.get("args", {}), record.get("result"))}'
     if kind == 'interrupted':
         return f'{at}  ↯       │ caller interrupted; heard so far: "{_short(record.get("heard", ""), 100)}"'
+    if kind == 'closing':
+        return f'{at}  AGENT   │ {record["text"]}  (closing)'
     if kind == 'finish':
         return f'{at}  END     │ {record.get("reason")}'
     if kind == 'turn':

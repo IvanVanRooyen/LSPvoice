@@ -120,7 +120,7 @@ Left out of releases: the staff-testing `compose.yaml` and `.env.example`, devel
 ### Releasing
 
 1. **Development team:** the commit runs on staging (the staff-testing server) first. Then it gets the
-   next release number (1.0, 1.1, 1.2 ..., one step at a time) as a git tag (`v1.0`), and, from a clean
+   next release number (steps of 0.05: 1.0, 1.05, 1.10 ...) as a git tag (`v1.05`), and, from a clean
    checkout of it: `python deploy/make_release.py`. It exports the commit with `git archive` (only
    committed files), writes the number into `RELEASE`, runs every offline test on that export, arranges
    the production files and writes `build/releases/lspvoice-<release>.zip`, printing its SHA-256. The zip and the SHA-256 go to
@@ -174,8 +174,8 @@ Engineering provides HTTPS in front of the agent with its own reverse proxy. It 
 - **Terminate HTTPS** for the voice hostname with a valid, publicly trusted certificate (Twilio
   rejects self-signed ones), and forward to `http://127.0.0.1:8101` (or `AGENT_BIND:AGENT_PORT`).
 - **Forward only Twilio's paths:** `/voice`, `/end`, `/relay` (WebSocket), `/queue/wait`,
-  `/queue/choice`, `/queue/left` and `/queue/rejoin`, as POST (and the WebSocket upgrade for
-  `/relay`). Everything else, `/health` included, answers 404 from the internet. `/health` shows
+  `/queue/choice`, `/queue/left`, `/queue/rejoin`, `/transfer/whisper` and `/transfer/done`, as POST
+  (and the WebSocket upgrade for `/relay`). A release that adds a path says so in its message. Everything else, `/health` included, answers 404 from the internet. `/health` shows
   whether credentials are present and the ticket mode: check it from the VPS or from an allow-listed
   monitoring address.
 - **Pass WebSockets** for `/relay`, with read and send timeouts of **at least 16 minutes**: each call
@@ -196,7 +196,7 @@ server {
     ssl_certificate_key /etc/ssl/voice.example.com/privkey.pem;
 
     # Only the paths Twilio calls.
-    location ~ ^/(voice|end|relay|queue/(wait|choice|left|rejoin))$ {
+    location ~ ^/(voice|end|relay|queue/(wait|choice|left|rejoin)|transfer/(whisper|done))$ {
         proxy_pass http://127.0.0.1:8101;
         proxy_http_version 1.1;
         proxy_set_header Host $host;                 # unchanged, for Twilio's signature

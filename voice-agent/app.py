@@ -100,7 +100,8 @@ def for_voice(text):
     return _DIGITS.sub(_grouped, _BRAND.sub('L S P care', text))
 
 
-SAY_VOICE = 'Polly.Olivia-Neural'  # Twilio <Say> voice for the fixed final words (Australian English)
+SAY_VOICE = 'Polly.Olivia-Neural'  # Twilio <Say> voice for words said outside the AI's part of the call (Australian English)
+CLOSING_WAIT_SECONDS = 25  # longest wait for the closing words to play before the agent's part of the call ends
 VOICE_DEFAULTS = {'language': 'en-AU', 'ttsProvider': 'ElevenLabs', 'voice': '56bWURjYFHyYyVf490Dp',
                   'hints': 'LSPcare,RAH,Royal Adelaide,RNS,RNSH,Royal North Shore,LSPC15mf,concession,Device ID',
                   # Echo filtering is off: Twilio drops caller words that match what the agent just said, so
@@ -824,6 +825,30 @@ def _transcript_note(sid, kind, data):
                 handle.write(json.dumps(record, ensure_ascii=False) + '\n')
 
 
+def transfer_possible(cfg,our_number):
+    """Transfers are on, there is a number, and it isn't the one the caller rang (a loop)."""
+    return transfer.enabled(cfg) and transfer.number(cfg)!=our_number
+
+
+def closing_words(state,cfg):
+    """The fixed final words for how the call ended, with the call reference; None for a transfer that can't be
+    made (/end says so instead)."""
+    reason=state.get('reason')
+    if reason=='transfer':
+        if not transfer_possible(cfg,state.get('our_number','')):return None
+        words=transfer.PUTTING_THROUGH
+    elif reason=='clinical':
+        words='Please use the hospital nurse call button now, or speak to ward staff. They can help you.'
+    elif reason=='error':
+        words='Sorry, the system encountered a problem. Please try again later.'
+    else:
+        words='Thank you for calling LSPcare. Goodbye.'
+    if state.get('reference') and cfg.get('call_reference','on')!='off':
+        # Staff pilot: lets a tester quote the call in a problem report.
+        words+=f" Your call reference is {pilot_log.spoken(state['reference'])}."
+    return words
+
+
 @app.post('/end')
 async def end(request:Request):
     cfg,form=await verified_form(request)
@@ -833,29 +858,19 @@ async def end(request:Request):
     now=time.monotonic()
     for old in [k for k,v in transfers.items() if v['expires']<now]:
         transfers.pop(old,None)
+    # The closing words were said in the agent's own voice through the relay (15 Dec 2026): not again here.
+    spoken=state.get('closing_spoken')
     if state.get('reason')=='transfer':
-        number=transfer.number(cfg)
-        if transfer.enabled(cfg) and number!=form.get('To'):  # never ring the number the caller rang (a loop)
+        if transfer_possible(cfg,form.get('To','')):  # never ring the number the caller rang (a loop)
             hospitals=served(cfg)
             transfers[sid]={'summary':(state.get('transfer') or {}).get('summary',''),'reference':state.get('reference'),
                             'hospital':hospitals[0][0] if len(hospitals)==1 else '','expires':now+TRANSFER_SECONDS}
-            words=transfer.PUTTING_THROUGH
-            if state.get('reference') and cfg.get('call_reference','on')!='off':
-                words+=f" Your call reference is {pilot_log.spoken(state['reference'])}."
+            words='' if spoken else closing_words({**state,'our_number':form.get('To','')},cfg)
             return Response(transfer.dial_twiml(cfg,cfg['public_base'],words,form.get('From',''),form.get('To',''),SAY_VOICE,for_voice),
                             media_type='application/xml')
         print(f'[pilot] transfer not possible on {sid}: transfers off, no number, or the number is our own',file=sys.stderr,flush=True)
         return xml(transfer.NO_ANSWER_NO_TICKET,cfg)
-    if state.get('reason')=='clinical':
-        words='Please use the hospital nurse call button now, or speak to ward staff. They can help you.'
-    elif state.get('reason')=='error':
-        words='Sorry, the system encountered a problem. Please try again later.'
-    else:
-        words='Thank you for calling LSPcare. Goodbye.'
-    if state.get('reference') and cfg.get('call_reference','on')!='off':
-        # Staff pilot: lets a tester quote the call in a problem report.
-        words+=f" Your call reference is {pilot_log.spoken(state['reference'])}."
-    return xml(words,cfg)
+    return xml(None if spoken else closing_words(state,cfg),cfg)
 
 
 @app.post('/transfer/whisper')
@@ -897,7 +912,7 @@ async def relay(ws:WebSocket):
     if not any(validator.validate(url,{},signature) for url in urls):
         await ws.close(code=1008);return
     await ws.accept()
-    sid=None;task=None;convo=None;state=None;silence=None
+    sid=None;task=None;convo=None;state=None;silence=None;closing=False
     # What the agent is saying and when it should have finished playing: an estimate, used for the echo
     # check and as a fallback when Twilio's speaker events (agentSpeaking on/off) don't arrive.
     playing={'text':'','start':0.0,'until':0.0,'fresh':True}
@@ -957,12 +972,30 @@ async def relay(ws:WebSocket):
             if heard is not None:convo.interrupted(heard)
             else:convo.discard_partial()
 
+    async def say_closing():
+        """The fixed final words in the agent's own voice (not Twilio's <Say> voice), then wait until they have
+        played: Twilio cuts speech off when the session ends. Their end is Twilio's agentSpeaking "off", or the
+        estimate if that never comes. /end then only hangs up or dials."""
+        nonlocal closing
+        words=closing_words(state,cfg)
+        if not words:return
+        closing=True  # the caller can't start a new turn now
+        cancel_silence()
+        speaking(words);played_out.clear()
+        await ws.send_json({'type':'text','token':for_voice(words),'last':True})
+        if transcript:transcript.event('closing',{'text':words})
+        wait=min(CLOSING_WAIT_SECONDS,max(0.0,playing['until']-time.monotonic())+listening.EVENT_GRACE)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(played_out.wait(),wait)
+        state['closing_spoken']=True  # only once played: a relay that dropped first leaves them to /end
+
     async def turn(text):
         try:
             playing['fresh']=True
             kind,value=await convo.respond(text)
             if kind=='finish':
                 state['reason']=value
+                await say_closing()
                 await ws.send_json({'type':'end'});return
             await ws.send_json({'type':'text','token':'','last':True})
             watch_silence(value)
@@ -974,6 +1007,7 @@ async def relay(ws:WebSocket):
             print(f'[pilot] reply failed on {sid}: {type(error).__name__} {detail} {message}',file=sys.stderr,flush=True)
             if transcript:transcript.event('error',{'text':f'{type(error).__name__} {detail}'.strip()})
             state['reason']='error'
+            with suppress(Exception):await say_closing()
             await ws.send_json({'type':'end'})
 
     transcript=None
@@ -1012,6 +1046,8 @@ async def relay(ws:WebSocket):
                 if kind in listening.CALLER_MESSAGES:
                     caller_messages+=1
                     if caller_messages>MAX_EVENTS:break
+                if closing and kind in ('prompt','interrupt','dtmf'):
+                    continue  # the closing words are playing and the call is ending: nothing more to answer
                 if kind=='prompt' and event.get('last') is True:
                     text=str(event.get('voicePrompt',''))
                     if (time.monotonic()<playing['until']+listening.ECHO_AFTER_PLAYBACK

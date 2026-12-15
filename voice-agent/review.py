@@ -56,7 +56,7 @@ def to_run(records):
     run = {'transcript': [], 'tools': [], 'finish': None, 'turns': [], 'error': None}
     for r in records:
         kind = r.get('kind')
-        if kind in ('greeting', 'agent'):
+        if kind in ('greeting', 'agent', 'closing'):
             run['transcript'].append(('agent', r['text']))
         elif kind == 'caller':
             run['transcript'].append(('caller', r['text']))

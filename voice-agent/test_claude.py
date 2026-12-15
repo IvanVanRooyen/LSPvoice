@@ -72,6 +72,9 @@ class ClaudeTests(unittest.TestCase):
                     ws.send_json({'type': 'prompt', 'last': True, 'voicePrompt': prompt})
                     while True:
                         event = ws.receive_json(); received.append(event)
+                        if event['type'] == 'text' and event.get('last') and event.get('token'):
+                            # The closing words: say they have played, and the relay ends the call.
+                            ws.send_json({'type': 'info', 'name': 'agentSpeaking', 'value': 'off'}); continue
                         if event['type'] == 'end' or event.get('last'): break
         return received
 
@@ -98,7 +101,8 @@ class ClaudeTests(unittest.TestCase):
     def test_clinical_finish_ends_with_fixed_nurse_message(self):
         received = self.call(FakeClient([FakeStream(content=[tool_use('finish_call', {'reason': 'clinical'})])]), 'I have fallen.')
         self.assertEqual(received[-1]['type'], 'end')
-        self.assertIn('nurse call button', self.post('/end').text)
+        self.assertIn('nurse call button', received[-2]['token'])  # in the agent's voice, not again in /end
+        self.assertNotIn('<Say', self.post('/end').text)
 
     def test_invalid_tool_input_is_refused_not_run(self):
         fake = FakeClient([FakeStream(content=[tool_use('lookup_device', {'hospital': 'RAH'})]), FakeStream('Which bed are you in?')])
@@ -131,7 +135,8 @@ class ClaudeTests(unittest.TestCase):
         with patch('sys.stderr', log):
             received = self.call(Failing([]), 'Royal Adelaide.')
         self.assertEqual(received[-1]['type'], 'end')
-        self.assertIn('encountered a problem', self.post('/end').text)
+        self.assertIn('encountered a problem', received[-2]['token'])
+        self.assertNotIn('<Say', self.post('/end').text)
         self.assertIn('credit_balance_exhausted', log.getvalue())
 
     def test_use_claude_adds_key_privately_and_keeps_twilio_settings(self):

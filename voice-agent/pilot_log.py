@@ -54,8 +54,8 @@ CODE_VERSION = release_version() or _git_version()
 
 
 def release_name(path=REPO / 'RELEASE'):
-    """The release number (1.0, 1.1 ...) that deploy/make_release.py wrote into RELEASE, or '' outside a release
-    (the repository's own file says "unreleased"). Project lead, 15 Dec 2026: releases numbered one step at a time."""
+    """The release number (1.0, 1.05 ...) that deploy/make_release.py wrote into RELEASE, or '' outside a release
+    (the repository's own file says "unreleased"). Project lead, 15 Dec 2026: releases numbered in steps of 0.05."""
     try:
         text = path.read_text(encoding='utf-8').strip()
     except OSError:

@@ -92,15 +92,18 @@ class ReferenceAndEndTests(unittest.TestCase):
             self.assertEqual(pilot_log.new_reference({'4721'}), '0088')
 
     def test_releases_are_numbered_one_step_at_a_time(self):
-        # Project lead, 15 Dec 2026: release names like 3408374 are hard to tell apart; releases are 1.0, 1.1, 1.2 ...
+        # Project lead, 15 Dec 2026: release names like 3408374 are hard to tell apart; releases are numbered.
+        # Same day: engineering's own numbering, in steps of 0.05 (1.0, then 1.05).
         import importlib.util
         import tempfile
         from pathlib import Path
         spec = importlib.util.spec_from_file_location('make_release', Path(__file__).resolve().parents[1] / 'deploy' / 'make_release.py')
         make_release = importlib.util.module_from_spec(spec); spec.loader.exec_module(make_release)
         self.assertEqual(make_release.next_release([]), '1.0')
-        self.assertEqual(make_release.next_release(['v1.0', 'v1.1', 'v1.9', 'v1.10', 'old-tag', 'v2']), '1.11')
-        self.assertEqual(make_release.next_release(['v1.3', 'v2.0']), '2.1')
+        self.assertEqual(make_release.next_release(['v1.0']), '1.05')
+        self.assertEqual(make_release.next_release(['v1.0', 'v1.05', 'v1.95', 'old-tag', 'v2']), '2.00')
+        self.assertEqual(make_release.next_release(['v1.05', 'v1.10', 'v1.5']), '1.55')  # by value, not as text
+        self.assertEqual(make_release.release_numbers(['v1.05', 'v1.0']), ['1.0', '1.05'])  # kept as written
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'RELEASE'
             path.write_text('1.0\n', encoding='utf-8'); self.assertEqual(pilot_log.release_name(path), '1.0')
